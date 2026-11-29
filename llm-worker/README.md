@@ -479,6 +479,67 @@ Không có `--json` thì in từng chỉ số; có cờ thì in cùng số liệ
 Artifact result/gold chứa giá trị tổng hợp riêng tư của lượt chạy: giữ ngoài Git,
 không đưa vào log hoặc artifact công khai. Giữ nguyên OCR đầu vào khi có lỗi.
 
+## Trích xuất mở rộng v3 (E12)
+
+Chọn `CVC_LLM_EXTRACTION=v3` trong cấu hình `run` hoặc từng file cấu hình bench;
+mặc định `v2` giữ hành vi cũ. V3 yêu cầu đồng thời `CVC_LLM_PROMPT_RULES=v4`,
+`CVC_LLM_MODE=whole`, `CVC_LLM_EVIDENCE=quote`, `CVC_LLM_NAME_STYLE=clean`.
+Thiếu rules v4 trả `EXTRACTION_V3_REQUIRES_RULES_V4`; sai tổ hợp còn lại trả
+`EXTRACTION_V3_REQUIRES_WHOLE_QUOTE_CLEAN`. `pull` từ chối v3 với
+`EXTRACTION_V3_NOT_SUPPORTED_BY_BACKEND` trước khi gọi backend/provider.
+
+Hướng dẫn, schema, ví dụ tự bịa và bảng domain nằm ở đầu prompt và giống nhau
+giữa các CV; CV đã escape nằm cuối giữa delimiter. OpenAI gửi `prompt_cache_key`
+theo phiên bản và hash prefix; Anthropic đánh dấu `cache_control: ephemeral` ở
+khối tĩnh. Chỉ v3 có tham số cache; prompt không có delimiter giữ body cũ.
+API mặc định tối đa 6000 output token cho v3 (v2 giữ 4000); có thể đặt
+`CVC_LLM_MAX_OUTPUT_TOKENS`. Giá trị caller truyền rõ (ví dụ normalize: 2000)
+được ưu tiên trước mặc định. Bị cắt có issue `OUTPUT_TRUNCATED`.
+Khi whole thất bại hoặc chuyển sang blocks, kết quả v3 vẫn có `extended` rỗng;
+blocks không gọi thêm LLM để lấy trường mở rộng.
+
+Dùng gold riêng tư theo [gold v3](../docs/llm/gold-v3-spec.md),
+`schemaVersion=experience-gold/3`. Mỗi vị trí có `products`; cấp CV có `skills`,
+`education`, `languages`, `certificates`. Chuỗi rỗng hoặc chỉ khoảng trắng ở
+trường mở rộng tương đương null; bỏ tên rỗng khi chấm. Gold được kiểm tra chính
+xác tập khóa, kiểu dữ liệu, ngày, năm chứng chỉ và nhãn domain v0 hoặc
+`Khác: <nhãn không rỗng>`. Một thư mục gold v3 tính được toàn bộ metric cũ
+(personal, experience, loose, core, coreYear) và metric mới; có thể trộn v2/v3.
+Gold v2 không tạo nhóm `extended`.
+
+Chỉ khi có gold v3 `CONFIRMED` ghép được kết quả hợp lệ, compare thêm nhóm
+`extended` với `compared`, `missing_extended`, `invalid_extended` và các khóa metric sau:
+
+- `products.name`: tên sản phẩm theo công ty/chức danh, không dùng ngày.
+- `products.client`: khóa sản phẩm kèm khách hàng nếu có.
+- `products.domain`: khóa sản phẩm kèm nhãn domain, so chính xác NFC + strip,
+  phân biệt chữ hoa/thường ở cả hai mức.
+- `skills`: tên kỹ năng, bỏ trùng trong từng CV ở từng mức chuẩn hóa.
+- `education`: trường + bằng cấp; không chấm ngành/ngày.
+- `languages`: tên ngoại ngữ; không chấm trình độ.
+- `certificates.name`: tên chứng chỉ; không chấm nơi cấp/năm.
+
+Mỗi metric có `matched`, `predicted`, `gold`, `precision`, `recall`, `f1` và
+nhóm `core` có cùng các số đó. Mức thường dùng `normalize_loose`; mức core
+dùng tên lõi công ty/chức danh và tên văn bản bỏ ngoặc, hậu tố theo dấu cắt,
+dấu câu. Bộ đếm multiset giữ các mục lặp, chỉ số khớp không vượt gold;
+kỹ năng được bỏ trùng trước khi đếm. Kết quả thiếu khóa `extended` được coi
+là dự đoán rỗng và tăng `missing_extended`. Nếu `extended` sai cấu trúc,
+tăng `invalid_extended`, coi dự đoán mở rộng rỗng và vẫn chấm toàn bộ metric cũ.
+
+Bench in cùng tên metric đầy đủ, ví dụ `extended.products.name.core.f1`,
+`extended.education.recall`, `extended.certificates.name.f1`. Precision,
+recall và F1 được tính lại từ tổng đếm của các lần đo, không cộng các tỷ lệ.
+Bench giữ `cached_input_tokens.count/.average/.total` và báo `cache_hit_ratio`
+theo từng cấu hình. Với Anthropic, mẫu số là tổng `prompt_tokens.total`,
+`cached_input_tokens.total`, `cache_write_tokens.total` vì input usage chưa gồm
+token cache. Với OpenAI và provider khác, mẫu số là `prompt_tokens.total`
+(input usage OpenAI đã gồm cached tokens). Tử số luôn là `cached_input_tokens.total`;
+tỷ lệ được giới hạn trong [0, 1]. Không có mẫu cached tokens hoặc mẫu số 0 thì
+trả null, bảng in `-`; delta là null nếu một trong hai cấu hình có tỷ lệ null.
+Warmup không tính vào số liệu. Usage thiếu do timeout không được suy đoán.
+Mọi báo cáo chỉ chứa số tổng hợp, không in giá trị trích xuất.
+
 ## Cấu hình `run`
 
 Sao chép `.env.example` thành `llm-worker/.env`, rồi điền tag model đã chuẩn bị
@@ -509,17 +570,8 @@ không tồn tại trả `ENV_FILE_NOT_FOUND`.
 Với VRAM 4 GB, context mặc định 8192 có thể tràn sang CPU; giảm
 `CVC_LLM_NUM_CTX` nếu xử lý chậm.
 
-`CVC_LLM_EXTRACTION=v3` nối schema và validation mở rộng vào pipeline `whole`,
-kế thừa luật prompt `v4`; `prompt_version` thêm hậu tố `-x3` sau `-r4`.
-Hướng dẫn, schema, ví dụ tự bịa và bảng domain nằm ở prefix tĩnh; CV đã escape nằm
-cuối prompt giữa delimiter. OpenAI gửi `prompt_cache_key` theo phiên bản và hash prefix;
-Anthropic tách hai khối text, đánh dấu `cache_control: ephemeral` ở khối tĩnh.
-Chỉ v3 có tham số cache; prompt không có delimiter giữ body cũ.
-API mặc định 6000 output token khi chọn v3 (v2 giữ 4000); giá trị đặt tay được giữ.
-Giá trị mặc định caller truyền rõ (ví dụ normalization: 2000) được ưu tiên trước mặc định v3/v2.
-Khi whole thất bại hoặc phải chuyển sang blocks, v3 vẫn trả `extended` rỗng;
-blocks không gọi thêm LLM để lấy trường mở rộng. Bị cắt token có issue `OUTPUT_TRUNCATED`.
-`pull` từ chối v3 với `EXTRACTION_V3_NOT_SUPPORTED_BY_BACKEND` trước khi gọi backend/provider.
+V3 nối schema và validation mở rộng vào pipeline `whole`; `prompt_version`
+thêm hậu tố `-x3` sau `-r4`. Chi tiết ở mục “Trích xuất mở rộng v3 (E12)” phía trên.
 
 File `.env` phải là UTF-8 strict, tối đa 64 KiB. Dòng trống và dòng bắt đầu bằng
 `#` được bỏ qua; dòng còn lại có dạng `KEY=VALUE`, bỏ khoảng trắng ở hai đầu.

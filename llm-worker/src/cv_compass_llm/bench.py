@@ -100,14 +100,16 @@ def _timing(values: list[float]) -> dict:
     }
 
 
-def _aggregate(runs: list[dict], comparisons: list[dict], seconds: list[float]) -> dict:
+def _aggregate(
+    runs: list[dict], comparisons: list[dict], seconds: list[float], *, provider: str = ''
+) -> dict:
     counts = Counter()
     for comparison in comparisons:
         counts.update(
             {
                 key: value
                 for key, value in _numbers(comparison).items()
-                if key != 'average_seconds' and not key.endswith(('.precision', '.recall'))
+                if key != 'average_seconds' and not key.endswith(('.precision', '.recall', '.f1'))
             }
         )
     for kind in ('positions', 'companies', 'titles', 'companyPeriods'):
@@ -124,6 +126,19 @@ def _aggregate(runs: list[dict], comparisons: list[dict], seconds: list[float]) 
                     if counts[prefix + denominator]
                     else 0.0
                 )
+    for key in list(counts):
+        if key.startswith('extended.') and key.endswith('.matched'):
+            prefix = key.removesuffix('matched')
+            matched = counts[key]
+            precision = (
+                matched / counts[prefix + 'predicted'] if counts[prefix + 'predicted'] else 0.0
+            )
+            recall = matched / counts[prefix + 'gold'] if counts[prefix + 'gold'] else 0.0
+            counts[prefix + 'precision'] = precision
+            counts[prefix + 'recall'] = recall
+            counts[prefix + 'f1'] = (
+                2 * precision * recall / (precision + recall) if precision + recall else 0.0
+            )
     for summary in runs:
         counts.update({key: summary[key] for key in ('files', 'ok', 'llm_calls')})
         counts['ctx_retry'] += summary.get('ctx_retry', 0)
@@ -159,6 +174,18 @@ def _aggregate(runs: list[dict], comparisons: list[dict], seconds: list[float]) 
         metrics[key + '.average'] = total / count if count else None
         if key != 'tok_s':
             metrics[key + '.total'] = total
+    metrics['cache_hit_ratio'] = None
+    if metrics['cached_input_tokens.count']:
+        prompt_tokens = metrics['prompt_tokens.total']
+        if provider == 'anthropic':
+            prompt_tokens += (
+                metrics['cached_input_tokens.total'] + metrics['cache_write_tokens.total']
+            )
+        metrics['cache_hit_ratio'] = (
+            min(1.0, max(0.0, metrics['cached_input_tokens.total'] / prompt_tokens))
+            if prompt_tokens
+            else None
+        )
     return metrics
 
 
@@ -234,7 +261,7 @@ def run_bench(
                     for key in first.keys() | fingerprints.keys()
                     if first.get(key) != fingerprints.get(key)
                 )
-        metrics = _aggregate(runs, comparisons, seconds)
+        metrics = _aggregate(runs, comparisons, seconds, provider=config.provider)
         metrics['different_cvs'] = len(different)
         metrics['throughput_cv_per_min'] = (
             metrics['ok'] * 60 / wall_seconds if wall_seconds > 0 else None

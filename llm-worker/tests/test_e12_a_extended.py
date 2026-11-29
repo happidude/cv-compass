@@ -156,7 +156,7 @@ class ExtractionConfigTests(unittest.TestCase):
         self.assertEqual(baseline.extraction, 'v2')
         self.assertEqual(self.load(extraction='v2'), baseline)
         self.assertEqual(self.load(extraction='   '), baseline)
-        self.assertNotIn(ENV_KEYS['extraction'], BENCH_ENV_KEYS)
+        self.assertIn('CVC_LLM_EXTRACTION', BENCH_ENV_KEYS)
         self.assertEqual(ENV_KEYS['extraction'], 'CVC_LLM_EXTRACTION')
 
     def test_invalid_and_v3_requirements_in_order(self):
