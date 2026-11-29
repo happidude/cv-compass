@@ -1,16 +1,21 @@
 """Synthetic color scans and legacy configuration fingerprint compatibility."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from cv_compass_worker.child import _process_page, process_page
 from cv_compass_worker.config import Config
 from cv_compass_worker.contracts import page
+from cv_compass_worker.diagnostics import Reason, WorkerFailure
+from cv_compass_worker.docker_sandbox import _run_scope
+from cv_compass_worker.pull import PullSupervisor
+from cv_compass_worker.pull_config import PullConfig
+from cv_compass_worker.sandbox import run_child
 
 TEXT = 'Synthetic blue text with enough ordinary words for offline extraction.'
 
@@ -33,8 +38,9 @@ class OcrPreprocessConfigTests(unittest.TestCase):
     def test_parse_rejects_invalid_values_and_types(self):
         invalid = ('', 'grey', 'RGB', 'Gray', ' gray', 'gray ', None, True, 1, 1.5, [], {}, b'gray')
         for value in invalid:
-            with self.subTest(value=value), self.assertRaisesRegex(
-                ValueError, '^INVALID_CONFIGURATION$'
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(ValueError, '^INVALID_CONFIGURATION$'),
             ):
                 Config.parse(self.values | {'ocr_preprocess': value})
 
@@ -49,8 +55,9 @@ class OcrPreprocessConfigTests(unittest.TestCase):
                 )
                 self.assertEqual(Config.load(target).ocr_preprocess, expected)
         for literal in ('"grey"', 'true', '1', '1.5', '[]', '{}'):
-            with self.subTest(literal=literal), self.assertRaisesRegex(
-                ValueError, '^INVALID_CONFIGURATION$'
+            with (
+                self.subTest(literal=literal),
+                self.assertRaisesRegex(ValueError, '^INVALID_CONFIGURATION$'),
             ):
                 target.write_text(base + f'ocr_preprocess = {literal}\n', encoding='utf-8')
                 Config.load(target)
@@ -74,6 +81,111 @@ class OcrPreprocessConfigTests(unittest.TestCase):
                     hashlib.sha256(json.dumps(asdict(gray), sort_keys=True).encode()).hexdigest(),
                 )
 
+    def test_child_values_round_trip_and_legacy_color_payload(self):
+        for mode in ('color', 'gray'):
+            with self.subTest(mode=mode):
+                cfg = Config.parse(self.values | {'ocr_preprocess': mode})
+                values = cfg.child_values()
+                if mode == 'color':
+                    self.assertNotIn('ocr_preprocess', values)
+                else:
+                    self.assertEqual(values['ocr_preprocess'], 'gray')
+                self.assertEqual(Config.parse(values), cfg)
+
+    def test_native_sandbox_writes_compatible_child_config(self):
+        for mode in ('color', 'gray'):
+            with self.subTest(mode=mode):
+                cfg = Config.parse(self.values | {'ocr_preprocess': mode})
+                root = self.root / mode
+
+                def launch(argv, **kwargs):
+                    Path(argv[-1]).write_text(json.dumps({'value': {'synthetic': True}}))
+                    return Mock(returncode=0, poll=Mock(return_value=0))
+
+                with (
+                    patch('cv_compass_worker.sandbox.subprocess.Popen', side_effect=launch),
+                    patch('cv_compass_worker.sandbox.stop_tree'),
+                ):
+                    value = run_child({'action': 'page'}, root, cfg, 10)
+                self.assertEqual(value, {'synthetic': True})
+                values = json.loads((root / 'task.json').read_text(encoding='utf-8'))['config']
+                if mode == 'color':
+                    self.assertNotIn('ocr_preprocess', values)
+                else:
+                    self.assertEqual(values['ocr_preprocess'], 'gray')
+                self.assertEqual(Config.parse(values), cfg)
+
+    def test_docker_scope_stages_compatible_child_config(self):
+        for mode in ('color', 'gray'):
+            with self.subTest(mode=mode):
+                cfg = Config.parse(
+                    self.values
+                    | {
+                        'adapter': 'docker',
+                        'docker_image': 'sha256:' + 'b' * 64,
+                        'ocr_preprocess': mode,
+                    }
+                )
+                envelope = {'result': {'value': {'synthetic': True}}, 'metrics': {}}
+                with (
+                    patch(
+                        'cv_compass_worker.docker_sandbox.prepare_control',
+                        return_value='owned-volume',
+                    ) as prepare,
+                    patch(
+                        'cv_compass_worker.docker_sandbox.create_scope', return_value='owned-scope'
+                    ),
+                    patch('cv_compass_worker.docker_sandbox.execute_scope', return_value=envelope),
+                    patch('cv_compass_worker.docker_sandbox.remove_container'),
+                    patch('cv_compass_worker.docker_sandbox.command'),
+                ):
+                    value = _run_scope({'action': 'page'}, self.root / mode, cfg, 10, None)
+                self.assertEqual(value, envelope)
+                prepare.assert_called_once()
+                values = prepare.call_args.args[0]['config']
+                if mode == 'color':
+                    self.assertNotIn('ocr_preprocess', values)
+                else:
+                    self.assertEqual(values['ocr_preprocess'], 'gray')
+                self.assertEqual(values['adapter'], 'native')
+                self.assertEqual(values['tesseract'], '/usr/local/bin/tesseract')
+                self.assertEqual(values['models'], '/models')
+
+    def test_gray_pipeline_rejects_pull_registry_with_color_fingerprint(self):
+        color = Config.parse(
+            self.values
+            | {'mode': 'diagnostic', 'adapter': 'docker', 'docker_image': 'sha256:' + 'b' * 64}
+        )
+        gray = replace(color, ocr_preprocess='gray')
+        pipeline_path = self.root / 'pipeline.toml'
+        pipeline_path.write_text(
+            ''.join(f'{key} = {json.dumps(value)}\n' for key, value in asdict(gray).items()),
+            encoding='utf-8',
+        )
+        spool = self.root / 'spool'
+        spool.mkdir(mode=0o700)
+        pull = PullConfig.parse(
+            dict(
+                enabled=True,
+                origin='http://127.0.0.1:1',
+                credential_env='CV_COMPASS_OCR_TEST_SECRET',
+                spool_root=str(spool),
+                pipeline_config=str(pipeline_path),
+                profile_revision='synthetic-v1',
+                worker_commit='a' * 40,
+                image_id=color.docker_image,
+                config_fingerprint=color.fingerprint(),
+            )
+        )
+        http = Mock()
+        with patch('cv_compass_worker.pull.private_root', return_value=spool):
+            with self.assertRaises(WorkerFailure) as caught:
+                PullSupervisor(pull, http, gray)
+            self.assertEqual(caught.exception.reason, Reason.PIPELINE_REGISTRY)
+            matched = replace(pull, config_fingerprint=gray.fingerprint())
+            self.assertEqual(PullSupervisor(matched, http, gray).pipeline, gray)
+        http.request.assert_not_called()
+
 
 class OcrPreprocessPageTests(unittest.TestCase):
     def setUp(self):
@@ -88,7 +200,7 @@ class OcrPreprocessPageTests(unittest.TestCase):
         image = Image.new('RGB', (1240, 1754), 'white')
         try:
             draw = ImageDraw.Draw(image)
-            draw.text((90, 80), TEXT, font=ImageFont.load_default(size=28), fill=(0, 0, 160))
+            draw.text((90, 80), TEXT, font=ImageFont.load_default(), fill=(0, 0, 160))
             image.save(self.source, 'PDF', resolution=150)
         finally:
             image.close()

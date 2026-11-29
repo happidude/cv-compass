@@ -99,11 +99,14 @@ class Config:
         with path.open('rb') as stream:
             return cls.parse(tomllib.load(stream))
 
-    def fingerprint(self):
-        # No physical paths appear in the result; their hashes are still part
-        # of the local configuration fingerprint.
+    def child_values(self) -> dict:
         values = asdict(self)
-        # Preserve existing profile fingerprints for the unchanged color pipeline.
+        # Older child images reject unknown keys; keep default color payloads compatible.
         if self.ocr_preprocess == 'color':
             del values['ocr_preprocess']
-        return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+        return values
+
+    def fingerprint(self):
+        # No physical paths appear in the result; their hashes are still part
+        # of the local configuration fingerprint. Color keeps the legacy payload.
+        return hashlib.sha256(json.dumps(self.child_values(), sort_keys=True).encode()).hexdigest()

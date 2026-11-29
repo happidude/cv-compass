@@ -228,11 +228,12 @@ Làm khi dựng máy mới hoặc đổi image OCR. Kết quả: 7 thông số g
 rồi dán vào khối OCR của `backend/.env.properties`. Lệch thông số: token → `401`; profile → `403`;
 image/commit/fingerprint → `422`; engines → `422 INVALID_PROVENANCE`.
 
-Để bật OCR ảnh xám, thêm dòng `ocr_preprocess = "gray"` vào `pipeline.toml` (mặc định
-`"color"` giữ luồng RGB và fingerprint cũ). Sau đó tính lại fingerprint bằng lệnh bên dưới,
-cập nhật `config_fingerprint` trong `pull.toml` và property
-`cv.ocr.integration.profiles.$PROFILE.config-fingerprint` của backend. Cần rebuild image worker
-vì code child đã đổi; cập nhật image ID/worker commit theo các bước của phụ lục này.
+Để bật OCR ảnh xám, thêm dòng `ocr_preprocess = "gray"` vào trong heredoc tạo `pipeline.toml`
+bên dưới, trước dòng đóng `TOML` và trước khi tính `FINGERPRINT` (mặc định `"color"` giữ
+luồng RGB và fingerprint cũ). Cần rebuild image worker vì code child đã đổi; cập nhật
+image ID, worker commit và fingerprint trong cả `pull.toml` lẫn các property profile của backend
+theo các bước của phụ lục này, gồm `config_fingerprint` và
+`cv.ocr.integration.profiles.$PROFILE.config-fingerprint`.
 
 ```bash
 # Chuẩn bị (Docker Desktop đang Engine running; umask phải 0022, không dùng umask 077 cho cả terminal)
