@@ -48,6 +48,8 @@ def _domain(raw: str, issues: list[Issue]) -> str | None:
         return value
     explicit = value.startswith('Khác:')
     label = value[len('Khác:') :].strip() if explicit else value
+    if explicit and label in DOMAINS_V0:
+        return label
     if not label or len(label) > 40 or len(label.splitlines()) != 1:
         issues.append(Issue('DOMAIN_INVALID', 'products.domain'))
         return None
@@ -57,8 +59,8 @@ def _domain(raw: str, issues: list[Issue]) -> str | None:
 
 
 def _education_date(item: dict, key: str, block, dates: str, issues: list[Issue]):
-    value = item[key]
-    if not value.strip():
+    value = item[key].strip()
+    if not value:
         return None, None
     field = f'education.{key}'
     if re.fullmatch(r'\d{4}(-(0[1-9]|1[0-2]))?', value) is None:
@@ -167,15 +169,15 @@ def _certificates(raw: list, block, issues: list[Issue]) -> tuple[Certificate, .
         evidence = {'name': source}
         if issuer_source is not None:
             evidence['issuer'] = issuer_source
-        year = item['year'] or None
-        if year is not None and not year.strip():
-            year = None
+        year = item['year'].strip() or None
         if year is not None:
             if re.fullmatch(r'\d{4}', year) is None:
                 year = None
                 issues.append(Issue('INVALID_DATE', 'certificates.year'))
             else:
-                year, year_source = _value(item, 'year', block, 'certificates.year', issues)
+                year, year_source = supported(
+                    year, item['quote'], block, 'certificates.year', issues
+                )
                 if year_source is not None:
                     evidence['year'] = year_source
         entries.append(Certificate(name, issuer, year, evidence))

@@ -443,6 +443,15 @@ class ExtendedValidationTests(unittest.TestCase):
                 self.assertEqual(extended.products[0].domain, expected)
                 self.assertEqual(issues, () if code is None else (Issue(code, 'products.domain'),))
 
+    def test_other_prefix_with_table_domain_returns_canonical_label(self):
+        for label in DOMAINS_V0:
+            data = extended_response()
+            data['experiences'][0]['products'][0]['domain'] = DOMAIN_OTHER_PREFIX + label
+            with self.subTest(domain=label):
+                _, _, extended, issues = self.validate(data)
+                self.assertEqual(extended.products[0].domain, label)
+                self.assertEqual(issues, ())
+
     def test_products_require_their_own_validated_parent(self):
         data = extended_response()
         orphan = deepcopy(data['experiences'][0])
@@ -564,6 +573,41 @@ class ExtendedValidationTests(unittest.TestCase):
             _, _, extended, issues = self.validate(data)
             self.assertIsNone(extended.certificates[0].year)
             self.assertEqual(issues, (Issue(code, 'certificates.year'),))
+
+    def test_extended_dates_strip_outer_whitespace(self):
+        for padding in (' {}', '{} \t', ' \n{}\t '):
+            data = extended_response()
+            data['education'][0].update(
+                start=padding.format('2014-09'), end=padding.format('2018-06')
+            )
+            data['certificates'][0]['year'] = padding.format('2021')
+            with self.subTest(padding=padding):
+                _, _, extended, issues = self.validate(data)
+                education = extended.education[0]
+                certificate = extended.certificates[0]
+                self.assertEqual((education.start, education.end), ('2014-09', '2018-06'))
+                self.assertEqual(certificate.year, '2021')
+                self.assertEqual(education.evidence['start'].text, LINES['education'])
+                self.assertEqual(education.evidence['end'].text, LINES['education'])
+                self.assertEqual(certificate.evidence['year'].text, LINES['certificate'])
+                self.assertEqual(issues, ())
+
+    def test_trimmed_dates_still_require_quote_support(self):
+        data = extended_response()
+        data['education'][0].update(start=' 1991 ', end=' 1992 ')
+        data['certificates'][0]['year'] = ' 1993 '
+        _, _, extended, issues = self.validate(data)
+        self.assertIsNone(extended.education[0].start)
+        self.assertIsNone(extended.education[0].end)
+        self.assertIsNone(extended.certificates[0].year)
+        self.assertEqual(
+            issues,
+            (
+                Issue('QUOTE_NOT_FOUND', 'education.start'),
+                Issue('QUOTE_NOT_FOUND', 'education.end'),
+                Issue('QUOTE_NOT_FOUND', 'certificates.year'),
+            ),
+        )
 
     def test_extended_fields_stay_strict_with_tolerant_parent_matching(self):
         data = extended_response()
