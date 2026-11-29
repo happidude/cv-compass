@@ -248,7 +248,7 @@ class ExtractionConfigTests(unittest.TestCase):
                     )
                     self.assertEqual(
                         create_provider(config, default_max_output_tokens=2000).max_output_tokens,
-                        6000 if extraction == 'v3' else 2000,
+                        2000,
                     )
                     self.assertEqual(
                         create_provider(replace(config, max_output_tokens=7123)).max_output_tokens,

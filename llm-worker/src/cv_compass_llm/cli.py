@@ -431,7 +431,9 @@ def print_metrics(metrics: dict, prefix: str = '') -> None:
             print(f'{name}={value}')
 
 
-def create_provider(config: LlmConfig, *, default_max_output_tokens: int = 4000) -> LlmProvider:
+def create_provider(
+    config: LlmConfig, *, default_max_output_tokens: int | None = None
+) -> LlmProvider:
     """Share run provider construction with the injectable benchmark factory."""
     _ = config.provenance_model
     options = {}
@@ -461,9 +463,11 @@ def create_provider(config: LlmConfig, *, default_max_output_tokens: int = 4000)
             max_output_tokens=(
                 config.max_output_tokens
                 if config.max_output_tokens is not None
+                else default_max_output_tokens
+                if default_max_output_tokens is not None
                 else 6000
                 if config.extraction == 'v3'
-                else default_max_output_tokens
+                else 4000
             ),
         )
     else:

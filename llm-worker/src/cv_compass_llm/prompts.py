@@ -4,11 +4,13 @@ import json
 
 from .config import LlmConfig
 from .schema import (
+    DOMAINS_V0,
     EXPERIENCE_SCHEMA,
     LINES_EXPERIENCE_SCHEMA,
     LINES_PERSONAL_SCHEMA,
     PERSONAL_SCHEMA,
     WHOLE_SCHEMA,
+    whole_schema_v3,
 )
 
 
@@ -150,6 +152,80 @@ ROLE_LINES_INSTRUCTIONS_V4 = _replace_required(
     'Copy an open date range such as "03.2021 -" verbatim, including the trailing dash.',
 )
 
+EXTENDED_INSTRUCTIONS_V3 = (
+    'Extended extraction v3 (trích xuất mở rộng): keep every existing v4 rule for '
+    'personal information, company, title and employment dates. The following rules '
+    'apply to the new products, skills, education, languages and certificates fields. '
+    'Every new text value must be a verbatim contiguous substring of its quote, with '
+    'the exact spelling, accents and letter case from the CV. Copy each quote verbatim '
+    'from the CV, never paraphrase, translate, repair or concatenate separated passages. '
+    'Use an empty string "" for a missing new string field and [] for a missing list; '
+    'do not invent an item to fill a list. Existing personal/experience nullable fields '
+    'still use null when unknown. Never infer a qualification, customer, project, date '
+    'or proficiency from a job title, employer, tool, industry or general knowledge. '
+    'Only domain labels and normalized education dates have the exceptions below.\n'
+    'Products (sản phẩm/hệ thống/dự án/thương hiệu): in each experience record list '
+    'EVERY named product, system, project or brand the candidate directly worked on '
+    'in that position, including names inside responsibility and achievement descriptions. '
+    'Scan the descriptions as well as headings. Keep the name exactly as written; do '
+    'not replace a specific project with an employer or expand an abbreviation. Attach '
+    'each product to its actual position, never copy it into unrelated positions. '
+    'Client (khách hàng/đối tác) is the explicitly stated customer or partner: '
+    '"Project X for client Y" means name="X", client="Y". A customer name alone is '
+    'not a product, and a generic internal tool is not a named product. Leave client '
+    'as "" unless the CV explicitly connects that customer or partner to the product. '
+    'The product quote must contain name and, when present, client as contiguous '
+    'verbatim substrings within that same quote. Choose exactly ONE domain label '
+    'from the domain v0 table below for each product. Domain is a classification '
+    'label and need not appear verbatim in the quote. If no table label fits, return '
+    '"Khác: <nhãn ngắn>" with a short specific label; never combine several domains.\n'
+    'Skills (Kỹ năng/Skills): extract only from an explicitly labelled Kỹ năng or '
+    'Skills section. Split comma-separated entries and bullet points into individual '
+    'skills, keep their original wording and remove duplicates. Do not mine job '
+    'descriptions, product descriptions, education or certificates for extra skills. '
+    'Move foreign language entries from Skills to languages rather than duplicating '
+    'them in skills. Each skill has name and a verbatim quote containing that name.\n'
+    'Education (học vấn): list only formal qualifications from trung cấp through '
+    'tiến sĩ (vocational diploma, college, bachelor, master or doctorate). Copy school, '
+    'degree and major exactly from the source, each supported by the item quote. '
+    'Do not infer a degree from a school name. Short courses, workshops and training '
+    'belong to certificates, not education. Normalize start and end only to YYYY or '
+    'YYYY-MM using explicit date tokens in that same quote. Never invent missing '
+    'months or years, or use employment dates as education dates. Use "" for an '
+    'unknown start or end; a year-only token stays YYYY.\n'
+    'Languages (ngoại ngữ): copy language and level as written in the CV. Keep level '
+    'wording such as "IELTS 7.0" or "Thành thạo"; do not convert scores into another '
+    'scale. Foreign language exam scores belong ONLY here, never in certificates '
+    'or skills. A language may come from a language section or an explicit language '
+    'entry elsewhere. Do not infer proficiency from the language used to write the CV. '
+    'A missing level is ""; the quote must support language and any stated level.\n'
+    'Certificates (chứng chỉ/khóa ngắn hạn): include professional certifications and '
+    'short courses or training. Copy name, issuer and year only when the CV states '
+    'them, using a quote containing those values. Keep an explicit four-digit year '
+    'as written; do not use a work period or assume the school is the issuer. Unknown '
+    'issuer or year is "". Exclude foreign language tests here, even when they have '
+    'a certificate or score; put those entries in languages.\n'
+    'Domain v0 table (choose exactly one): '
+    + '; '.join(DOMAINS_V0)
+    + '. Otherwise use Khác: <nhãn ngắn>.\n'
+    'All examples below are entirely fictional teaching examples, not candidate facts. '
+    'Never copy their names or values into output unless they actually occur in the CV. '
+    'Product example with a client: fictional source "Built Lotus Pay for client '
+    'Bluefin Mutual Bank" -> {"name":"Lotus Pay","client":"Bluefin Mutual Bank",'
+    '"domain":"Fintech / Thanh toán / Ví điện tử","quote":"Built Lotus Pay for '
+    'client Bluefin Mutual Bank"}. Product example without a client: fictional source '
+    '"Developed Moonstone Atlas" -> {"name":"Moonstone Atlas","client":"",'
+    '"domain":"Dữ liệu / AI","quote":"Developed Moonstone Atlas"}.\n'
+    'Education versus certificates example: fictional source "Cloudberry Technical '
+    'College, Bachelor of Lantern Engineering, 2015 - 2019" is one education item '
+    '(school="Cloudberry Technical College", degree="Bachelor of Lantern Engineering", '
+    'major="", start="2015", end="2019"). Fictional source "Lantern Safety Workshop, '
+    'Fable Training Guild, 2020" is one certificates item (name="Lantern Safety Workshop", '
+    'issuer="Fable Training Guild", year="2020"), not education. In both cases copy '
+    'the entire fictional source as the item quote; do not move the workshop into '
+    'education or invent a major from the degree name.\n'
+)
+
 
 def prompt_version(mode: str, config: LlmConfig | None = None) -> str:
     """Identify prompt/schema changes only, independently of runtime options."""
@@ -168,7 +244,15 @@ def prompt_version(mode: str, config: LlmConfig | None = None) -> str:
         version += '-r3'
     if config is not None and config.prompt_rules == 'v4':
         version += '-r4'
+    if config is not None and config.extraction == 'v3':
+        version += '-x3'
     return version
+
+
+def split_static_prefix(prompt: str) -> tuple[str, str] | None:
+    """Split at the first real delimiter; CV delimiter text is already escaped."""
+    static, delimiter, data = prompt.partition(BEGIN)
+    return (static, delimiter + data) if delimiter else None
 
 
 def build_lines_prompt(
@@ -368,6 +452,7 @@ def build_whole_prompt(
     whole_personal: bool = True,
     name_style: str = 'raw',
     prompt_rules: str = 'v1',
+    extraction: str = 'v2',
 ) -> str:
     """Request all supported personal fields and positions across the entire CV."""
     prefix = (
@@ -376,6 +461,8 @@ def build_whole_prompt(
         + 'List EVERY job position in the entire CV.\n'
     )
     schema = WHOLE_SCHEMA if whole_personal else EXPERIENCE_SCHEMA
+    if extraction == 'v3':
+        schema = whole_schema_v3(whole_personal)
     prompt = build_prompt(
         text, schema, schema_text=schema_text, name_style=name_style, prompt_rules=prompt_rules
     )
@@ -396,4 +483,7 @@ def build_whole_prompt(
         ):
             instructions = _replace_required(instructions, old, new)
         prompt = instructions + BEGIN + data
+    if extraction == 'v3':
+        instructions, data = prompt.split(BEGIN, 1)
+        prompt = instructions + EXTENDED_INSTRUCTIONS_V3 + BEGIN + data
     return prefix + prompt

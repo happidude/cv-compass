@@ -509,8 +509,16 @@ không tồn tại trả `ENV_FILE_NOT_FOUND`.
 Với VRAM 4 GB, context mặc định 8192 có thể tràn sang CPU; giảm
 `CVC_LLM_NUM_CTX` nếu xử lý chậm.
 
-`CVC_LLM_EXTRACTION=v3` chuẩn bị schema và validation mở rộng; v3 chưa nối pipeline — slice sau.
+`CVC_LLM_EXTRACTION=v3` nối schema và validation mở rộng vào pipeline `whole`,
+kế thừa luật prompt `v4`; `prompt_version` thêm hậu tố `-x3` sau `-r4`.
+Hướng dẫn, schema, ví dụ tự bịa và bảng domain nằm ở prefix tĩnh; CV đã escape nằm
+cuối prompt giữa delimiter. OpenAI gửi `prompt_cache_key` theo phiên bản và hash prefix;
+Anthropic tách hai khối text, đánh dấu `cache_control: ephemeral` ở khối tĩnh.
+Chỉ v3 có tham số cache; prompt không có delimiter giữ body cũ.
 API mặc định 6000 output token khi chọn v3 (v2 giữ 4000); giá trị đặt tay được giữ.
+Giá trị mặc định caller truyền rõ (ví dụ normalization: 2000) được ưu tiên trước mặc định v3/v2.
+Khi whole thất bại hoặc phải chuyển sang blocks, v3 vẫn trả `extended` rỗng;
+blocks không gọi thêm LLM để lấy trường mở rộng. Bị cắt token có issue `OUTPUT_TRUNCATED`.
 `pull` từ chối v3 với `EXTRACTION_V3_NOT_SUPPORTED_BY_BACKEND` trước khi gọi backend/provider.
 
 File `.env` phải là UTF-8 strict, tối đa 64 KiB. Dòng trống và dòng bắt đầu bằng
