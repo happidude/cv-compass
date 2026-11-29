@@ -29,6 +29,7 @@ class Config:
     max_engine_output_bytes: int = 8388608
     max_temp_bytes: int = 268435456
     render_dpi: int = 300
+    ocr_preprocess: str = 'color'
     max_image_pixels: int = 16000000
     max_image_dimension: int = 6000
     preflight_timeout: float = 10
@@ -45,7 +46,14 @@ class Config:
         config = cls(**values)
         for field in fields(cls):
             value = getattr(config, field.name)
-            if field.name in ('tesseract', 'models', 'mode', 'adapter', 'docker_image'):
+            if field.name in (
+                'tesseract',
+                'models',
+                'mode',
+                'adapter',
+                'docker_image',
+                'ocr_preprocess',
+            ):
                 if not isinstance(value, str):
                     raise ValueError('INVALID_CONFIGURATION')
             elif field.name.endswith('_timeout'):
@@ -55,6 +63,7 @@ class Config:
                 raise ValueError('INVALID_CONFIGURATION')
         if (
             config.mode not in ('production', 'diagnostic')
+            or config.ocr_preprocess not in ('color', 'gray')
             or config.concurrency != 1
             or config.max_pages > LIMITS['max_pages']
             or config.max_text_code_points_per_field > LIMITS['max_text_code_points_per_field']
@@ -90,7 +99,14 @@ class Config:
         with path.open('rb') as stream:
             return cls.parse(tomllib.load(stream))
 
+    def child_values(self) -> dict:
+        values = asdict(self)
+        # Older child images reject unknown keys; keep default color payloads compatible.
+        if self.ocr_preprocess == 'color':
+            del values['ocr_preprocess']
+        return values
+
     def fingerprint(self):
         # No physical paths appear in the result; their hashes are still part
-        # of the local configuration fingerprint.
-        return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
+        # of the local configuration fingerprint. Color keeps the legacy payload.
+        return hashlib.sha256(json.dumps(self.child_values(), sort_keys=True).encode()).hexdigest()

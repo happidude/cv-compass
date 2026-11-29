@@ -10,6 +10,8 @@ max_result_bytes = 8388608
 max_engine_output_bytes = 8388608
 max_temp_bytes = 268435456
 render_dpi = 300
+# OCR preprocessing: "color" preserves the default RGB image; "gray" uses grayscale.
+ocr_preprocess = "color"
 max_image_pixels = 16000000
 max_image_dimension = 6000
 preflight_timeout = 10

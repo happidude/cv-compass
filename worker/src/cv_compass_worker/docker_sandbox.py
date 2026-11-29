@@ -4,7 +4,7 @@ Trusted host Docker client can access its local daemon; no Docker socket/config 
 passed into the untrusted PDF scope. Production binary gate is independent.
 """
 
-from dataclasses import asdict, replace
+from dataclasses import replace
 from contextlib import contextmanager
 from contextvars import ContextVar
 import json
@@ -475,7 +475,7 @@ def _run_scope(task, root, config, timeout, source, *, cancelled=None):
         config, adapter='native', tesseract='/usr/local/bin/tesseract', models='/models'
     )
     control = task | {
-        'config': asdict(child_config),
+        'config': child_config.child_values(),
         'source': '/request/input.pdf',
         'wall_timeout': timeout,
     }

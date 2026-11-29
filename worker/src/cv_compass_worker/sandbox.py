@@ -4,7 +4,6 @@ This adapter is NOT a production sandbox. Windows lacks Job Object containment;
 Linux process groups are lifecycle control, not memory/CPU security boundaries.
 """
 
-from dataclasses import asdict
 import json
 import os
 from pathlib import Path
@@ -134,7 +133,7 @@ def run_child(task, root, config, timeout, *, cancelled=None):
     root.mkdir(mode=0o700)
     spec = root / 'task.json'
     output = root / 'response.json'
-    spec.write_text(json.dumps(task | {'config': asdict(config)}), encoding='utf-8')
+    spec.write_text(json.dumps(task | {'config': config.child_values()}), encoding='utf-8')
     started = time.monotonic()
     with (root / 'stdout.log').open('wb') as stdout, (root / 'stderr.log').open('wb') as stderr:
         process = subprocess.Popen(

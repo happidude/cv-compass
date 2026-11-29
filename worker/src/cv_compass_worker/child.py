@@ -74,6 +74,7 @@ def _process_page(path, number, config, root, result):
             raise
         except Exception:
             raise ValueError('RENDER_FAILED') from None
+        ocr_image = None
         try:
             timings['render'] = (time.monotonic() - tick) * 1000
             tick = time.monotonic()
@@ -87,12 +88,13 @@ def _process_page(path, number, config, root, result):
                 result['warnings'].append('BLANK_PAGE')
             else:
                 target = root / 'page.png'
-                image.save(target, dpi=(config.render_dpi, config.render_dpi))
+                ocr_image = image.convert('L') if config.ocr_preprocess == 'gray' else image
+                ocr_image.save(target, dpi=(config.render_dpi, config.render_dpi))
                 angle = rotation(config, root, target)
                 if angle is None:
                     result['warnings'].append('ROTATION_UNCERTAIN')
                 elif angle:
-                    rotated = image.rotate(-angle, expand=True)
+                    rotated = ocr_image.rotate(-angle, expand=True)
                     try:
                         rotated.save(target, dpi=(config.render_dpi, config.render_dpi))
                     finally:
@@ -109,6 +111,8 @@ def _process_page(path, number, config, root, result):
                 if confidence and confidence['value'] < 60:
                     result['warnings'].append('LOW_OCR_CONFIDENCE')
         finally:
+            if ocr_image is not None and ocr_image is not image:
+                ocr_image.close()
             image.close()
     if len(result['raw_text']) > config.max_text_code_points_per_field:
         result = page(number, status='failed', code='OUTPUT_LIMIT', stage='output')
