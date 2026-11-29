@@ -92,25 +92,25 @@ class TitlePromptTests(unittest.TestCase):
                 build_experience_prompt,
                 T,
                 {},
-                '3ee71e803466614d1c2d5a8eea1f9676ace002785efb22d6f794e65e42e86253',
+                '83e84aeb9afc9526657f3487ad1999cc82f6ce3a160f11ca2c633fbcdacedc88',
             ),
             (
                 build_whole_prompt,
                 T,
                 {},
-                'eea70bbb9a12a413b4dbacddfb77000f5a9788c922b6c873b18476aa1efe5e36',
+                '91ef8296b57c342b33686c902b946e483213835a7d327f177dea1446a0c234dd',
             ),
             (
                 build_lines_prompt,
                 L,
                 {},
-                'a80bd44d1468286730812bac82778fb663c21c58ef9442327d60109a94579e6a',
+                '75564e4ef3b05f4d8e452a1c511c5b9b5a1bcfab6e173d5754c6716d4d515b1b',
             ),
             (
                 build_lines_prompt,
                 L,
                 {'whole': True},
-                '2bd7c7c8c0bd29579d751ad205ef6b0b3734cb076fac78a511dd8452ee116732',
+                '03a9025908359cea525ef857fa1c3510c3f825733dbb97985fe6c816ae954ea7',
             ),
         )
         for builder, text, options, expected in cases:
@@ -143,8 +143,16 @@ class TitlePromptTests(unittest.TestCase):
                     for example, count in EXAMPLES:
                         self.assertIn(f'"{example}" -> {count} position', instructions)
                         self.assertNotIn(example, old_instructions)
+                    for role_nouns in (
+                        'Supervisor, Coordinator, Assistant, Analyst, Partner, Representative, '
+                        'Trainee',
+                        'Kỹ sư, Trợ lý, Giám sát',
+                    ):
+                        self.assertIn(role_nouns, instructions)
+                        self.assertNotIn(role_nouns, old_instructions)
                     for rule in (
                         'EACH part is a complete standalone job title',
+                        'containing a role noun such as',
                         'comma (,), |, /, &, and, kiêm, cum and (cum …)',
                         'Modern Trade Channel',
                         'Kitchen Appliances Category',

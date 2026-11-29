@@ -100,9 +100,11 @@ ROLE_LINES_INSTRUCTIONS = _replace_required(
 )
 ROLE_INSTRUCTIONS_V4 = (
     'Split a compound title ONLY when EACH part is a complete standalone job title '
-    'containing a role noun: Manager, Director, Head, Lead, Officer, Accountant, '
+    'containing a role noun such as Manager, Director, Head, Lead, Officer, Accountant, '
     'Founder/Cofounder, Advisor, Consultant, Engineer, Specialist, Executive, CEO/COO/CFO, '
-    'Trưởng phòng, Giám đốc, Phó giám đốc, Kế toán trưởng, Chuyên viên, Nhân viên. '
+    'Supervisor, Coordinator, Assistant, Analyst, Partner, Representative, Trainee, '
+    'Trưởng phòng, Giám đốc, Phó giám đốc, Kế toán trưởng, Chuyên viên, Nhân viên, '
+    'Kỹ sư, Trợ lý, Giám sát. '
     'Consider connectors comma (,), |, /, &, and, kiêm, cum and (cum …). '
     'Use the same company and period for split roles; reuse the period quote. '
     'Each title value must remain a verbatim contiguous substring of the CV. '
