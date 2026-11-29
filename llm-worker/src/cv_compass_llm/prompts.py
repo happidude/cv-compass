@@ -57,6 +57,21 @@ CLEAN_NAME_LINES_INSTRUCTIONS = (
         'years each need a record with their own period {line, text}. ',
     )
 )
+
+
+def _clean_rules_v4(instructions: str) -> str:
+    """Keep cleaning rules while limiting v4 examples to the approved brief."""
+    instructions = instructions.split('Invented examples: ', 1)[0].rstrip()
+    for old, new in (
+        ('parentheses such as (Incl: ...) or (2 PLANTS)', 'parentheses'),
+        ('abbreviations/channels such as (CGO) or (KA channel)', 'abbreviations/channels'),
+    ):
+        instructions = _replace_required(instructions, old, new)
+    return instructions
+
+
+CLEAN_NAME_INSTRUCTIONS_V4 = _clean_rules_v4(CLEAN_NAME_INSTRUCTIONS)
+CLEAN_NAME_LINES_INSTRUCTIONS_V4 = _clean_rules_v4(CLEAN_NAME_LINES_INSTRUCTIONS)
 ROLE_INSTRUCTIONS = (
     'Split a compound title "A, B", "A | B", "A / B", "A cum B" or "A kiêm B" '
     'into two experience records ONLY when it names two distinct roles. '
@@ -83,6 +98,55 @@ ROLE_LINES_INSTRUCTIONS = _replace_required(
     'Return each title as {line, value}; value must be a verbatim contiguous substring '
     'of that exact line.',
 )
+ROLE_INSTRUCTIONS_V4 = (
+    'Split a compound title ONLY when EACH part is a complete standalone job title '
+    'containing a role noun: Manager, Director, Head, Lead, Officer, Accountant, '
+    'Founder/Cofounder, Advisor, Consultant, Engineer, Specialist, Executive, CEO/COO/CFO, '
+    'Trưởng phòng, Giám đốc, Phó giám đốc, Kế toán trưởng, Chuyên viên, Nhân viên. '
+    'Consider connectors comma (,), |, /, &, and, kiêm, cum and (cum …). '
+    'Use the same company and period for split roles; reuse the period quote. '
+    'Each title value must remain a verbatim contiguous substring of the CV. '
+    'Invented examples with position counts: '
+    '"CTO & Co-founder" -> 2 positions ("CTO", "Co-founder"). '
+    '"Head of Logistics & Founder of ShopABC.vn" -> 2 positions. '
+    '"Trưởng phòng Kinh doanh kiêm Phó giám đốc chi nhánh" -> 2 positions. '
+    '"Sales Manager (cum Chief Accountant)" -> 2 positions. '
+    '"Plant cum Quality Manager" -> 1 position ("Plant" is not a job title). '
+    '"Head of Admin & HR" -> 1 position; "Giám đốc Tài chính & Đầu tư" -> 1 position '
+    '(joined fields, not two job titles). '
+    '"Regional Director – Sales – Key Accounts" -> 1 position. '
+    'A suffix after " – ", " - " or "|" describing scope, channel, category or work type '
+    'is NOT a job title: "Modern Trade Channel", "Kitchen Appliances Category", '
+    '"Freelance", "Part-time". Never create a title consisting only of a field or '
+    'department word: "Project", "Operations", "Sales", "Marketing", "Finance". '
+    'Company must name an organization, never a description, location or skill. '
+    'For "X at/of Y", company is Y. Scan the entire CV, including two-column layouts and '
+    'summary tables plus details; do not miss experience at the top of a page. '
+    'List each position exactly once, even when repeated in a summary and details. '
+    'Include only employment positions with an employing company or organization, '
+    'including freelance, advisory or consulting projects listed as jobs in the CV. '
+    'Exclude professional association or club offices, speaker or guest appearances, '
+    'internal teaching/training as a side activity within another job, volunteering and awards. '
+    'Exception to the explicit Present marker requirement: a date range ending in a dash '
+    'with no end date at the end of a source line, such as "03.2021 -", means ongoing '
+    'employment: end=null, ongoing=true.'
+)
+ROLE_LINES_INSTRUCTIONS_V4 = _replace_required(
+    _replace_required(
+        _replace_required(
+            ROLE_INSTRUCTIONS_V4,
+            'reuse the period quote.',
+            'reuse the period {line, text}.',
+        ),
+        'Each title value must remain a verbatim contiguous substring of the CV.',
+        'Return each title as {line, value}; value must be a verbatim contiguous substring '
+        'of that exact line.',
+    ),
+    'Exception to the explicit Present marker requirement: a date range ending in a dash '
+    'with no end date at the end of a source line, such as "03.2021 -", means ongoing '
+    'employment: end=null, ongoing=true.',
+    'Copy an open date range such as "03.2021 -" verbatim, including the trailing dash.',
+)
 
 
 def prompt_version(mode: str, config: LlmConfig | None = None) -> str:
@@ -100,6 +164,8 @@ def prompt_version(mode: str, config: LlmConfig | None = None) -> str:
         version += '-trims' if config.trim_sections else '-trim'
     if config is not None and config.prompt_rules == 'v3':
         version += '-r3'
+    if config is not None and config.prompt_rules == 'v4':
+        version += '-r4'
     return version
 
 
@@ -163,9 +229,16 @@ def build_lines_prompt(
             'Ongoing requires an explicit Present/Now/Current/Hiện tại/Nay marker. '
         )
         if name_style == 'clean':
-            instructions = instructions.rstrip() + '\n' + CLEAN_NAME_LINES_INSTRUCTIONS + '\n'
+            clean_rules = (
+                CLEAN_NAME_LINES_INSTRUCTIONS_V4
+                if prompt_rules == 'v4'
+                else CLEAN_NAME_LINES_INSTRUCTIONS
+            )
+            instructions = instructions.rstrip() + '\n' + clean_rules + '\n'
         if prompt_rules == 'v3':
             instructions = instructions.rstrip() + '\n' + ROLE_LINES_INSTRUCTIONS + '\n'
+        if prompt_rules == 'v4':
+            instructions = instructions.rstrip() + '\n' + ROLE_LINES_INSTRUCTIONS_V4 + '\n'
     escaped = text.replace(BEGIN, '[CV_BEGIN_ESCAPED]').replace(END, '[CV_END_ESCAPED]')
     return prefix + instructions.rstrip() + '\n' + BEGIN + '\n' + escaped + '\n' + END
 
@@ -228,9 +301,14 @@ def build_prompt(
     # Transform instructions only; CV data may contain the same phrases verbatim.
     instructions, data = prompt.split(BEGIN, 1)
     if name_style == 'clean':
-        instructions += CLEAN_NAME_INSTRUCTIONS + '\n'
+        clean_rules = (
+            CLEAN_NAME_INSTRUCTIONS_V4 if prompt_rules == 'v4' else CLEAN_NAME_INSTRUCTIONS
+        )
+        instructions += clean_rules + '\n'
     if prompt_rules == 'v3':
         instructions += ROLE_INSTRUCTIONS + '\n'
+    if prompt_rules == 'v4':
+        instructions += ROLE_INSTRUCTIONS_V4 + '\n'
     return _schema_text(instructions, schema, schema_text) + BEGIN + data
 
 

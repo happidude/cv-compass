@@ -314,7 +314,7 @@ def load_config(
     if quote_match not in ('strict', 'tolerant'):
         raise ValueError('INVALID_QUOTE_MATCH')
     prompt_rules = value('prompt_rules', 'v1')
-    if prompt_rules not in ('v1', 'v3'):
+    if prompt_rules not in ('v1', 'v3', 'v4'):
         raise ValueError('INVALID_PROMPT_RULES')
     dates = value('dates', 'v1')
     if dates not in ('v1', 'v2', 'v3'):
