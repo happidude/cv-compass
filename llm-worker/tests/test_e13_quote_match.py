@@ -382,6 +382,36 @@ class QuoteMatchTests(unittest.TestCase):
         self.assertEqual((rows[0].start, rows[0].end, rows[0].ongoing), ('2019-03', None, True))
         self.assertEqual(issues, (Issue('QUOTE_MATCH_RELAXED', 'period'),))
 
+    def test_tolerant_v3_wrapped_range_checks_nfc_view_of_following_line(self):
+        cases = (
+            ('03/2021', 'đến 05/2022'),
+            ('03/2021 -', 'hiện tại'),
+            ('03/2021', 'đến nay'),
+            ('03/2021 -', 'Hiện nay'),
+        )
+        for first, second in cases:
+            for convert in (nfd, lambda text: text):
+                with self.subTest(first=first, second=second, nfd=convert is nfd):
+                    raw = convert(TITLE + '\n' + COMPANY + '\n' + first + '\n' + second)
+                    model = experience(TITLE, COMPANY, '2021-03', None, True, first)
+                    rows, issues = validate_experiences(
+                        response(model), block(raw), dates='v3', quote_match='tolerant'
+                    )
+                    self.assertFalse(any(row.ongoing for row in rows))
+                    self.assertIn(Issue('QUOTE_NOT_FOUND', 'ongoing'), issues)
+
+    def test_tolerant_v3_open_period_followed_by_other_line_stays_ongoing(self):
+        first, second = '03/2021 -', 'Sales Manager tại Công ty X'
+        for convert in (nfd, lambda text: text):
+            with self.subTest(nfd=convert is nfd):
+                raw = convert(TITLE + '\n' + COMPANY + '\n' + first + '\n' + second)
+                model = experience(TITLE, COMPANY, '2021-03', None, True, first)
+                rows, _ = validate_experiences(
+                    response(model), block(raw), dates='v3', quote_match='tolerant'
+                )
+                self.assert_rows(rows, raw)
+                self.assertEqual((rows[0].end, rows[0].ongoing), (None, True))
+
     def test_never_splits_clusters_or_joins_gaps_or_expands_casefold(self):
         for raw, quote in (
             ('Ax\u0338', 'Ax'),
