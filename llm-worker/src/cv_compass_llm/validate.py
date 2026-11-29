@@ -316,15 +316,16 @@ def _period_text(text: str, quote_match: str) -> str:
     return unicodedata.normalize('NFC', text) if quote_match == 'tolerant' else text
 
 
-def _period_ends_source_line(evidence: Evidence, block: Block) -> bool:
+def _period_ends_source_line(evidence: Evidence, block: Block, quote_match: str = 'strict') -> bool:
     for span in block.spans:
         if span.page == evidence.page and span.start < evidence.end <= span.end:
-            rest = span.text[evidence.end - span.start :]
+            # Offsets stay raw; only the text inspected for a wrapped range is normalized.
+            rest = _period_text(span.text[evidence.end - span.start :], quote_match)
             if rest.split('\n', 1)[0].strip():
                 return False
             # A range wrapped onto the next non-empty line is closed, not ongoing.
             after = rest.partition('\n')[2] + ''.join(
-                later.text
+                _period_text(later.text, quote_match)
                 for later in block.spans
                 if later.page == span.page and later.start >= span.end
             )
@@ -382,7 +383,7 @@ def validate_period(
         dates == 'v3'
         and allow_open_period
         and has_open_period(period_text)
-        and _period_ends_source_line(evidence, block)
+        and _period_ends_source_line(evidence, block, quote_match)
     )
     if open_period and item['end'] is not None:
         issues.append(Issue('QUOTE_NOT_FOUND', 'end'))
