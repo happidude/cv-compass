@@ -243,7 +243,15 @@ def _numeric_date_context(quote: str, start: int) -> bool:
     prefix = quote[:start]
     if not prefix.strip():
         return True
-    return re.search(r'(?:[([{:,]|\b(?:from|từ|since))\s*\Z', prefix, re.IGNORECASE) is not None
+    if re.search(r'(?:[([{:,]|\b(?:from|từ|since))\s*\Z', prefix, re.IGNORECASE):
+        return True
+    # A bare month/year is the range end only when a real date precedes the connector.
+    joined = re.search(r'(?:[-–—~→]|\b(?:to|đến))\s*\Z', prefix, re.IGNORECASE)
+    if joined is None:
+        return False
+    # Scan only the current line with unfiltered tokens so the check stays linear.
+    before = prefix[: joined.start()].rstrip().rsplit('\n', 1)[-1]
+    return any(match.end() == len(before) for match in DATE_TOKEN_V3.finditer(before))
 
 
 def _token_matches_v2(quote: str, *, style: str = 'v2') -> list[re.Match[str]]:

@@ -40,10 +40,10 @@ from cv_compass_llm.pull import run_pull
 from cv_compass_llm.validate import validate_experiences, validate_line_experiences
 
 NON_SPLIT = (
-    'Director, Creative Merchandising',
-    'Area Sales Manager | Traditional Trade Channel',
-    'Manager, Category Management – Home & Living',
-    'EAF, LF, CCM supervisor',
+    'Director, Digital Commerce',
+    'Sales Supervisor | Modern Trade Channel',
+    'Manager, Product Marketing – Kitchen Appliances',
+    'QA, QC, R&D supervisor',
 )
 PERIOD = '2020 - 2022'
 COMPANY = 'NORTHWIND TRADING'
@@ -57,28 +57,28 @@ class PromptRulesTests(unittest.TestCase):
                 T,
                 {},
                 '02006f1cc2543a66b28b9e3f67490160d78dc9e75619a49378142998bb171d5b',
-                'bd7dc435ba920bb2980b3d27fee4dd81bd64593b45a1066deea82700ac266856',
+                '92f429a3172a549f122a8002256d05f738ec72b4d6aea108a83782e4a681a54a',
             ),
             (
                 build_whole_prompt,
                 T,
                 {},
                 '817ebee4c39aa00398b15ef681da2d5c7c6112b2f9946b0e2e0bafd77ab163ed',
-                '9b185cce0c7ad0db1bfd6a6ad07fbdac809a59a965c1de54a818cd5dd39950b8',
+                '636ab482c50825f8b6e28ef6bb0609b881162a796970927b2dd804bdd030af5f',
             ),
             (
                 build_lines_prompt,
                 L,
                 {},
                 '4c9d65ffa8c3e47d48c708b0c4cf312867a99de9516fafa075a5551d21c4a470',
-                '33bb0ce92cf03b38b71c007232c5bd3fca9326dfb70fc3ad0697ea000518709d',
+                '4dca96e3b70304eca6895a1c1f78ebe15046fe8d5525fc34bd89a53c40021f6c',
             ),
             (
                 build_lines_prompt,
                 L,
                 {'whole': True},
                 '64240b9c6c7d5edb5dbf82815a428525303ff1875ab46d692ad42ccc5534e62b',
-                '13f1685a4a37bcd8716ddc5f047a555e799ab00c8c7d77e98f5d59fe6e9fd973',
+                '6f08574e23b138e9169e718baba3b67471629dc1b4b9530c3b1ffd50899ad28d',
             ),
         )
         for builder, text, options, v1_hash, v3_hash in cases:
@@ -131,7 +131,7 @@ class PromptRulesTests(unittest.TestCase):
                         'verbatim contiguous substring',
                         'organization, never a description, location or skill',
                         '"X at/of Y", company is Y',
-                        'company "Mesa Distributor"',
+                        'company "ABC Logistics"',
                         'two-column layouts',
                         'summary tables plus details',
                         'experience at the top of a page',
