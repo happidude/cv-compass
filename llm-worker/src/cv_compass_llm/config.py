@@ -24,6 +24,7 @@ ENV_KEYS = {
     'name_trim': 'CVC_LLM_NAME_TRIM',
     'quote_match': 'CVC_LLM_QUOTE_MATCH',
     'prompt_rules': 'CVC_LLM_PROMPT_RULES',
+    'extraction': 'CVC_LLM_EXTRACTION',
     'dates': 'CVC_LLM_DATES',
     'trim_input': 'CVC_LLM_TRIM_INPUT',
     'trim_sections': 'CVC_LLM_TRIM_SECTIONS',
@@ -125,6 +126,7 @@ class LlmConfig:
     quote_match: str = 'strict'
     prompt_rules: str = 'v1'
     allow_api: bool = False
+    extraction: str = 'v2'
 
     @property
     def provenance_model(self) -> str:
@@ -316,6 +318,14 @@ def load_config(
     prompt_rules = value('prompt_rules', 'v1')
     if prompt_rules not in ('v1', 'v3', 'v4'):
         raise ValueError('INVALID_PROMPT_RULES')
+    extraction = value('extraction', 'v2')
+    if extraction not in ('v2', 'v3'):
+        raise ValueError('INVALID_EXTRACTION')
+    if extraction == 'v3':
+        if prompt_rules != 'v4':
+            raise ValueError('EXTRACTION_V3_REQUIRES_RULES_V4')
+        if mode != 'whole' or evidence != 'quote' or name_style != 'clean':
+            raise ValueError('EXTRACTION_V3_REQUIRES_WHOLE_QUOTE_CLEAN')
     dates = value('dates', 'v1')
     if dates not in ('v1', 'v2', 'v3'):
         raise ValueError('INVALID_DATES')
@@ -377,6 +387,7 @@ def load_config(
         name_trim=name_trim,
         quote_match=quote_match,
         prompt_rules=prompt_rules,
+        extraction=extraction,
         dates=dates,
         trim_phrases=tuple(
             part.strip() for part in value('trim_phrases').split('|') if part.strip()
@@ -508,6 +519,11 @@ def load_pull_config(
             or default
         )
 
+    extraction = value('extraction', 'v2')
+    if extraction not in ('v2', 'v3'):
+        raise PullConfigError(ENV_KEYS['extraction'], 'INVALID_EXTRACTION')
+    if extraction == 'v3':
+        raise PullConfigError(ENV_KEYS['extraction'], 'EXTRACTION_V3_NOT_SUPPORTED_BY_BACKEND')
     allow_api = value('allow_api', 'false').lower()
     if allow_api not in ('true', 'false'):
         raise PullConfigError(ENV_KEYS['allow_api'], 'INVALID_ALLOW_API')
@@ -568,6 +584,9 @@ def load_pull_config(
             'INVALID_NAME_TRIM': 'name_trim',
             'INVALID_QUOTE_MATCH': 'quote_match',
             'INVALID_PROMPT_RULES': 'prompt_rules',
+            'INVALID_EXTRACTION': 'extraction',
+            'EXTRACTION_V3_REQUIRES_RULES_V4': 'extraction',
+            'EXTRACTION_V3_REQUIRES_WHOLE_QUOTE_CLEAN': 'extraction',
             'INVALID_DATES': 'dates',
             'INVALID_TRIM_INPUT': 'trim_input',
             'INVALID_TRIM_SECTIONS': 'trim_sections',

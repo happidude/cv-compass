@@ -1,5 +1,6 @@
 """Frozen extraction records and strict JSON response schemas."""
 
+from copy import deepcopy
 from dataclasses import asdict, dataclass
 
 
@@ -36,16 +37,70 @@ class Issue:
 
 
 @dataclass(frozen=True)
+class Product:
+    title: str | None
+    company: str | None
+    name: str
+    client: str | None
+    domain: str | None
+    evidence: dict[str, Evidence]
+
+
+@dataclass(frozen=True)
+class Skill:
+    name: str
+    evidence: Evidence
+
+
+@dataclass(frozen=True)
+class Education:
+    school: str | None
+    degree: str | None
+    major: str | None
+    start: str | None
+    end: str | None
+    evidence: dict[str, Evidence]
+
+
+@dataclass(frozen=True)
+class Language:
+    language: str
+    level: str | None
+    evidence: dict[str, Evidence]
+
+
+@dataclass(frozen=True)
+class Certificate:
+    name: str
+    issuer: str | None
+    year: str | None
+    evidence: dict[str, Evidence]
+
+
+@dataclass(frozen=True)
+class Extended:
+    products: tuple[Product, ...]
+    skills: tuple[Skill, ...]
+    education: tuple[Education, ...]
+    languages: tuple[Language, ...]
+    certificates: tuple[Certificate, ...]
+
+
+@dataclass(frozen=True)
 class ExtractionResult:
     fields: tuple[FieldValue, ...]
     experiences: tuple[Experience, ...]
     issues: tuple[Issue, ...]
     prompt_version: str
     provider_name: str
+    extended: Extended | None = None
 
     def to_dict(self) -> dict:
         """Return extraction records as a JSON-serializable structure."""
-        return asdict(self)
+        result = asdict(self)
+        if self.extended is None:
+            del result['extended']
+        return result
 
 
 def object_schema(properties: dict) -> dict:
@@ -134,6 +189,58 @@ WHOLE_SCHEMA = object_schema(
         'experiences': EXPERIENCE_SCHEMA['properties']['experiences'],
     }
 )
+
+DOMAINS_V0 = (
+    'Ngân hàng',
+    'Fintech / Thanh toán / Ví điện tử',
+    'Bảo hiểm',
+    'Chứng khoán / Đầu tư',
+    'TMĐT / Bán lẻ',
+    'Logistics / Vận tải / Chuỗi cung ứng',
+    'ERP / Quản trị doanh nghiệp',
+    'CRM / Bán hàng / Marketing',
+    'HRM / Nhân sự',
+    'Giáo dục / EdTech',
+    'Y tế / HealthTech',
+    'Dược phẩm / Thiết bị y tế',
+    'FMCG / Hàng tiêu dùng',
+    'Thực phẩm & Đồ uống',
+    'Nông nghiệp / Thức ăn chăn nuôi',
+    'Sản xuất công nghiệp',
+    'Xây dựng / Bất động sản',
+    'Năng lượng / Dầu khí',
+    'Viễn thông',
+    'Truyền thông / Giải trí / Game',
+    'Du lịch / Khách sạn / Hàng không',
+    'Ô tô / Xe máy',
+    'Chính phủ / Dịch vụ công',
+    'An ninh mạng',
+    'Hạ tầng / Cloud / DevOps',
+    'Dữ liệu / AI',
+)
+DOMAIN_OTHER_PREFIX = 'Khác: '
+PRODUCT = object_schema({key: {'type': 'string'} for key in ('name', 'client', 'domain', 'quote')})
+
+
+def whole_schema_v3(whole_personal: bool) -> dict:
+    """Extend a private copy without adding nullable fields or changing v2 schemas."""
+    schema = deepcopy(WHOLE_SCHEMA if whole_personal else EXPERIENCE_SCHEMA)
+    item = schema['properties']['experiences']['items']
+    item['properties']['products'] = {'type': 'array', 'items': deepcopy(PRODUCT)}
+    item['required'].append('products')
+    for name, keys in (
+        ('skills', ('name', 'quote')),
+        ('education', ('school', 'degree', 'major', 'start', 'end', 'quote')),
+        ('languages', ('language', 'level', 'quote')),
+        ('certificates', ('name', 'issuer', 'year', 'quote')),
+    ):
+        schema['properties'][name] = {
+            'type': 'array',
+            'items': object_schema({key: {'type': 'string'} for key in keys}),
+        }
+        schema['required'].append(name)
+    return schema
+
 
 NULL_LINE = {'type': ['integer', 'null']}
 LINE_TEXT_SCHEMA = object_schema({'line': NULL_LINE, 'text': NULL_STRING})
