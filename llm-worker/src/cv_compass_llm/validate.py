@@ -156,7 +156,9 @@ def _trim_name(
     if value is None or evidence is None:
         return value, evidence
     left, right = (
-        trim_title(value, company, prompt_rules=prompt_rules) if title else trim_company(value)
+        trim_title(value, company, prompt_rules='v3' if prompt_rules == 'v4' else prompt_rules)
+        if title
+        else trim_company(value)
     )
     trimmed = value[left:right]
     # supported() returns the literal value inside a possibly larger quote.
@@ -348,6 +350,7 @@ def validate_period(
     dates: str = 'v1',
     allow_open_period: bool = True,
     quote_match: str = 'strict',
+    prompt_rules: str = 'v1',
 ) -> tuple[str | None, str | None, bool, Evidence | None]:
     """Validate quoted dates, ongoing status and chronological order."""
     if item['start'] is None and item['end'] is None and not item['ongoing']:
@@ -388,9 +391,18 @@ def validate_period(
     if open_period and item['end'] is not None:
         issues.append(Issue('QUOTE_NOT_FOUND', 'end'))
         return None, None, False, None
-    explicit_ongoing = has_present(period_text) or (open_period and item['ongoing'])
+    ongoing_from_open = (
+        prompt_rules == 'v4'
+        and open_period
+        and item['start'] is not None
+        and item['end'] is None
+        and item['ongoing'] is False
+    )
+    explicit_ongoing = (
+        has_present(period_text) or (open_period and item['ongoing']) or ongoing_from_open
+    )
     normalized_dates = []
-    ongoing = item['ongoing']
+    ongoing = item['ongoing'] or ongoing_from_open
     for key in ('start', 'end'):
         raw = item[key]
         if raw is None:
@@ -429,6 +441,8 @@ def validate_period(
             return None, None, False, None
     if evidence != strict_evidence:
         issues.append(Issue('QUOTE_MATCH_RELAXED', 'period'))
+    if ongoing_from_open:
+        issues.append(Issue('ONGOING_FROM_OPEN_RANGE', 'ongoing'))
     return start, end, ongoing, evidence
 
 
@@ -495,7 +509,7 @@ def _experiences(
                 title, title_evidence, company=company, title=True, prompt_rules=prompt_rules
             )
         start, end, ongoing, period = validate_period(
-            item, block, issues, dates=dates, quote_match=quote_match
+            item, block, issues, dates=dates, quote_match=quote_match, prompt_rules=prompt_rules
         )
         if title is None and company is None:
             issues.append(Issue('EXPERIENCE_WITHOUT_ROLE'))
@@ -510,7 +524,81 @@ def _experiences(
             if value is not None
         }
         experiences.append(Experience(title, company, start, end, ongoing, evidence))
-    return tuple(experiences), tuple(issues)
+    return _filter_title_fragments(experiences, issues, prompt_rules), tuple(issues)
+
+
+TITLE_FRAGMENTS = frozenset(
+    (
+        'project',
+        'projects',
+        'operations',
+        'operation',
+        'sales',
+        'marketing',
+        'finance',
+        'accounting',
+        'hr',
+        'human resources',
+        'admin',
+        'administration',
+        'business development',
+        'logistics',
+        'purchasing',
+        'procurement',
+        'supply chain',
+        'it',
+        'legal',
+        'dự án',
+        'vận hành',
+        'kinh doanh',
+        'tài chính',
+        'nhân sự',
+        'hành chính',
+        'mua hàng',
+    )
+)
+
+
+def _loose_name(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = ' '.join(unicodedata.normalize('NFC', value).casefold().split())
+    left, right = 0, len(value)
+    while left < right and (
+        value[left].isspace() or unicodedata.category(value[left]).startswith('P')
+    ):
+        left += 1
+    while right > left and (
+        value[right - 1].isspace() or unicodedata.category(value[right - 1]).startswith('P')
+    ):
+        right -= 1
+    return value[left:right]
+
+
+def _filter_title_fragments(
+    rows: list[Experience], issues: list[Issue], prompt_rules: str
+) -> tuple[Experience, ...]:
+    """Drop fragments only with a validated companion role and a nonempty shared period."""
+    if prompt_rules != 'v4':
+        return tuple(rows)
+
+    def key(row: Experience) -> tuple:
+        return _loose_name(row.company), row.start, row.end, row.ongoing
+
+    companions = {
+        key(row)
+        for row in rows
+        if _loose_name(row.title) not in TITLE_FRAGMENTS
+        and row.title is not None
+        and (row.start is not None or row.end is not None or row.ongoing)
+    }
+    kept = []
+    for row in rows:
+        if _loose_name(row.title) in TITLE_FRAGMENTS and key(row) in companions:
+            issues.append(Issue('TITLE_FRAGMENT_DROPPED', 'title'))
+        else:
+            kept.append(row)
+    return tuple(kept)
 
 
 def validate_whole(
@@ -789,7 +877,7 @@ def validate_line_experiences(
             if value is not None
         }
         rows.append(Experience(title, company, start, end, ongoing, evidence))
-    return tuple(rows), tuple(issues)
+    return _filter_title_fragments(rows, issues, prompt_rules), tuple(issues)
 
 
 def _experience_lines(item: dict) -> frozenset[int]:

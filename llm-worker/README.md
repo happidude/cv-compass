@@ -1092,7 +1092,7 @@ Không tìm thấy chuỗi có trong nguồn vẫn trả `QUOTE_NOT_FOUND`.
 
 ## Prompt tách vai trò và cắt hậu tố công ty (E13 C)
 
-`CVC_LLM_PROMPT_RULES=v1|v3` mặc định `v1`: prompt và `prompt_version` cũ giữ
+`CVC_LLM_PROMPT_RULES=v1|v3|v4` mặc định `v1`: prompt và `prompt_version` cũ giữ
 nguyên. Dùng `--prompt-rules v3` cho `run`/`pull`, môi trường, `.env` hoặc
 `bench --config` để bật v3; ưu tiên CLI > môi trường > file. Giá trị khác trả
 `INVALID_PROMPT_RULES`; pull kèm tên key `CVC_LLM_PROMPT_RULES`, không in giá trị.
@@ -1118,6 +1118,30 @@ hậu tố phạm vi/kênh; các luật cắt cũ tại ` / ` và ` | ` vẫn ch
 trở thành `Sales Lead`; `Manager, Product Marketing – Kitchen Appliances` giữ nguyên.
 Kết quả rỗng giữ nguyên tên; evidence và offset luôn là lát cắt raw.
 Test tổng hợp và SHA256 v3 ở `tests/test_e13_prompt_rules.py`; SHA256 cũ không sửa.
+
+V4 (E13.1) bật bằng `CVC_LLM_PROMPT_RULES=v4` trong môi trường, `.env` hoặc
+`bench --config`; prompt personal, v1/v3 và mặc định giữ nguyên. `prompt_version`
+thêm `-r4` (whole + clean + xp: `llm-extraction-prompt/whole-2-clean-xp-r4`).
+V4 kế thừa v3 và thay bốn quy tắc:
+
+- Chỉ tách chức danh ghép khi mỗi phần là chức danh hoàn chỉnh có danh từ vai trò;
+  không tách riêng phạm vi, kênh, ngành hàng hay hình thức làm việc.
+- Chỉ lấy việc làm có tổ chức tuyển dụng, kể cả freelance/cố vấn/dự án tư vấn
+  được liệt kê như việc làm; loại chức vụ hội/CLB, diễn giả/khách mời, trainer
+  nội bộ phụ, tình nguyện và giải thưởng.
+- Khoảng ngày mở cuối dòng như `03.2021 -` là đang làm. Với `DATES=v3`, quote
+  thỏa kiểm tra khoảng mở và kết thúc dòng nguồn, `end=null`, `ongoing=false`
+  được sửa thành `ongoing=true`, ghi `ONGOING_FROM_OPEN_RANGE` ở field `ongoing`.
+  Lines chỉ chép nguyên period gồm dấu gạch, không suy ra ongoing từ khoảng mở.
+- Hậu kiểm bỏ mảnh chức danh thuộc danh sách cố định khi có chức danh khác
+  không phải mảnh, cùng công ty sau chuẩn hóa lỏng và cùng `(start, end, ongoing)`
+  không rỗng; ghi `TITLE_FRAGMENT_DROPPED` ở field `title`. Mảnh đứng riêng,
+  khác công ty/kỳ hạn và chức danh viết tắt hợp lệ được giữ.
+
+Hai mã issue chỉ chứa mã và tên field, không chứa nội dung nguồn. Khi `NAME_TRIM=on`,
+v4 dùng cùng luật cắt tên của v3. Prompt v4 giữ luật clean nhưng bỏ ví dụ clean cũ,
+chỉ dùng ví dụ được duyệt trong brief E13.1. Test tổng hợp và SHA256 v4 ở
+`tests/test_e13_1_title_rules.py`.
 
 ## Cắt tên bằng quy tắc sau validation (A4)
 
