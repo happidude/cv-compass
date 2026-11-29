@@ -319,8 +319,23 @@ def _period_text(text: str, quote_match: str) -> str:
 def _period_ends_source_line(evidence: Evidence, block: Block) -> bool:
     for span in block.spans:
         if span.page == evidence.page and span.start < evidence.end <= span.end:
-            tail = span.text[evidence.end - span.start :].split('\n', 1)[0]
-            return not tail.strip()
+            rest = span.text[evidence.end - span.start :]
+            if rest.split('\n', 1)[0].strip():
+                return False
+            # A range wrapped onto the next non-empty line is closed, not ongoing.
+            after = rest.partition('\n')[2] + ''.join(
+                later.text
+                for later in block.spans
+                if later.page == span.page and later.start >= span.end
+            )
+            following = next((line for line in after.splitlines() if line.strip()), '')
+            following = following.lstrip(' \t([{|')
+            return not (
+                re.match(r'(?:[-–—~→]|(?:to|đến)\b)', following, re.IGNORECASE)
+                or DATE_TOKEN_V3.match(following)
+                or DATE_TOKEN_V2.match(following)
+                or PRESENT_TOKEN.match(following)
+            )
     return False
 
 
