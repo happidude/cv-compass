@@ -26,8 +26,8 @@ B3. Nếu quote của model không tìm thấy nhưng `value` (chức danh/công
 B4. Đếm số lần dùng B1/B2/B3 bằng issue thông tin (vd `QUOTE_MATCH_RELAXED`, không chứa nội dung) để bench thấy được.
 
 ## C. Prompt tách vai trò + tên lõi (prompts.py) — cờ `CVC_LLM_PROMPT_RULES=v3` (prompt version mới, sha mới; prompt cũ không đổi)
-C1. Chức danh ghép "A, B" / "A | B" / "A / B" / "A cum B" / "A kiêm B" mà là HAI vai trò khác nhau → hai item kinh nghiệm riêng, cùng công ty, cùng period (period evidence dùng chung). Không tách khi phần sau là phạm vi/đơn vị/kênh của cùng vai trò ("Director, Creative Merchandising", "Area Sales Manager | Traditional Trade Channel", "Manager, Category Management – Home & Living", "EAF, LF, CCM supervisor").
-C2. Nhắc model: công ty là tên tổ chức (không lấy dòng mô tả/địa điểm/kỹ năng làm công ty); vị trí "X at/of Y" → company = Y (vd "salesman of P&G at Mesa Distributor" → Mesa Distributor).
+C1. Chức danh ghép "A, B" / "A | B" / "A / B" / "A cum B" / "A kiêm B" mà là HAI vai trò khác nhau → hai item kinh nghiệm riêng, cùng công ty, cùng period (period evidence dùng chung). Không tách khi phần sau là phạm vi/đơn vị/kênh của cùng vai trò ("Director, Digital Commerce", "Sales Supervisor | Modern Trade Channel", "Manager, Product Marketing – Kitchen Appliances", "QA, QC, R&D supervisor").
+C2. Nhắc model: công ty là tên tổ chức (không lấy dòng mô tả/địa điểm/kỹ năng làm công ty); vị trí "X at/of Y" → company = Y (vd "accountant of Heineken at ABC Logistics" → ABC Logistics).
 C3. Nhắc model: CV 2 cột / bảng tóm tắt + chi tiết — quét toàn bộ, không bỏ kinh nghiệm ở đầu trang; mỗi vị trí liệt kê đúng một lần.
 C4. Giữ name_trim (tên lõi là đoạn nguyên văn liền mạch). Thêm quy tắc cắt title: bỏ hậu tố sau " – "/" - "/" | " khi hậu tố là tên công ty hoặc phạm vi (đã có một phần) — không đổi khi ra chuỗi rỗng.
 

@@ -1,6 +1,7 @@
 """E13 slice A acceptance using invented, offline date evidence only."""
 
 import json
+import time
 import unittest
 
 from test_a1_clean_names import ENV
@@ -321,3 +322,98 @@ class DateConfigTests(unittest.TestCase):
                 env_file_explicit=False,
                 _file_values={},
             )
+
+
+class SpacedRangeEndTests(unittest.TestCase):
+    POSITIVE = (
+        ('3 - 2020 - 5 - 2021', '2020-03', '2021-05'),
+        ('03/ 2020 - 05/ 2021', '2020-03', '2021-05'),
+        ('1 / 2020 - 6 / 2021', '2020-01', '2021-06'),
+    )
+
+    def test_spaced_range_end_keeps_its_month_in_quote_and_lines_modes(self):
+        for period, start, end in self.POSITIVE:
+            with self.subTest(period=period):
+                rows, issues = quote_period(period, start, end)
+                self.assertFalse(issues)
+                self.assertEqual((rows[0].start, rows[0].end), (start, end))
+                rows, issues = validate_line_experiences(
+                    json.dumps({'experiences': [position(period_text=period)]}),
+                    numbered('Engineer\nSynthetic Works\n' + period),
+                    dates='v3',
+                )
+                self.assertFalse(issues)
+                self.assertEqual((rows[0].start, rows[0].end), (start, end))
+
+    def test_bare_numbers_without_a_preceding_date_stay_years_only(self):
+        for period in ('Phase 1 - 2020', 'Top 10 / 2020', 'Sep 3 - 2020'):
+            with self.subTest(period=period):
+                self.assertEqual(find_dates(period, style='v3'), ['2020'])
+
+
+class WrappedOpenRangeTests(unittest.TestCase):
+    PERIOD = '03/2021 -'
+
+    def check(self, source, *, accepted, table=None):
+        payload = response(experience(start='2021-03', end=None, ongoing=True, period=self.PERIOD))
+        rows, issues = validate_experiences(payload, table or block(source), dates='v3')
+        self.assertEqual(rows[0].ongoing, accepted)
+        self.assertEqual(bool(issues), not accepted)
+
+    def test_following_date_or_present_closes_the_open_range(self):
+        for following in ('05/2022', 'Present', 'Hiện tại', '\n05/2022'):
+            with self.subTest(following=following):
+                self.check('Role-Z Org-Z ' + self.PERIOD + '\n' + following, accepted=False)
+
+    def test_following_plain_text_or_end_of_block_keeps_the_open_range(self):
+        for following in ('\nSales Manager tại Công ty X', ''):
+            with self.subTest(following=following):
+                self.check('Role-Z Org-Z ' + self.PERIOD + following, accepted=True)
+
+    def test_only_the_same_page_is_considered(self):
+        source = 'Role-Z Org-Z ' + self.PERIOD + '\n'
+        table = Block((Span(1, 0, len(source), source), Span(2, 100, 107, '05/2022')))
+        self.check(source, accepted=True, table=table)
+
+    def test_connector_bracket_or_pipe_on_the_next_line_closes_the_open_range(self):
+        for following in (
+            '(05/2022)',
+            'to 05/2022',
+            '| 05/2022',
+            ' – 05/2022',
+            '- 05/2022',
+            '~ 05/2022',
+            'đến 05/2022',
+        ):
+            with self.subTest(following=following):
+                self.check('Role-Z Org-Z ' + self.PERIOD + ' \n' + following, accepted=False)
+
+    def test_only_the_next_non_empty_line_is_considered(self):
+        self.check('Role-Z Org-Z ' + self.PERIOD + '\nSales Manager\n05/2022', accepted=True)
+
+
+class SpacedRangePerformanceTests(unittest.TestCase):
+    def test_many_spaced_ranges_stay_fast(self):
+        lines = []
+        for index in range(40):
+            lines.append('m / 2019 - m / 2020' if index % 2 else '3 / 2019 - 5 / 2020')
+            lines.append('Company X')
+        source = '\n'.join(lines)
+        started = time.perf_counter()
+        find_dates(source, style='v3')
+        validate_experiences(
+            response(experience(start='2019-03', end='2020-05', period='3 / 2019 - 5 / 2020')),
+            block(source),
+            dates='v3',
+        )
+        validate_line_experiences(
+            json.dumps({'experiences': [position(period_text='3 / 2019 - 5 / 2020')]}),
+            numbered(source),
+            dates='v3',
+        )
+        self.assertLess(time.perf_counter() - started, 1.0)
+
+    def test_number_runs_record_current_behaviour(self):
+        # A year before the connector makes "3 - 2020" a range end; phone-like runs yield no month.
+        self.assertIn('2020-03', find_dates('Q1 2019 - 3 - 2020', style='v3'))
+        self.assertNotIn('2020-03', find_dates('0912 - 345 - 2020', style='v3'))
