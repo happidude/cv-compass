@@ -1,11 +1,11 @@
 """Synthetic color scans and legacy configuration fingerprint compatibility."""
 
-from dataclasses import asdict, replace
 import hashlib
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import asdict, replace
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from cv_compass_worker.child import _process_page, process_page
