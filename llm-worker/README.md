@@ -1055,8 +1055,8 @@ prompt personal giữ nguyên. `prompt_version` thêm `-r3` sau các hậu tố 
 Chỉ dẫn yêu cầu tách chức danh ghép thành hai record khi đó là hai vai trò khác
 nhau, giữ chung công ty và period; mỗi title vẫn là một đoạn nguyên văn liền mạch.
 Không tách phạm vi/đơn vị/kênh của một vai trò, ví dụ
-`Director, Creative Merchandising`, `Area Sales Manager | Traditional Trade Channel`,
-`Manager, Category Management – Home & Living`, `EAF, LF, CCM supervisor`.
+`Director, Digital Commerce`, `Sales Supervisor | Modern Trade Channel`,
+`Manager, Product Marketing – Kitchen Appliances`, `QA, QC, R&D supervisor`.
 Company phải là tên tổ chức; với `X at/of Y` chọn Y, không chọn mô tả, địa điểm
 hoặc kỹ năng. Quét toàn bộ CV hai cột, bảng tóm tắt và chi tiết, kể cả đầu trang;
 mỗi vị trí chỉ liệt kê một lần.
@@ -1067,7 +1067,7 @@ dấu câu và khác biệt hoa/thường, với tên lõi còn ít nhất 3 ký
 Không coi `Co` trong tên như `Co-op Mart` là từ pháp lý. Quy tắc mới không cắt
 hậu tố phạm vi/kênh; các luật cắt cũ tại ` / ` và ` | ` vẫn chạy. Ví dụ tổng hợp
 `Sales Lead – Northwind Trading Co., Ltd` với company `NORTHWIND TRADING`
-trở thành `Sales Lead`; `Manager, Category Management – Home & Living` giữ nguyên.
+trở thành `Sales Lead`; `Manager, Product Marketing – Kitchen Appliances` giữ nguyên.
 Kết quả rỗng giữ nguyên tên; evidence và offset luôn là lát cắt raw.
 Test tổng hợp và SHA256 v3 ở `tests/test_e13_prompt_rules.py`; SHA256 cũ không sửa.
 
