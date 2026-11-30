@@ -481,12 +481,14 @@ không đưa vào log hoặc artifact công khai. Giữ nguyên OCR đầu vào 
 
 ## Trích xuất mở rộng v3 (E12)
 
-Chọn `CVC_LLM_EXTRACTION=v3` trong cấu hình `run` hoặc từng file cấu hình bench;
+Chọn `CVC_LLM_EXTRACTION=v3` trong cấu hình `run`, `pull` hoặc từng file cấu hình bench;
 mặc định `v2` giữ hành vi cũ. V3 yêu cầu đồng thời `CVC_LLM_PROMPT_RULES=v4`,
 `CVC_LLM_MODE=whole`, `CVC_LLM_EVIDENCE=quote`, `CVC_LLM_NAME_STYLE=clean`.
 Thiếu rules v4 trả `EXTRACTION_V3_REQUIRES_RULES_V4`; sai tổ hợp còn lại trả
-`EXTRACTION_V3_REQUIRES_WHOLE_QUOTE_CLEAN`. `pull` từ chối v3 với
-`EXTRACTION_V3_NOT_SUPPORTED_BY_BACKEND` trước khi gọi backend/provider.
+`EXTRACTION_V3_REQUIRES_WHOLE_QUOTE_CLEAN`. Với `pull`, v3 cần backend bật config
+mapping v2 (engine `llm-extraction/2.0`, schemaVersion 5); v2 giữ engine `llm-extraction/1.0`.
+Sản phẩm gửi trong `extended` gắn bằng chỉ số vị trí của cùng body, qua lọc và khử trùng;
+vị trí bị bỏ làm sản phẩm bị bỏ kèm `PRODUCT_UNLINKED`.
 
 Hướng dẫn, schema, ví dụ tự bịa và bảng domain nằm ở đầu prompt và giống nhau
 giữa các CV; CV đã escape nằm cuối giữa delimiter. OpenAI gửi `prompt_cache_key`
@@ -580,7 +582,7 @@ không tồn tại trả `ENV_FILE_NOT_FOUND`.
 | `CVC_LLM_BASE_URL` | `--base-url` | `http://127.0.0.1:11434`, chỉ HTTP loopback như trên |
 | `CVC_LLM_TIMEOUT_S` | `--timeout` | 120, số hữu hạn lớn hơn 0 |
 | `CVC_LLM_MODE` | `--mode` | `blocks`; chỉ nhận `blocks` hoặc `whole` |
-| `CVC_LLM_EXTRACTION` | — | `v2` mặc định; `v3` yêu cầu rules `v4`, mode `whole`, evidence `quote`, name style `clean` |
+| `CVC_LLM_EXTRACTION` | — | `v2` mặc định; `v3` yêu cầu rules `v4`, mode `whole`, evidence `quote`, name style `clean`; pull v3 cần backend bật config mapping v2 (engine `llm-extraction/2.0`) |
 | `CVC_LLM_WHOLE_TIMEOUT_S` | `--whole-timeout` | 900, số hữu hạn lớn hơn 0; chỉ dùng cho whole |
 | `CVC_LLM_MAX_BLOCKS` | `--max-blocks` | 20, số nguyên từ 0 |
 | `CVC_LLM_TEMPERATURE` | `--temperature` | 0, số hữu hạn từ 0 đến 2 |

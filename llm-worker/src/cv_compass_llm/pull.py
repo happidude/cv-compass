@@ -19,6 +19,8 @@ from .prompts import prompt_version
 from .providers.base import ProviderError
 from .pull_payload import (
     ENGINE,
+    ENGINE_V2,
+    EXTENDED,
     PERSONAL,
     PROTOCOL,
     WORKER_ISSUES,
@@ -215,16 +217,34 @@ class _Attempt:
 
 def _definition(claim: dict) -> None:
     definition = claim['definition']
+    use_v3 = claim['engineVersion'] == ENGINE_V2
+    engine = ENGINE_V2 if use_v3 else ENGINE
     fields = definition['fields']
     if (
-        definition['schemaVersion'] != 4
-        or definition['engineCompatibility'] != ENGINE
+        definition['schemaVersion'] != (5 if use_v3 else 4)
+        or definition['engineCompatibility'] != engine
         or set(fields) != {*PERSONAL, 'experiences'}
         or any(type(row['enabled']) is not bool for row in fields.values())
         or type(definition['other']['enabled']) is not bool
         or type(definition['other']['maxItems']) is not int
         or not 0 <= definition['other']['maxItems'] <= 50
         or not re.fullmatch(r'[0-9a-f]{64}', claim['inputSha256'])
+    ):
+        raise ValueError('BACKEND_BAD_RESPONSE')
+    if use_v3 and (
+        set(definition)
+        != {'schemaVersion', 'engineCompatibility', 'revision', 'fields', 'other', 'extended'}
+        or type(definition['schemaVersion']) is not int
+        or not isinstance(definition['extended'], dict)
+        or set(definition['extended']) != set(EXTENDED)
+        or any(
+            not isinstance(row, dict)
+            or set(row) != {'enabled', 'maxItems'}
+            or type(row['enabled']) is not bool
+            or type(row['maxItems']) is not int
+            or not 0 <= row['maxItems'] <= 300
+            for row in definition['extended'].values()
+        )
     ):
         raise ValueError('BACKEND_BAD_RESPONSE')
 
@@ -261,6 +281,7 @@ def run_attempt(client, config, provider, claim, token, provenance, counts) -> N
     kind, body, failure = 'failure', None, None
     interrupted = False
     attempt = None
+    engine = ENGINE_V2 if config.llm.extraction == 'v3' else ENGINE
     try:
         counts['claimed'] += 1
         try:
@@ -272,10 +293,10 @@ def run_attempt(client, config, provider, claim, token, provenance, counts) -> N
         event(
             'claimed',
             attempt=attempt.short_id,
-            engine=ENGINE if claim['engineVersion'] == ENGINE else 'UNSUPPORTED',
+            engine=engine if claim['engineVersion'] == engine else 'UNSUPPORTED',
         )
         attempt.thread.start()
-        if claim['engineVersion'] != ENGINE:
+        if claim['engineVersion'] != engine:
             failure = 'UNSUPPORTED_ENGINE'
         else:
             _definition(claim)
@@ -475,7 +496,11 @@ def _run_pull(config: PullConfig, provider, *, once: bool) -> int:
     }
     client = BackendClient(config)
     claim_body = encode(
-        {'protocol': PROTOCOL, 'engineVersions': [ENGINE], 'provenance': provenance}
+        {
+            'protocol': PROTOCOL,
+            'engineVersions': [ENGINE_V2 if config.llm.extraction == 'v3' else ENGINE],
+            'provenance': provenance,
+        }
     )
     exit_code = 0
     last_waiting = {}

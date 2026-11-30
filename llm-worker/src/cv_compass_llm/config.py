@@ -523,8 +523,6 @@ def load_pull_config(
     extraction = value('extraction', 'v2')
     if extraction not in ('v2', 'v3'):
         raise PullConfigError(ENV_KEYS['extraction'], 'INVALID_EXTRACTION')
-    if extraction == 'v3':
-        raise PullConfigError(ENV_KEYS['extraction'], 'EXTRACTION_V3_NOT_SUPPORTED_BY_BACKEND')
     allow_api = value('allow_api', 'false').lower()
     if allow_api not in ('true', 'false'):
         raise PullConfigError(ENV_KEYS['allow_api'], 'INVALID_ALLOW_API')
