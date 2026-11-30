@@ -2,6 +2,7 @@
 
 import copy
 
+from ..prompts import split_static_prefix
 from .openai_api import _ApiProvider
 
 ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
@@ -58,10 +59,20 @@ class AnthropicProvider(_ApiProvider):
     def _payload(self, prompt, json_schema):
         sent_schema = copy.deepcopy(json_schema)
         _reduce_schema(sent_schema)
+        content = prompt
+        config = self.extraction_config
+        if config is not None and config.extraction == 'v3':
+            parts = split_static_prefix(prompt)
+            if parts is not None:
+                static, data = parts
+                content = [
+                    {'type': 'text', 'text': static, 'cache_control': {'type': 'ephemeral'}},
+                    {'type': 'text', 'text': data},
+                ]
         return {
             'model': self.model,
             'max_tokens': self.max_output_tokens or 8192,
-            'messages': [{'role': 'user', 'content': prompt}],
+            'messages': [{'role': 'user', 'content': content}],
             'thinking': {'type': 'disabled'},
             'output_config': {
                 'effort': self.reasoning_effort,

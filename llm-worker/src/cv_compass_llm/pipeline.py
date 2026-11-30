@@ -25,8 +25,10 @@ from .schema import (
     PERSONAL_KEYS,
     PERSONAL_SCHEMA,
     WHOLE_SCHEMA,
+    Extended,
     ExtractionResult,
     Issue,
+    whole_schema_v3,
 )
 from .segmenter import (
     EXPERIENCE_HEADINGS,
@@ -45,6 +47,7 @@ from .validate import (
     validate_personal,
     validate_whole,
 )
+from .validate_v3 import validate_whole_v3
 
 FALLBACK_REASONS = ('INVALID_JSON', 'NO_EXPERIENCE', 'NO_FULLNAME', 'DROP_RATIO')
 
@@ -143,6 +146,8 @@ def extract(
     name_trim = config.name_trim if config is not None else 'off'
     quote_match = config.quote_match if config is not None else 'strict'
     prompt_rules = config.prompt_rules if config is not None else 'v1'
+    use_v3 = config is not None and config.extraction == 'v3'
+    extended = Extended((), (), (), (), ()) if use_v3 else None
     use_lines = config is not None and config.evidence == 'lines'
     trim_input = config is not None and config.trim_input
     retained = set()
@@ -311,6 +316,7 @@ def extract(
                 whole_personal=whole_personal,
                 name_style=name_style,
                 prompt_rules=prompt_rules,
+                extraction='v3' if use_v3 else 'v2',
             )
         )
         ratio = config.ctx_chars_per_token if config is not None else 2.5
@@ -333,6 +339,8 @@ def extract(
                     prompt,
                     LINES_EXPERIENCE_SCHEMA
                     if use_lines
+                    else whole_schema_v3(whole_personal)
+                    if use_v3
                     else WHOLE_SCHEMA
                     if whole_personal
                     else EXPERIENCE_SCHEMA,
@@ -340,6 +348,8 @@ def extract(
                     timeout_s=whole_timeout,
                 )
             except ProviderError as error:
+                if use_v3:
+                    check_truncated('experiences')
                 failure(error)
             else:
                 check_truncated('experiences')
@@ -352,6 +362,18 @@ def extract(
                         quote_match=quote_match,
                         prompt_rules=prompt_rules,
                     )
+                elif use_v3:
+                    _, experiences, validated_extended, errors = validate_whole_v3(
+                        response,
+                        block,
+                        whole_personal=whole_personal,
+                        dates=dates,
+                        name_trim=name_trim,
+                        quote_match=quote_match,
+                        prompt_rules=prompt_rules,
+                    )
+                    if validated_extended is not None:
+                        extended = validated_extended
                 else:
                     _, experiences, errors = validate_whole(
                         response,
@@ -480,4 +502,5 @@ def extract(
         tuple(issues),
         prompt_version(mode, config),
         provider.name,
+        **({'extended': extended} if use_v3 else {}),
     )

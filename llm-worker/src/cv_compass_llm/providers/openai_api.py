@@ -4,6 +4,7 @@ import copy
 import json
 import re
 import time
+from hashlib import sha256
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -11,6 +12,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 from ..config import LlmConfig, validate_api_key
 from ..json_strict import strict_json
+from ..prompts import prompt_version, split_static_prefix
 from .base import ProviderError
 from .ollama import MAX_RESPONSE_BYTES, _NoRedirect, _validate_call_options
 
@@ -215,6 +217,18 @@ class OpenAIProvider(_ApiProvider):
         }
         if self.max_output_tokens is not None:
             payload['max_output_tokens'] = self.max_output_tokens
+        config = self.extraction_config
+        if config is not None and config.extraction == 'v3':
+            parts = split_static_prefix(prompt)
+            if parts is not None:
+                static, _ = parts
+                key = (
+                    'cvc-x3:'
+                    + sha256(
+                        (prompt_version('whole', config) + '\0' + static).encode('utf-8')
+                    ).hexdigest()[:32]
+                )
+                payload['prompt_cache_key'] = key
         return payload
 
     def _text(self, root):
