@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.cvcompass.backend.ingestion.api.OcrExtractionReader.Extraction;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
+import com.cvcompass.backend.mapping.config.MappingRemoteProperties;
 import com.cvcompass.backend.mapping.dto.ExtendedMappingResult;
 import com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition;
 import com.cvcompass.backend.mapping.dto.MappingVersions;
 import com.cvcompass.backend.mapping.remote.MappingRemoteException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.node.ArrayNode;
@@ -205,6 +207,12 @@ class MappingRemoteExtendedVerifierTests {
                         MappingDigests.canonical(
                                 MappingVersions.result(envelope, MappingRemoteFixtures.JSON)))
                 .isEqualTo(envelope);
+        assertThat(
+                        MappingDigests.sha256(
+                                MappingDigests.canonical(
+                                        MappingVersions.result(
+                                                envelope, MappingRemoteFixtures.JSON))))
+                .isEqualTo(MappingDigests.sha256(envelope));
         var api = new CompletedMappings(null, MappingRemoteFixtures.JSON);
         var persisted = new CompletedMappings.Result(1, 4, result.quality(), envelope, 11, 13, 12);
         assertThat(api.supportsPublicationVersion(persisted)).isTrue();
@@ -212,6 +220,36 @@ class MappingRemoteExtendedVerifierTests {
                 .hasValue(
                         new com.cvcompass.backend.mapping.api.PublishableMapping(
                                 4, "llm-extraction/2.0", true, true));
+    }
+
+    @Test
+    void fullDefaultCollectionsWithShortValuesFitTheUnchangedResultByteLimit() throws Exception {
+        LlmExtractionV2Definition definition;
+        try (var resource =
+                getClass().getResourceAsStream("/mapping/llm-extraction-config-v2.json")) {
+            assertThat(resource).isNotNull();
+            definition =
+                    (LlmExtractionV2Definition)
+                            MappingVersions.config(
+                                    new String(resource.readAllBytes(), StandardCharsets.UTF_8),
+                                    MappingRemoteFixtures.JSON);
+        }
+        var body = body();
+        for (String field : LlmExtractionV2Definition.EXTENDED_FIELDS) {
+            for (int i = 0; i < definition.extended().get(field).maxItems(); i++)
+                rows(body, field).add(row(field));
+        }
+        var result = verify(body, definition);
+        assertThat(result.issues()).isEmpty();
+        for (String field : LlmExtractionV2Definition.EXTENDED_FIELDS)
+            assertThat(MappingRemoteFixtures.JSON.valueToTree(result.extended()).path(field))
+                    .hasSize(definition.extended().get(field).maxItems());
+        int limit = new MappingRemoteProperties().getMaxResultBytes();
+        assertThat(limit).isEqualTo(1_048_576);
+        assertThat(body.toString().getBytes(StandardCharsets.UTF_8).length).isLessThan(limit);
+        assertThat(MappingDigests.canonical(result).getBytes(StandardCharsets.UTF_8).length)
+                .isGreaterThan(64 * 1024)
+                .isLessThan(limit);
     }
 
     @Test
@@ -246,6 +284,56 @@ class MappingRemoteExtendedVerifierTests {
         var result = verify(body, config("skills", true, 1));
         assertThat(result.extended().skills()).extracting("name").containsExactly("e\u0301");
         issue(result, "skills", "EXTENDED_TRUNCATED");
+    }
+
+    @Test
+    void truncatedProductWithInvalidDomainDoesNotProduceDomainIssues() {
+        var body = body();
+        rows(body, "products").add(row("products"));
+        rows(body, "products").add(row("products").put("domain", "synthetic-invalid-domain"));
+        var result = verify(body, config("products", true, 1));
+        assertThat(result.extended().products()).hasSize(1);
+        assertThat(result.extended().products().getFirst().domainCode()).isEqualTo("BANKING");
+        issue(result, "products", "EXTENDED_TRUNCATED");
+    }
+
+    @Test
+    void truncatedValuesDoNotProduceEvidenceDateOrValueIssues() {
+        for (String field : LlmExtractionV2Definition.EXTENDED_FIELDS) {
+            var body = body();
+            var badEvidence = row(field);
+            var key = badEvidence.path("evidence").propertyNames().iterator().next();
+            ((ObjectNode) badEvidence.path("evidence").path(key)).put("start", -1);
+            rows(body, field).add(row(field)).add(badEvidence);
+            if (field.equals("education")) rows(body, field).add(row(field).put("start", "1949"));
+            if (field.equals("certificates")) rows(body, field).add(row(field).put("year", "1949"));
+            String required =
+                    switch (field) {
+                        case "education" -> "school";
+                        case "languages" -> "language";
+                        default -> "name";
+                    };
+            rows(body, field).add(row(field).put(required, " "));
+            var result = verify(body, config(field, true, 1));
+            assertThat(MappingRemoteFixtures.JSON.valueToTree(result.extended()).path(field))
+                    .hasSize(1);
+            issue(result, field, "EXTENDED_TRUNCATED");
+        }
+    }
+
+    @Test
+    void truncatedTailStillRequiresEveryItemToHaveTheExactShape() {
+        for (String field : LlmExtractionV2Definition.EXTENDED_FIELDS) {
+            var body = body();
+            var malformed = row(field);
+            malformed.put("unexpected", true);
+            rows(body, field).add(row(field)).add(malformed);
+            assertThatThrownBy(() -> verify(body, config(field, true, 1)))
+                    .isInstanceOfSatisfying(
+                            MappingRemoteException.class,
+                            error -> assertThat(error.status()).isEqualTo(422))
+                    .hasMessage("INVALID_RESULT");
+        }
     }
 
     @Test
@@ -298,6 +386,20 @@ class MappingRemoteExtendedVerifierTests {
         ((ObjectNode) bad.path("evidence")).remove("degree");
         rows(body, "education").add(bad);
         issue(verify(body), "education", "EXTENDED_VALUE_INVALID");
+    }
+
+    @Test
+    void educationWithNullSchoolAndDegreeIsDroppedWithoutRejectingTheOtherRows() {
+        var body = body();
+        var missingIdentity = row("education").putNull("school").putNull("degree");
+        ((ObjectNode) missingIdentity.path("evidence")).remove("school");
+        ((ObjectNode) missingIdentity.path("evidence")).remove("degree");
+        rows(body, "education").add(missingIdentity).add(row("education"));
+        var result = verify(body);
+        assertThat(result.extended().education())
+                .singleElement()
+                .satisfies(education -> assertThat(education.school()).isEqualTo("Meadow Labs"));
+        issue(result, "education", "EXTENDED_VALUE_INVALID");
     }
 
     @Test
@@ -380,7 +482,7 @@ class MappingRemoteExtendedVerifierTests {
                     .containsExactly("EXTENDED_EVIDENCE_INVALID", "EXTENDED_TRUNCATED");
             assertThat(verify(body, config(field, true, 0)).issues())
                     .extracting("code")
-                    .containsExactly("EXTENDED_EVIDENCE_INVALID", "EXTENDED_TRUNCATED");
+                    .containsExactly("EXTENDED_TRUNCATED");
         }
     }
 
@@ -546,6 +648,47 @@ class MappingRemoteExtendedVerifierTests {
                                             13,
                                             12)))
                     .isEmpty();
+        }
+    }
+
+    @Test
+    void extendedAndPersonalEnvelopesRejectTheSameInvalidPersonalFields() {
+        var valid = verify(body());
+        // Reusing the v3 constructor keeps personal invariants aligned across both envelopes.
+        for (String mode :
+                List.of(
+                        "gender",
+                        "alternative",
+                        "unexplainedGender",
+                        "missingGender",
+                        "missingField")) {
+            var extended =
+                    (ObjectNode)
+                            MappingRemoteFixtures.JSON.readTree(MappingDigests.canonical(valid));
+            var personal = (ObjectNode) extended.path("personalInfo");
+            var gender = (ObjectNode) personal.path("gender");
+            switch (mode) {
+                case "gender" -> gender.put("normalized", "OTHER");
+                case "alternative" ->
+                        gender.withArray("alternatives")
+                                .addObject()
+                                .put("raw", "OTHER")
+                                .put("normalized", "OTHER")
+                                .putArray("evidence");
+                case "unexplainedGender" -> gender.withArray("issues").removeAll();
+                case "missingGender" -> personal.remove("gender");
+                case "missingField" -> personal.remove("fullName");
+            }
+            var legacy = extended.deepCopy();
+            legacy.remove("extended");
+            legacy.put("schemaVersion", 3).put("engineVersion", "llm-extraction/1.0");
+            for (ObjectNode envelope : List.of(legacy, extended))
+                assertThatThrownBy(
+                                () ->
+                                        MappingVersions.result(
+                                                envelope.toString(), MappingRemoteFixtures.JSON))
+                        .as(mode + " schema " + envelope.path("schemaVersion").asInt())
+                        .isInstanceOf(RuntimeException.class);
         }
     }
 }

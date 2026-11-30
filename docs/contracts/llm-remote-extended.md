@@ -79,6 +79,16 @@ Sai cấu trúc (không phải array/object, thiếu/thừa khóa, sai kiểu JS
 hoặc mảng vượt 300) trả HTTP 422 `INVALID_RESULT` cho cả kết quả.
 Kiểm cấu trúc áp dụng cả mảng bị tắt hoặc vượt giới hạn cấu hình.
 Lỗi giá trị được xử lý riêng từng mục, giữ thứ tự các mục hợp lệ.
+Riêng education có đủ khóa nhưng cả `school` và `degree` đều null là lỗi giá trị:
+bỏ mục đó và thêm `EXTENDED_VALUE_INVALID`, không trả 422 cho cả kết quả.
+Thiếu khóa `school` hoặc `degree` vẫn là lỗi cấu trúc.
+
+Khi đã giữ đủ `maxItems` mục hợp lệ của một mảng, backend không kiểm giá trị phần đuôi nữa.
+Các mục bị cắt không sinh `EXTENDED_*_INVALID`, `PRODUCT_DOMAIN_INVALID` hay
+`PRODUCT_EXPERIENCE_UNLINKED`; issue giá trị chỉ thuộc mục được giữ hoặc mục bị loại trước khi đủ hạn mức.
+Phần đuôi vẫn phải đúng cấu trúc, nếu sai thì cả kết quả trả 422 `INVALID_RESULT`.
+Nếu có phần đuôi, thêm đúng một `EXTENDED_TRUNCATED` cho mảng đó, kể cả `maxItems=0`;
+không cần kiểm phần đuôi có hợp lệ về giá trị hay không.
 
 | Mã server | Hành vi |
 | --- | --- |
@@ -88,7 +98,7 @@ Lỗi giá trị được xử lý riêng từng mục, giữ thứ tự các m�
 | PRODUCT_EXPERIENCE_UNLINKED | Bỏ sản phẩm không có liên kết experience hợp lệ |
 | PRODUCT_DOMAIN_INVALID | Chỉ bỏ domain, giữ sản phẩm |
 | FIELD_DISABLED | Bỏ toàn bộ mảng khi enabled=false, kể cả mảng rỗng |
-| EXTENDED_TRUNCATED | Giữ maxItems mục hợp lệ đầu tiên; thêm một issue nếu còn mục hợp lệ vượt giới hạn |
+| EXTENDED_TRUNCATED | Giữ maxItems mục hợp lệ đầu tiên; thêm một issue nếu còn mục phía sau, không kiểm giá trị phần đuôi |
 
 Issue server có `field` là tên mảng, `evidence: []`.
 Worker không được gửi bất kỳ mã server nào ở trên (kể cả `FIELD_DISABLED`).
@@ -118,6 +128,37 @@ giá trị `{extractionId,page,start,end,text}`. Backend sở hữu extractionId
 Digest dùng canonical serialization hiện có. `RESULTS.SCHEMA_VERSION` lấy từ envelope.
 `CompletedMappings` chấp nhận schema 4/engine 2.0 với khả năng publish lõi như schema 3;
 chưa ghi extended vào hồ sơ ở slice này. Không log body hoặc nội dung trích xuất.
+
+### Ngân sách kích thước
+
+`cv.mapping.remote.max-result-bytes` mặc định là **1 MiB = 1 048 576 byte**,
+áp dụng cho body nhận và cả envelope canonical UTF-8 sau verify.
+Các `maxItems` mặc định là giới hạn số mục, không bảo đảm envelope vừa ngân sách byte.
+Ước lượng bảo thủ khi mỗi chuỗi có thể tới 2000 code point, tính cả bản sao trong evidence:
+
+| Phần extended | Số ô chuỗi dài tối đa dùng để ước lượng |
+| --- | --- |
+| products (200) | 200 × 5 = 1000: name/client và evidence của chúng, domainRaw |
+| skills (100) | 100 × 2 = 200: name và evidence |
+| education (30) | 30 × 8 = 240: school/degree/major và evidence, thêm hai evidence ngày |
+| languages (30) | 30 × 4 = 120: language/level và evidence |
+| certificates (30) | 30 × 5 = 150: name/issuer và evidence, thêm evidence year |
+
+Tổng 1710 ô × 2000 = **3 420 000 code point**, tương đương khoảng **13,1 MiB**
+nếu mỗi code point chiếm 4 byte UTF-8, chưa kể JSON escaping, domainCode/domainOtherLabel và metadata.
+Đây là ước lượng trần bảo thủ, không phải kích thước của một hồ sơ thông thường:
+ngày/năm đã chuẩn hóa ngắn hơn, domain chỉ nhận nhãn hợp lệ, nhiều trường có thể null.
+Tính thêm lõi tối đa 50 experiences, 20 other, personalInfo cùng evidence lặp lại,
+lấy dư `50 × 8 + 20 × 3 + 7 × (2 + 8 + 2 × 8) = 642` ô chuỗi dài cho lõi
+(personal tính raw/normalized, tối đa 8 span và hai issue chứa lại các span),
+ước lượng văn bản của toàn envelope khoảng **18 MiB** trước escaping/metadata.
+Một ngân sách cực kỳ bảo thủ có thể tới khoảng **55 MiB** khi dự phòng tới 12 byte/code point
+cho JSON Unicode escape và dư cho khóa, số, dấu câu, issue/metadata.
+Các con số này nhằm chỉ rõ trần lý thuyết lớn hơn nhiều so với 1 MiB; không nới giới hạn hoặc mặc định.
+
+Vượt giới hạn ở body nhận hoặc envelope sau verify trả **HTTP 413 `RESULT_TOO_LARGE` cho toàn bộ
+kết quả của attempt**. Backend không lưu kết quả từng phần và không tự cắt thêm mục để ép vừa 1 MiB.
+Chuỗi ngắn thực tế ở đủ các `maxItems` mặc định được khóa bằng test envelope lớn hợp lệ dưới 1 MiB.
 
 ## Ví dụ tổng hợp tự bịa
 
