@@ -333,17 +333,20 @@ def extract(
             whole_attempted = True
             started = perf_counter() if on_block is not None else 0
             report_chars(chars_before, len(block_text))
+            schema = (
+                LINES_EXPERIENCE_SCHEMA
+                if use_lines
+                else whole_schema_v3(whole_personal)
+                if use_v3
+                else WHOLE_SCHEMA
+                if whole_personal
+                else EXPERIENCE_SCHEMA
+            )
             try:
                 response = generate(
                     'whole',
                     prompt,
-                    LINES_EXPERIENCE_SCHEMA
-                    if use_lines
-                    else whole_schema_v3(whole_personal)
-                    if use_v3
-                    else WHOLE_SCHEMA
-                    if whole_personal
-                    else EXPERIENCE_SCHEMA,
+                    schema,
                     num_ctx=num_ctx,
                     timeout_s=whole_timeout,
                 )
@@ -352,7 +355,8 @@ def extract(
                     check_truncated('experiences')
                 failure(error)
             else:
-                check_truncated('experiences')
+                metrics = getattr(provider, 'last_metrics', None)
+                truncated = isinstance(metrics, dict) and metrics.get('done_reason') == 'length'
                 if use_lines:
                     experiences, errors = validate_line_experiences(
                         response,
@@ -384,6 +388,54 @@ def extract(
                         quote_match=quote_match,
                         prompt_rules=prompt_rules,
                     )
+                lost = errors.count(Issue('QUOTE_NOT_FOUND', 'start'))
+                if (
+                    not use_lines
+                    and prompt_rules == 'v4'
+                    and len(experiences) >= 3
+                    and 2 * lost >= len(experiences)
+                ):
+                    kept = sum(experience.start is not None for experience in experiences)
+                    has_failure = hasattr(provider, 'failure')
+                    previous = getattr(provider, 'failure', None)
+                    try:
+                        retry_response = generate(
+                            'whole', prompt, schema, num_ctx=num_ctx, timeout_s=whole_timeout
+                        )
+                    except ProviderError:
+                        if has_failure:
+                            # Ignore the retry's sticky failure in the lifecycle observer.
+                            provider.failure = previous
+                    else:
+                        validator = validate_whole_v3 if use_v3 else validate_whole
+                        _, retry_experiences, *retry_extended, retry_errors = validator(
+                            retry_response,
+                            block,
+                            whole_personal=whole_personal,
+                            dates=dates,
+                            name_trim=name_trim,
+                            quote_match=quote_match,
+                            prompt_rules=prompt_rules,
+                        )
+                        retry_kept = sum(
+                            experience.start is not None for experience in retry_experiences
+                        )
+                        # Invalid JSON has no date issues and cannot win by that absence.
+                        if (
+                            not any(error.code == 'LLM_INVALID_JSON' for error in retry_errors)
+                            and len(retry_experiences) >= len(experiences)
+                            and retry_kept > kept
+                        ):
+                            experiences, errors = retry_experiences, retry_errors
+                            if use_v3:
+                                extended = retry_extended[0]
+                            metrics = getattr(provider, 'last_metrics', None)
+                            truncated = (
+                                isinstance(metrics, dict) and metrics.get('done_reason') == 'length'
+                            )
+                    issues.append(Issue('DATE_RETRY'))
+                if truncated:
+                    issues.append(Issue('OUTPUT_TRUNCATED', 'experiences'))
                 issues.extend(error for error in errors if error.field not in PERSONAL_KEYS)
             if on_block is not None:
                 on_block(1, 1 + bool(header.spans), perf_counter() - started)

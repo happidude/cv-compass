@@ -516,6 +516,7 @@ Chỉ khi có gold v3 `CONFIRMED` ghép được kết quả hợp lệ, compare
   phân biệt chữ hoa/thường ở cả hai mức.
 - `skills`: tên kỹ năng, bỏ trùng trong từng CV ở từng mức chuẩn hóa.
 - `education`: trường + bằng cấp; không chấm ngành/ngày.
+- `education.school`: chỉ trường; mức thường dùng `normalize_loose(school)`.
 - `languages`: tên ngoại ngữ; không chấm trình độ.
 - `certificates.name`: tên chứng chỉ; không chấm nơi cấp/năm.
 
@@ -523,9 +524,25 @@ Mỗi metric có `matched`, `predicted`, `gold`, `precision`, `recall`, `f1` và
 nhóm `core` có cùng các số đó. Mức thường dùng `normalize_loose`; mức core
 dùng tên lõi công ty/chức danh và tên văn bản bỏ ngoặc, hậu tố theo dấu cắt,
 dấu câu. Bộ đếm multiset giữ các mục lặp, chỉ số khớp không vượt gold;
-kỹ năng được bỏ trùng trước khi đếm. Kết quả thiếu khóa `extended` được coi
+khi so phần tên của cả ba metric sản phẩm ở mức core, bỏ lặp các hậu tố
+`project`, `system`, `program`, `implementation`, `software`, `dự án`, `hệ thống`
+nếu phần còn lại không rỗng. `education.school.core` cắt tên trường tại
+` – `, ` - `, dấu phẩy hoặc ngoặc mở rồi chuẩn hóa như `core_text`.
+`education.core` dùng trường lõi và bằng lõi: khớp đủ trường/bằng trước,
+sau đó ghép theo trường khi một bên thiếu bằng; mỗi mục chỉ khớp tối đa một lần.
+Kỹ năng được bỏ trùng trước khi đếm. Kết quả thiếu khóa `extended` được coi
 là dự đoán rỗng và tăng `missing_extended`. Nếu `extended` sai cấu trúc,
 tăng `invalid_extended`, coi dự đoán mở rộng rỗng và vẫn chấm toàn bộ metric cũ.
+
+Prompt v3 dùng hậu tố phiên bản `-x3.1`, nhận sản phẩm ứng viên trực tiếp phụ trách,
+các tiêu đề kỹ năng tương đương và tách bậc bằng khỏi ngành học. Với whole dùng
+quote và `prompt_rules=v4` (v2/v3), nếu ít nhất 3 vị trí và ít nhất một nửa mất
+ngày bắt đầu do `QUOTE_NOT_FOUND`, gọi lại cùng prompt/schema/context/timeout
+một lần. Chỉ giữ lần gọi lại nếu số vị trí không giảm và số vị trí giữ được ngày
+bắt đầu tăng; hòa, ít vị trí hơn, JSON hỏng hoặc lỗi provider giữ lần đầu.
+Extended, lỗi và `OUTPUT_TRUNCATED` đi theo lần được chọn.
+Issue `DATE_RETRY` chỉ có mã, không có nội dung; số lời gọi tăng nhưng tổng block
+không đổi. Personal/header và chế độ lines không áp dụng quy tắc này.
 
 Bench in cùng tên metric đầy đủ, ví dụ `extended.products.name.core.f1`,
 `extended.education.recall`, `extended.certificates.name.f1`. Precision,

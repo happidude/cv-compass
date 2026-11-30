@@ -364,6 +364,7 @@ def run_attempt(client, config, provider, claim, token, provenance, counts) -> N
                         'LLM_INVALID_JSON',
                         'PROVIDER_ERROR',
                         'OUTPUT_TRUNCATED',
+                        'DATE_RETRY',
                         'CONTEXT_OVERFLOW',
                         'PERSONAL_EMPTY',
                     }
