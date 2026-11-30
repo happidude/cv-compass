@@ -166,7 +166,8 @@ class MappingRemoteExtendedVerifierTests {
                         hash,
                         MappingRemoteFixtures.result(hash),
                         MappingRemoteFixtures.provenance());
-        assertThat(MappingDigests.sha256(MappingDigests.canonical(result))).isEqualTo("TODO_HASH");
+        assertThat(MappingDigests.sha256(MappingDigests.canonical(result)))
+                .isEqualTo("2ce41393e8187ad0d33cbbb80af80a43b3ad1b47e18b7fd806d5db72d5040836");
     }
 
     @Test
