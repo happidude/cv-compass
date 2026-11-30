@@ -1251,7 +1251,8 @@ class PersonalInfoPublicationIntegrationTests {
                 new com.cvcompass.backend.mapping.repository.CompletedMappingRepository(jdbc)
                         .read(r)
                         .orElseThrow();
-        var repository = new com.cvcompass.backend.candidate.repository.PublicationRepository(jdbc);
+        var repository =
+                new com.cvcompass.backend.candidate.repository.PublicationRepository(jdbc, json);
         assertThatThrownBy(() -> repository.ledger(source, null, "SKIPPED"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Invalid publication reason");

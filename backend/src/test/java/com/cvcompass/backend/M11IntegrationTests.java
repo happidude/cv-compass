@@ -1024,7 +1024,7 @@ class M11IntegrationTests {
                 "UPDATE \"CANDIDATE\".\"PUBLICATION_SETTINGS\" SET \"AFTER_ID\"=0,\"UPPER_ID\"=NULL WHERE \"ID\"=1");
         var sweep =
                 new PublicationSweep(
-                        new PublicationRepository(jdbc),
+                        new PublicationRepository(jdbc, json),
                         new CompletedMappings(new CompletedMappingRepository(jdbc), json));
         var tx = new TransactionTemplate(transactions);
         var observed = new ArrayList<Long>(tx.execute(status -> sweep.reserve(1)));
@@ -1037,7 +1037,7 @@ class M11IntegrationTests {
         assertThat(later).isGreaterThan(upper);
         var restarted =
                 new PublicationSweep(
-                        new PublicationRepository(jdbc),
+                        new PublicationRepository(jdbc, json),
                         new CompletedMappings(new CompletedMappingRepository(jdbc), json));
         while (jdbc.queryForObject(
                         "SELECT \"UPPER_ID\" FROM \"CANDIDATE\".\"PUBLICATION_SETTINGS\" WHERE \"ID\"=1",

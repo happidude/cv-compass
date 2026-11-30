@@ -1,6 +1,7 @@
 package com.cvcompass.backend.ingestion.repository;
 
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
+import com.cvcompass.backend.ingestion.candidateapi.DocumentSource;
 import com.cvcompass.backend.ingestion.dto.DocumentCandidate;
 import java.util.Collection;
 import java.util.HashMap;
@@ -54,16 +55,17 @@ public class CandidateDocumentRepository {
                         documentId));
     }
 
-    public String source(long documentId) {
-        return jdbc.queryForObject(
-                """
+    public DocumentSource source(long documentId) {
+        return DocumentSource.valueOf(
+                jdbc.queryForObject(
+                        """
                 SELECT CASE WHEN d."BATCH_ID" IS NOT NULL OR EXISTS(
                   SELECT 1 FROM "INGESTION"."DISK_IMPORT_FILES" f WHERE f."DOCUMENT_ID"=d."ID")
                   THEN 'IMPORT' ELSE 'UPLOAD' END
                 FROM "INGESTION"."DOCUMENTS" d WHERE d."ID"=?
                 """,
-                String.class,
-                documentId);
+                        String.class,
+                        documentId));
     }
 
     public List<CandidateDocuments.Document> list(long candidateId) {
