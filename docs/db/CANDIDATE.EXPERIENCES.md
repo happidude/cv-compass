@@ -8,7 +8,7 @@ Kinh nghiệm ứng viên cùng nguồn bằng chứng và trạng thái xác nh
 
 | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
-| ID | uuid |  | false |  |  |  | Khóa chính của kinh nghiệm ứng viên. |
+| ID | uuid |  | false |  | [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) |  | Khóa chính của kinh nghiệm ứng viên. |
 | CANDIDATE_ID | bigint |  | false |  |  | [CANDIDATE.PROFILES](CANDIDATE.PROFILES.md) | Khóa ngoại tới hồ sơ ứng viên. |
 | COMPANY_RAW | text |  | true |  |  |  |  |
 | COMPANY_NORMALIZED | text |  | true |  |  |  |  |
@@ -68,6 +68,7 @@ Kinh nghiệm ứng viên cùng nguồn bằng chứng và trạng thái xác nh
 ```mermaid
 erDiagram
 
+"CANDIDATE.EXPERIENCE_PRODUCTS" }o--|| "CANDIDATE.EXPERIENCES" : "FOREIGN KEY (#quot;EXPERIENCE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;EXPERIENCES#quot;(#quot;ID#quot;)"
 "CANDIDATE.EXPERIENCES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
 "CANDIDATE.EXPERIENCES" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.EXPERIENCES" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
@@ -102,6 +103,26 @@ erDiagram
   varchar_8_ TITLE_KIND FK
   varchar_64_ SCOPE_CODE
   varchar_8_ NORMALIZATION_ORIGIN
+}
+"CANDIDATE.EXPERIENCE_PRODUCTS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  uuid EXPERIENCE_ID FK
+  text NAME_RAW
+  text NAME_FOLDED
+  text CLIENT_RAW
+  text CLIENT_FOLDED
+  varchar_16_ DOMAIN_KIND FK
+  varchar_64_ DOMAIN_CODE FK
+  varchar_40_ DOMAIN_OTHER_LABEL
 }
 "CANDIDATE.PROFILES" {
   bigint CANDIDATE_ID FK

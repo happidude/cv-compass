@@ -63,9 +63,9 @@ class CatalogPropertiesIntegrationTests {
         assertThat(taxonomy.isActive("FUNCTION", "IT")).isFalse();
         assertThat(
                         jdbc.queryForList(
-                                "SELECT DISTINCT \"TAXONOMY_VERSION\" FROM \"CATALOG\".\"TAXONOMY_CODES\"",
+                                "SELECT DISTINCT \"TAXONOMY_VERSION\" FROM \"CATALOG\".\"TAXONOMY_CODES\" ORDER BY 1",
                                 String.class))
-                .containsExactly(taxonomy.version());
+                .containsExactly(taxonomy.version(), "domain-v0");
         taxonomy.load();
         assertThat(taxonomy.isActive("FUNCTION", "SYNTHETIC_FUNCTION")).isTrue();
     }

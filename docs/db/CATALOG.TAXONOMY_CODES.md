@@ -8,8 +8,8 @@ Bảng mã phân loại theo phiên bản đã duyệt.
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| KIND | varchar(16) |  | false |  |  | Loại mã nhóm nghề, cấp bậc, ngành hoặc phạm vi. |
-| CODE | varchar(64) |  | false |  |  | Mã chuẩn trong từng loại phân loại. |
+| KIND | varchar(16) |  | false | [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) |  | Loại mã nhóm nghề, cấp bậc, ngành hoặc phạm vi. |
+| CODE | varchar(64) |  | false | [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) |  | Mã chuẩn trong từng loại phân loại. |
 | LABEL_VI | text |  | false |  |  | Mô tả tiếng Việt của mã phân loại. |
 | TAXONOMY_VERSION | varchar(32) |  | false |  |  | Phiên bản bảng mã được chủ dự án duyệt. |
 | ACTIVE | boolean | true | false |  |  | Mã còn được phép sử dụng trong phiên bản hiện tại. |
@@ -18,7 +18,7 @@ Bảng mã phân loại theo phiên bản đã duyệt.
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| TAXONOMY_CODES_KIND_check | CHECK | CHECK ((("KIND")::text = ANY ((ARRAY['FUNCTION'::character varying, 'SENIORITY'::character varying, 'INDUSTRY'::character varying, 'SCOPE'::character varying])::text[]))) |
+| CK_TAXONOMY_CODES_KIND | CHECK | CHECK ((("KIND")::text = ANY ((ARRAY['FUNCTION'::character varying, 'SENIORITY'::character varying, 'INDUSTRY'::character varying, 'SCOPE'::character varying, 'DOMAIN'::character varying])::text[]))) |
 | TAXONOMY_CODES_pkey | PRIMARY KEY | PRIMARY KEY ("KIND", "CODE") |
 
 ## Indexes
@@ -32,6 +32,7 @@ Bảng mã phân loại theo phiên bản đã duyệt.
 ```mermaid
 erDiagram
 
+"CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "CATALOG.TAXONOMY_CODES" : "FOREIGN KEY (#quot;DOMAIN_KIND#quot;, #quot;DOMAIN_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;TAXONOMY_CODES#quot;(#quot;KIND#quot;, #quot;CODE#quot;)"
 
 "CATALOG.TAXONOMY_CODES" {
   varchar_16_ KIND
@@ -39,6 +40,26 @@ erDiagram
   text LABEL_VI
   varchar_32_ TAXONOMY_VERSION
   boolean ACTIVE
+}
+"CANDIDATE.EXPERIENCE_PRODUCTS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  uuid EXPERIENCE_ID FK
+  text NAME_RAW
+  text NAME_FOLDED
+  text CLIENT_RAW
+  text CLIENT_FOLDED
+  varchar_16_ DOMAIN_KIND FK
+  varchar_64_ DOMAIN_CODE FK
+  varchar_40_ DOMAIN_OTHER_LABEL
 }
 ```
 

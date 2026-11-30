@@ -22,8 +22,8 @@
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| CANDIDATE_PROPOSALS_KIND_check | CHECK | CHECK ((("KIND")::text = ANY ((ARRAY['EXPERIENCE'::character varying, 'PERSONAL_INFO'::character varying])::text[]))) |
 | CANDIDATE_PROPOSALS_STATUS_check | CHECK | CHECK ((("STATUS")::text = ANY ((ARRAY['OPEN'::character varying, 'ACCEPTED'::character varying, 'REJECTED'::character varying])::text[]))) |
+| CK_CANDIDATE_PROPOSALS_KIND | CHECK | CHECK ((("KIND")::text = ANY ((ARRAY['EXPERIENCE'::character varying, 'PERSONAL_INFO'::character varying, 'EXTENDED'::character varying])::text[]))) |
 | CANDIDATE_PROPOSALS_DOCUMENT_ID_fkey | FOREIGN KEY | FOREIGN KEY ("DOCUMENT_ID") REFERENCES "INGESTION"."DOCUMENTS"("ID") |
 | CANDIDATE_PROPOSALS_CANDIDATE_ID_fkey | FOREIGN KEY | FOREIGN KEY ("CANDIDATE_ID") REFERENCES "CANDIDATE"."PROFILES"("CANDIDATE_ID") |
 | CANDIDATE_PROPOSALS_RESULT_ID_fkey | FOREIGN KEY | FOREIGN KEY ("RESULT_ID") REFERENCES "CANDIDATE"."PUBLICATIONS"("RESULT_ID") |

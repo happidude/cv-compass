@@ -8,7 +8,7 @@ Tài liệu CV gốc cùng thông tin lưu trữ và trạng thái xử lý.
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| ID | bigint |  | false | [INGESTION.PROCESSING_JOBS](INGESTION.PROCESSING_JOBS.md) [INGESTION.EXTRACTIONS](INGESTION.EXTRACTIONS.md) [INGESTION.IMPORT_ITEMS](INGESTION.IMPORT_ITEMS.md) [INGESTION.DISK_IMPORT_FILES](INGESTION.DISK_IMPORT_FILES.md) [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CANDIDATE.PUBLICATIONS](CANDIDATE.PUBLICATIONS.md) [CANDIDATE.PROPOSALS](CANDIDATE.PROPOSALS.md) |  | Khóa chính của tài liệu CV. |
+| ID | bigint |  | false | [INGESTION.PROCESSING_JOBS](INGESTION.PROCESSING_JOBS.md) [INGESTION.EXTRACTIONS](INGESTION.EXTRACTIONS.md) [INGESTION.IMPORT_ITEMS](INGESTION.IMPORT_ITEMS.md) [INGESTION.DISK_IMPORT_FILES](INGESTION.DISK_IMPORT_FILES.md) [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CANDIDATE.PUBLICATIONS](CANDIDATE.PUBLICATIONS.md) [CANDIDATE.PROPOSALS](CANDIDATE.PROPOSALS.md) [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) [CANDIDATE.SKILLS](CANDIDATE.SKILLS.md) [CANDIDATE.EDUCATIONS](CANDIDATE.EDUCATIONS.md) [CANDIDATE.LANGUAGES](CANDIDATE.LANGUAGES.md) [CANDIDATE.CERTIFICATES](CANDIDATE.CERTIFICATES.md) |  | Khóa chính của tài liệu CV. |
 | BATCH_ID | bigint |  | true |  | [INGESTION.IMPORT_BATCHES](INGESTION.IMPORT_BATCHES.md) | Khóa ngoại tới đợt nhập CV, có thể để trống khi tải riêng lẻ. |
 | CANDIDATE_ID | bigint |  | true |  | [CANDIDATE.CANDIDATES](CANDIDATE.CANDIDATES.md) | Khóa ngoại tới ứng viên khi đã có liên kết. |
 | ORIGINAL_FILENAME | varchar(255) |  | false |  |  |  |
@@ -51,6 +51,11 @@ erDiagram
 "CANDIDATE.EXPERIENCES" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.PUBLICATIONS" }o--|| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.PROPOSALS" }o--|| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.SKILLS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.EDUCATIONS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.LANGUAGES" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.CERTIFICATES" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
 "INGESTION.DOCUMENTS" }o--o| "INGESTION.IMPORT_BATCHES" : "FOREIGN KEY (#quot;BATCH_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;IMPORT_BATCHES#quot;(#quot;ID#quot;)"
 "INGESTION.DOCUMENTS" }o--o| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;)"
 
@@ -179,6 +184,95 @@ erDiagram
   varchar_100_ DECIDED_BY
   timestamp_with_time_zone DECIDED_AT
   varchar_20_ KIND
+}
+"CANDIDATE.EXPERIENCE_PRODUCTS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  uuid EXPERIENCE_ID FK
+  text NAME_RAW
+  text NAME_FOLDED
+  text CLIENT_RAW
+  text CLIENT_FOLDED
+  varchar_16_ DOMAIN_KIND FK
+  varchar_64_ DOMAIN_CODE FK
+  varchar_40_ DOMAIN_OTHER_LABEL
+}
+"CANDIDATE.SKILLS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text NAME_RAW
+  text NAME_FOLDED
+}
+"CANDIDATE.EDUCATIONS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text SCHOOL_RAW
+  text SCHOOL_FOLDED
+  text DEGREE_RAW
+  varchar_16_ DEGREE_LEVEL
+  text MAJOR_RAW
+  text MAJOR_FOLDED
+  date START_DATE
+  varchar_5_ START_PRECISION
+  date END_DATE
+  varchar_5_ END_PRECISION
+}
+"CANDIDATE.LANGUAGES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text LANGUAGE_RAW
+  text LANGUAGE_FOLDED
+  character_2_ LANGUAGE_CODE
+  text LEVEL_RAW
+  text LANGUAGE_KEY
+}
+"CANDIDATE.CERTIFICATES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text NAME_RAW
+  text NAME_FOLDED
+  text ISSUER_RAW
+  smallint YEAR
 }
 "INGESTION.IMPORT_BATCHES" {
   bigint ID

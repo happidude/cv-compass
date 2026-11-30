@@ -8,7 +8,7 @@ Kết quả ánh xạ bất biến cùng phiên bản cấu trúc và chất lư
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| ID | bigint |  | false | [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CANDIDATE.PUBLICATIONS](CANDIDATE.PUBLICATIONS.md) |  | Khóa chính của kết quả ánh xạ. |
+| ID | bigint |  | false | [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CANDIDATE.PUBLICATIONS](CANDIDATE.PUBLICATIONS.md) [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) [CANDIDATE.SKILLS](CANDIDATE.SKILLS.md) [CANDIDATE.EDUCATIONS](CANDIDATE.EDUCATIONS.md) [CANDIDATE.LANGUAGES](CANDIDATE.LANGUAGES.md) [CANDIDATE.CERTIFICATES](CANDIDATE.CERTIFICATES.md) |  | Khóa chính của kết quả ánh xạ. |
 | JOB_ID | bigint |  | false |  | [MAPPING.JOBS](MAPPING.JOBS.md) | Khóa ngoại tới công việc tạo kết quả ánh xạ. |
 | SCHEMA_VERSION | integer |  | false |  |  |  |
 | QUALITY | varchar(24) |  | false |  |  | Mức chất lượng của kết quả ánh xạ. |
@@ -20,7 +20,7 @@ Kết quả ánh xạ bất biến cùng phiên bản cấu trúc và chất lư
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| CK_MAPPING_RESULT_SCHEMA | CHECK | CHECK (("SCHEMA_VERSION" = ANY (ARRAY[1, 2, 3]))) |
+| CK_MAPPING_RESULT_SCHEMA | CHECK | CHECK (("SCHEMA_VERSION" = ANY (ARRAY[1, 2, 3, 4]))) |
 | CV_MAPPING_RESULTS_DIGEST_check | CHECK | CHECK ((("DIGEST")::text ~ '^[0-9a-f]{64}$'::text)) |
 | CV_MAPPING_RESULTS_QUALITY_check | CHECK | CHECK ((("QUALITY")::text = ANY ((ARRAY['NEEDS_REVIEW'::character varying, 'UNSUPPORTED_INPUT'::character varying])::text[]))) |
 | CV_MAPPING_RESULTS_RESULT_check | CHECK | CHECK ((jsonb_typeof("RESULT") = 'object'::text)) |
@@ -48,6 +48,11 @@ erDiagram
 
 "CANDIDATE.EXPERIENCES" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.PUBLICATIONS" |o--|| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.SKILLS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.EDUCATIONS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.LANGUAGES" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.CERTIFICATES" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
 "MAPPING.RESULTS" |o--|| "MAPPING.JOBS" : "FOREIGN KEY (#quot;JOB_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;JOBS#quot;(#quot;ID#quot;)"
 
 "MAPPING.RESULTS" {
@@ -97,6 +102,95 @@ erDiagram
   varchar_20_ STATUS
   timestamp_with_time_zone CREATED_AT
   varchar_40_ REASON_CODE
+}
+"CANDIDATE.EXPERIENCE_PRODUCTS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  uuid EXPERIENCE_ID FK
+  text NAME_RAW
+  text NAME_FOLDED
+  text CLIENT_RAW
+  text CLIENT_FOLDED
+  varchar_16_ DOMAIN_KIND FK
+  varchar_64_ DOMAIN_CODE FK
+  varchar_40_ DOMAIN_OTHER_LABEL
+}
+"CANDIDATE.SKILLS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text NAME_RAW
+  text NAME_FOLDED
+}
+"CANDIDATE.EDUCATIONS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text SCHOOL_RAW
+  text SCHOOL_FOLDED
+  text DEGREE_RAW
+  varchar_16_ DEGREE_LEVEL
+  text MAJOR_RAW
+  text MAJOR_FOLDED
+  date START_DATE
+  varchar_5_ START_PRECISION
+  date END_DATE
+  varchar_5_ END_PRECISION
+}
+"CANDIDATE.LANGUAGES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text LANGUAGE_RAW
+  text LANGUAGE_FOLDED
+  character_2_ LANGUAGE_CODE
+  text LEVEL_RAW
+  text LANGUAGE_KEY
+}
+"CANDIDATE.CERTIFICATES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text NAME_RAW
+  text NAME_FOLDED
+  text ISSUER_RAW
+  smallint YEAR
 }
 "MAPPING.JOBS" {
   bigint ID

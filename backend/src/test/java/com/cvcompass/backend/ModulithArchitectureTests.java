@@ -18,7 +18,8 @@ class ModulithArchitectureTests {
                         "candidate",
                         "identity",
                         "catalog",
-                        "search");
+                        "search",
+                        "text");
         assertThat(
                         modules.getModuleByName("candidate")
                                 .orElseThrow()
