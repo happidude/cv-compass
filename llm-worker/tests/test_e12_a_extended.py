@@ -189,13 +189,13 @@ class ExtractionConfigTests(unittest.TestCase):
         self.assertEqual(self.load().extraction, 'v2')
         self.assertEqual(self.load(extraction='v3', **valid).extraction, 'v3')
 
-    def test_pull_rejects_before_provider_and_backend_and_keeps_v2(self):
+    def test_pull_validates_requirements_before_provider_and_backend_and_keeps_v2(self):
         env = self.env | {
             'CVC_LLM_BACKEND_URL': 'http://127.0.0.1',
             'CVC_LLM_WORKER_TOKEN': 'invented_worker_credential_' + 'x' * 32,
         }
         for extraction, code in (
-            ('v3', 'EXTRACTION_V3_NOT_SUPPORTED_BY_BACKEND'),
+            ('v3', 'EXTRACTION_V3_REQUIRES_RULES_V4'),
             ('v9', 'INVALID_EXTRACTION'),
         ):
             rejected = env | {'CVC_LLM_EXTRACTION': extraction}
@@ -316,8 +316,13 @@ class ExtendedValidationTests(unittest.TestCase):
                 with self.subTest(personal=whole_personal, quote=quote_match, variant=variant):
                     expected = validate_whole(json.dumps(old), block, **options)
                     fields, experiences, extended, issues = self.validate(new, block, **options)
-                    self.assertEqual((fields, experiences, issues), expected)
-                    self.assertEqual(len(extended.products), len(new['experiences']))
+                    expected_issues = expected[2]
+                    if variant == 'fragments':
+                        expected_issues += (Issue('PRODUCT_UNLINKED', 'products'),)
+                    self.assertEqual(
+                        (fields, experiences, issues), (*expected[:2], expected_issues)
+                    )
+                    self.assertEqual(len(extended.products), len(experiences))
                     self.assertEqual(len(extended.education), 1)
 
     def test_new_values_and_source_offsets(self):
@@ -462,10 +467,10 @@ class ExtendedValidationTests(unittest.TestCase):
         self.assertEqual(extended.products[0].company, 'Orivex Labs')
         self.assertEqual(
             issues,
-            (Issue('EXPERIENCE_WITHOUT_ROLE'), Issue('PRODUCT_WITHOUT_EXPERIENCE', 'products')),
+            (Issue('EXPERIENCE_WITHOUT_ROLE'), Issue('PRODUCT_UNLINKED', 'products')),
         )
 
-    def test_products_use_individual_parent_validation_before_fragment_filter(self):
+    def test_products_follow_source_positions_after_fragment_filter(self):
         data = extended_response()
         fragment = deepcopy(data['experiences'][0])
         fragment['title'] = 'Operations'
@@ -473,10 +478,12 @@ class ExtendedValidationTests(unittest.TestCase):
         data['experiences'].insert(0, fragment)
         _, experiences, extended, issues = self.validate(data, source(TEXT + '\nOperations'))
         self.assertEqual([row.title for row in experiences], ['Platform Engineer'])
+        self.assertEqual([row.title for row in extended.products], ['Platform Engineer'])
+        self.assertEqual(extended.products[0].experience, 0)
         self.assertEqual(
-            [row.title for row in extended.products], ['Operations', 'Platform Engineer']
+            issues,
+            (Issue('TITLE_FRAGMENT_DROPPED', 'title'), Issue('PRODUCT_UNLINKED', 'products')),
         )
-        self.assertEqual(issues, (Issue('TITLE_FRAGMENT_DROPPED', 'title'),))
 
     def test_parent_names_are_validated(self):
         data = extended_response()

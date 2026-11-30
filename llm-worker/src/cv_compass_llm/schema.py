@@ -44,6 +44,7 @@ class Product:
     client: str | None
     domain: str | None
     evidence: dict[str, Evidence]
+    experience: int | None = None
 
 
 @dataclass(frozen=True)
