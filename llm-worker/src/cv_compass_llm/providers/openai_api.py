@@ -13,6 +13,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 from ..config import LlmConfig, validate_api_key
 from ..json_strict import strict_json
 from ..prompts import prompt_version, split_static_prefix
+from ..schema import whole_schema_v3
 from .base import ProviderError
 from .ollama import MAX_RESPONSE_BYTES, _NoRedirect, _validate_call_options
 
@@ -199,6 +200,12 @@ class OpenAIProvider(_ApiProvider):
         return {'Authorization': 'Bearer ' + self._api_key, 'Content-Type': 'application/json'}
 
     def _payload(self, prompt, json_schema):
+        config = self.extraction_config
+        whole_v3 = (
+            config is not None
+            and config.extraction == 'v3'
+            and (json_schema == whole_schema_v3(True) or json_schema == whole_schema_v3(False))
+        )
         sent_schema = copy.deepcopy(json_schema)
         _strict_schema(sent_schema)
         payload = {
@@ -217,11 +224,16 @@ class OpenAIProvider(_ApiProvider):
         }
         if self.max_output_tokens is not None:
             payload['max_output_tokens'] = self.max_output_tokens
-        config = self.extraction_config
         if config is not None and config.extraction == 'v3':
             parts = split_static_prefix(prompt)
             if parts is not None:
-                static, _ = parts
+                static, data = parts
+                if whole_v3:
+                    # Cache boundaries occur at the end of a message.
+                    payload['input'] = [
+                        {'role': 'developer', 'content': static},
+                        {'role': 'user', 'content': data},
+                    ]
                 key = (
                     'cvc-x3:'
                     + sha256(
