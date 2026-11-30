@@ -56,13 +56,16 @@ CV_DOCUMENTS = (
 )
 CVS = tuple(Block(tuple(split_lines(doc.pages))).text for doc in CV_DOCUMENTS)
 INVENTED_EXAMPLES = (
-    'Bluefin Mutual Bank',
-    'Lotus Pay',
-    'Moonstone Atlas',
-    'Cloudberry Technical College',
+    'Lotus Grip',
+    'Lotus Cargo',
+    'Bluefin CRM rollout',
+    'term life',
+    'critical illness plans',
+    'Fictional Corp',
+    'Moonbix',
+    'HR Manager',
+    'year-end party',
     'Bachelor of Lantern Engineering',
-    'Lantern Safety Workshop',
-    'Fable Training Guild',
 )
 
 
@@ -121,7 +124,7 @@ class PromptCacheTests(unittest.TestCase):
         )
 
     def test_version_schema_domains_and_invented_examples(self):
-        self.assertTrue(prompt_version('whole', config()).endswith('-r4-x3'))
+        self.assertTrue(prompt_version('whole', config()).endswith('-r4-x3.1'))
         self.assertEqual(
             prompt_version('whole', config(extraction='v2')),
             'llm-extraction-prompt/whole-2-clean-r4',

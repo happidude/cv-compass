@@ -29,6 +29,7 @@ EXTENDED_METRICS = (
     'products.domain',
     'skills',
     'education',
+    'education.school',
     'languages',
     'certificates.name',
 )
@@ -69,6 +70,25 @@ def core_text(value: str | None) -> str | None:
     return _clean(normalize_loose(CUT.split(value)[0]) or '') or None
 
 
+def core_product(value: str | None) -> str | None:
+    """Strip whole generic suffix words before compacting the text core."""
+    if not value:
+        return None
+    value = normalize_loose(CUT.split(re.sub(r'\(.*?\)', ' ', value))[0]) or ''
+    while True:
+        shorter = re.sub(
+            r'\s+(?:project|system|program|implementation|software|dự án|hệ thống)$', '', value
+        )
+        if shorter == value or not core_text(shorter):
+            return core_text(value)
+        value = shorter
+
+
+def core_school(value: str | None) -> str | None:
+    """Keep the school name before campus, location or parenthetical details."""
+    return core_text(re.split(r' – | - |,|\(', value)[0]) if value else None
+
+
 def extended_keys(extended: dict | None, kind: str, *, core: bool = False) -> Counter:
     """Build value-only multisets; skills are unique within each document."""
     if extended is None:
@@ -79,7 +99,7 @@ def extended_keys(extended: dict | None, kind: str, *, core: bool = False) -> Co
     keys = []
     if kind.startswith('products.'):
         for item in extended['products']:
-            name = text(item['name'])
+            name = core_product(item['name']) if core else text(item['name'])
             if name is None:
                 continue
             key = (company(item['company']), title(item['title']), name)
@@ -95,17 +115,50 @@ def extended_keys(extended: dict | None, kind: str, *, core: bool = False) -> Co
             keys.append(key)
     elif kind == 'skills':
         return Counter({key: 1 for value in extended['skills'] if (key := text(value)) is not None})
-    elif kind == 'education':
+    elif kind in ('education', 'education.school'):
         for item in extended['education']:
-            school = company(item['school']) or text(item['school'])
+            school = core_school(item['school']) if core else normalize_loose(item['school'])
             if school is not None:
-                keys.append((school, text(item['degree'])))
+                keys.append(
+                    school if kind == 'education.school' else (school, text(item['degree']))
+                )
     else:
         section, field = (
             ('languages', 'language') if kind == 'languages' else ('certificates', 'name')
         )
         keys = [key for item in extended[section] if (key := text(item[field])) is not None]
     return Counter(keys)
+
+
+def _education_matches(expected: Counter, actual: Counter) -> int:
+    """Match exact degrees first, then consume missing-degree entries once."""
+    exact = Counter(
+        {key: count for key, count in (expected & actual).items() if key[1] is not None}
+    )
+    expected, actual = expected - exact, actual - exact
+    matched = exact.total()
+    schools = {school for school, _ in expected} & {school for school, _ in actual}
+    for school in schools:
+        expected_missing = expected[(school, None)]
+        actual_missing = actual[(school, None)]
+        expected_degrees = sum(
+            count
+            for (name, degree), count in expected.items()
+            if name == school and degree is not None
+        )
+        actual_degrees = sum(
+            count
+            for (name, degree), count in actual.items()
+            if name == school and degree is not None
+        )
+        from_expected_missing = min(expected_missing, actual_degrees)
+        from_actual_missing = min(actual_missing, expected_degrees)
+        matched += (
+            from_expected_missing
+            + from_actual_missing
+            + min(expected_missing - from_expected_missing, actual_missing - from_actual_missing)
+        )
+    return matched
 
 
 def _score_extended(
@@ -132,7 +185,11 @@ def _score_extended(
             expected = extended_keys(reference, kind, core=core)
             actual = extended_keys(predicted, kind, core=core)
             counts = extended[kind]['core'] if core else extended[kind]
-            counts['matched'] += (expected & actual).total()
+            counts['matched'] += (
+                _education_matches(expected, actual)
+                if core and kind == 'education'
+                else (expected & actual).total()
+            )
             counts['predicted'] += actual.total()
             counts['gold'] += expected.total()
 
