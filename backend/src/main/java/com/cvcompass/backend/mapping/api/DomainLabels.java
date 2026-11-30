@@ -69,12 +69,18 @@ public final class DomainLabels {
         if (raw == null) return Optional.empty();
         String value = Normalizer.normalize(raw, Normalizer.Form.NFC).strip();
         var known = codeOf(value);
-        if (known.isPresent()) return known.map(code -> new Domain(code, null));
+        if (known.isPresent()) {
+            return known.filter(code -> !OTHER.equals(code)).map(code -> new Domain(code, null));
+        }
         String prefix = OTHER_PREFIX.stripTrailing();
         if (!value.startsWith(prefix)) return Optional.empty();
         String label = value.substring(prefix.length()).strip();
         var knownOther = codeOf(label);
-        if (knownOther.isPresent()) return knownOther.map(code -> new Domain(code, null));
+        if (knownOther.isPresent()) {
+            return knownOther
+                    .filter(code -> !OTHER.equals(code))
+                    .map(code -> new Domain(code, null));
+        }
         int length = label.codePointCount(0, label.length());
         if (length == 0 || length > MAX_OTHER_LABEL || LINE_BREAK.matcher(label).find()) {
             return Optional.empty();
