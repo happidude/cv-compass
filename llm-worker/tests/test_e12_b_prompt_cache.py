@@ -180,6 +180,15 @@ class PromptCacheTests(unittest.TestCase):
                         self.assertRegex(key, r'^cvc-x3:[0-9a-f]{32}$')
                         self.assertEqual(len(key), 39)
                         keys.append(key)
+                        # E12.2: restore the approved two-message input before baseline comparison.
+                        self.assertEqual(
+                            cached['input'],
+                            [
+                                {'role': 'developer', 'content': static},
+                                {'role': 'user', 'content': data},
+                            ],
+                        )
+                        cached['input'] = ''.join(message['content'] for message in cached['input'])
                     else:
                         content = cached['messages'][0]['content']
                         self.assertEqual(

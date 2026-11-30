@@ -492,6 +492,9 @@ Hướng dẫn, schema, ví dụ tự bịa và bảng domain nằm ở đầu p
 giữa các CV; CV đã escape nằm cuối giữa delimiter. OpenAI gửi `prompt_cache_key`
 theo phiên bản và hash prefix; Anthropic đánh dấu `cache_control: ephemeral` ở
 khối tĩnh. Chỉ v3 có tham số cache; prompt không có delimiter giữ body cũ.
+Riêng OpenAI v3 với schema whole, `input` gồm hai message: `developer` chứa phần tĩnh
+và `user` chứa CV giữa delimiter, để phần tĩnh kết thúc tại ranh giới message cho cache.
+Lời gọi personal/header và blocks fallback vẫn dùng `input` là chuỗi.
 API mặc định tối đa 6000 output token cho v3 (v2 giữ 4000); có thể đặt
 `CVC_LLM_MAX_OUTPUT_TOKENS`. Giá trị caller truyền rõ (ví dụ normalize: 2000)
 được ưu tiên trước mặc định. Bị cắt có issue `OUTPUT_TRUNCATED`.
