@@ -73,6 +73,7 @@ BENCH_ENV_KEYS = frozenset(
         'name_trim',
         'quote_match',
         'prompt_rules',
+        'extraction',
         'dates',
         'trim_input',
         'trim_sections',

@@ -1,6 +1,7 @@
 """Aggregate-only comparison against explicitly confirmed gold."""
 
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -14,6 +15,7 @@ from .gold import (
     load_gold,
     normalize,
     normalize_loose,
+    result_extended,
     result_values,
 )
 
@@ -21,6 +23,15 @@ LEGAL = re.compile(
     r'\b(công ty|cty|cổ phần|tnhh|co|ltd|jsc|corp|corporation|company|companny|group|vietnam|việt nam|viet nam|vn)\b'
 )
 CUT = re.compile(r'\s[-–—]\s|\s*\|\s*|\(')
+EXTENDED_METRICS = (
+    'products.name',
+    'products.client',
+    'products.domain',
+    'skills',
+    'education',
+    'languages',
+    'certificates.name',
+)
 
 
 def _clean(value: str) -> str:
@@ -48,6 +59,97 @@ def core_name(value: str | None) -> str | None:
     value = re.sub(r'\(.*?\)', ' ', value)
     value = re.sub(r'(?i)\b(mr|mrs|ms|miss)\b\.?', ' ', value)
     return _clean(normalize_loose(value) or '') or None
+
+
+def core_text(value: str | None) -> str | None:
+    """Keep the text core, discarding parenthetical details and suffixes."""
+    if not value:
+        return None
+    value = re.sub(r'\(.*?\)', ' ', value)
+    return _clean(normalize_loose(CUT.split(value)[0]) or '') or None
+
+
+def extended_keys(extended: dict | None, kind: str, *, core: bool = False) -> Counter:
+    """Build value-only multisets; skills are unique within each document."""
+    if extended is None:
+        return Counter()
+    text = core_text if core else normalize_loose
+    company = core_company if core else normalize_loose
+    title = core_title if core else normalize_loose
+    keys = []
+    if kind.startswith('products.'):
+        for item in extended['products']:
+            name = text(item['name'])
+            if name is None:
+                continue
+            key = (company(item['company']), title(item['title']), name)
+            if kind == 'products.client':
+                client = text(item['client'])
+                if client is None:
+                    continue
+                key += (client,)
+            elif kind == 'products.domain':
+                if item['domain'] is None:
+                    continue
+                key += (unicodedata.normalize('NFC', item['domain']).strip(),)
+            keys.append(key)
+    elif kind == 'skills':
+        return Counter({key: 1 for value in extended['skills'] if (key := text(value)) is not None})
+    elif kind == 'education':
+        for item in extended['education']:
+            school = company(item['school']) or text(item['school'])
+            if school is not None:
+                keys.append((school, text(item['degree'])))
+    else:
+        section, field = (
+            ('languages', 'language') if kind == 'languages' else ('certificates', 'name')
+        )
+        keys = [key for item in extended[section] if (key := text(item[field])) is not None]
+    return Counter(keys)
+
+
+def _score_extended(
+    summary: dict, reference: dict, predicted: dict | None, *, invalid: bool = False
+) -> None:
+    if 'extended' not in summary:
+        summary['extended'] = {
+            'compared': 0,
+            'missing_extended': 0,
+            'invalid_extended': 0,
+            **{
+                kind: dict(
+                    matched=0, predicted=0, gold=0, core=dict(matched=0, predicted=0, gold=0)
+                )
+                for kind in EXTENDED_METRICS
+            },
+        }
+    extended = summary['extended']
+    extended['compared'] += 1
+    extended['missing_extended'] += predicted is None and not invalid
+    extended['invalid_extended'] += invalid
+    for kind in EXTENDED_METRICS:
+        for core in (False, True):
+            expected = extended_keys(reference, kind, core=core)
+            actual = extended_keys(predicted, kind, core=core)
+            counts = extended[kind]['core'] if core else extended[kind]
+            counts['matched'] += (expected & actual).total()
+            counts['predicted'] += actual.total()
+            counts['gold'] += expected.total()
+
+
+def _finish_extended(summary: dict) -> None:
+    if 'extended' not in summary:
+        return
+    for kind in EXTENDED_METRICS:
+        counts = summary['extended'][kind]
+        for level in (counts, counts['core']):
+            precision = level['matched'] / level['predicted'] if level['predicted'] else 0.0
+            recall = level['matched'] / level['gold'] if level['gold'] else 0.0
+            level.update(
+                precision=precision,
+                recall=recall,
+                f1=2 * precision * recall / (precision + recall) if precision + recall else 0.0,
+            )
 
 
 def core_experience_keys(items: list[dict], kind: str) -> Counter:
@@ -161,6 +263,16 @@ def compare(results: str | Path, gold: str | Path) -> dict:
             summary['invalid_results'] += 1
             continue
         summary['compared'] += 1
+        if 'extended' in reference:
+            invalid_extended = False
+            try:
+                predicted_extended = result_extended(result)
+            except ValueError:
+                predicted_extended = None
+                invalid_extended = True
+            _score_extended(
+                summary, reference['extended'], predicted_extended, invalid=invalid_extended
+            )
         records = group_experiences(records)
         summary['average_seconds'] += (seconds - summary['average_seconds']) / summary['compared']
         for key in PERSONAL_FIELDS:
@@ -215,4 +327,5 @@ def compare(results: str | Path, gold: str | Path) -> dict:
                 level['matched'] / level['predicted'] if level['predicted'] else 0.0
             )
             level['recall'] = level['matched'] / level['gold'] if level['gold'] else 0.0
+    _finish_extended(summary)
     return summary
