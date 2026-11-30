@@ -258,6 +258,78 @@ class ExperiencePublicationIntegrationTests {
         assertThat(queries.proposals(after.id(), null, 100)).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({"true,SAVE", "false,SAVE", "true,DATES", "false,DATES"})
+    void editedRowsAreNotReinsertedOrReproposedOnRepublishOfSameDocument(
+            boolean imported, String change) throws Exception {
+        var doc = imported ? imported() : document();
+        publish(doc, raw(), 2);
+        var initial = profile(doc);
+        var row = initial.experiences().getFirst();
+        if (change.equals("SAVE")) {
+            var data = row.data().deepCopy();
+            ((ObjectNode) data.path("company")).put("raw", "Synthetic Renamed Company");
+            ((ObjectNode) data.path("title")).put("raw", "Synthetic Renamed Title");
+            candidates.editExperience(
+                    initial.id(), initial.version(), row.id(), data, "SAVE", "synthetic-reviewer");
+        } else {
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"START_DATE\"=DATE '2017-03-01',\"END_DATE\"=DATE '2020-05-01',\"NORMALIZATION_ORIGIN\"='USER' WHERE \"ID\"=?",
+                    row.id());
+        }
+        var edited = profile(doc);
+        publish(doc, raw(), 2);
+        assertThat(profile(doc).experiences()).containsExactly(edited.experiences().getFirst());
+        int expected = imported ? 0 : 1;
+        // DIRECT never re-adds handled originals; REVIEW proposes the original exactly once.
+        assertThat(queries.proposals(initial.id(), null, 100))
+                .hasSize(expected)
+                .allSatisfy(p -> assertThat(p.kind()).isEqualTo("EXPERIENCE"));
+        long afterFirst = profile(doc).version();
+        if (imported) assertThat(afterFirst).isEqualTo(edited.version());
+        publish(doc, raw(), 2);
+        assertThat(profile(doc).experiences()).containsExactly(edited.experiences().getFirst());
+        assertThat(profile(doc).version()).isEqualTo(afterFirst);
+        assertThat(queries.proposals(initial.id(), null, 100)).hasSize(expected);
+        // A deleted row must not come back in either mode.
+        candidates.editExperience(
+                initial.id(), afterFirst, row.id(), null, "DELETE", "synthetic-reviewer");
+        long version = profile(doc).version();
+        publish(doc, raw(), 2);
+        assertThat(profile(doc).experiences()).isEmpty();
+        assertThat(profile(doc).version()).isEqualTo(version);
+        assertThat(queries.proposals(initial.id(), null, 100)).hasSize(expected);
+    }
+
+    @Test
+    void directPublishWithEveryItemBlockedStillRecordsPublishedWithoutRevision() throws Exception {
+        var doc = imported();
+        publish(doc, raw(), 2);
+        var initial = profile(doc);
+        var row = initial.experiences().getFirst();
+        candidates.editExperience(
+                initial.id(), initial.version(), row.id(), null, "CONFIRM", "synthetic-reviewer");
+        long version = profile(doc).version();
+        long result = publish(doc, raw(), 2);
+        assertThat(ledger(result)).isEqualTo("PUBLISHED");
+        assertThat(profile(doc).version()).isEqualTo(version);
+        assertThat(queries.proposals(initial.id(), null, 100)).isEmpty();
+    }
+
+    @Test
+    void reviewProposesOnlyOnceForTwoItemsWithTheSameKeyInOneBody() throws Exception {
+        var first = imported();
+        publish(first, raw(), 2);
+        var before = profile(first);
+        var second = document();
+        attach(second, before.id());
+        String block =
+                "Employer: Orbit Labs\nTitle: Data Engineer\nDates: 2012 - 2014\nPartner: Synthetic Client";
+        publish(second, "WORK EXPERIENCE\n" + block + "\n\n" + block, 2);
+        assertThat(queries.proposals(before.id(), null, 100)).hasSize(1);
+        assertThat(profile(first).experiences()).hasSize(1);
+    }
+
     @Test
     void importReviewOverrideTakesEffect() throws Exception {
         var policy = properties.getPolicy().getImport();
@@ -284,9 +356,11 @@ class ExperiencePublicationIntegrationTests {
 
     @Test
     void sourceDistinguishesBatchDiskAndSingleUpload() {
-        assertThat(sources.source(imported().getId())).isEqualTo("IMPORT");
+        assertThat(sources.source(imported().getId()))
+                .isEqualTo(com.cvcompass.backend.ingestion.candidateapi.DocumentSource.IMPORT);
         var single = document();
-        assertThat(sources.source(single.getId())).isEqualTo("UPLOAD");
+        assertThat(sources.source(single.getId()))
+                .isEqualTo(com.cvcompass.backend.ingestion.candidateapi.DocumentSource.UPLOAD);
         jdbc.update(
                 """
                 INSERT INTO "INGESTION"."DISK_IMPORT_FILES"
@@ -299,7 +373,8 @@ class ExperiencePublicationIntegrationTests {
                 "b".repeat(64),
                 UUID.randomUUID().toString(),
                 single.getId());
-        assertThat(sources.source(single.getId())).isEqualTo("IMPORT");
+        assertThat(sources.source(single.getId()))
+                .isEqualTo(com.cvcompass.backend.ingestion.candidateapi.DocumentSource.IMPORT);
     }
 
     private CvDocument imported() {

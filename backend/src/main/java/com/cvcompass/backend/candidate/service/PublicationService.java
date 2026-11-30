@@ -1,7 +1,6 @@
 package com.cvcompass.backend.candidate.service;
 
-import com.cvcompass.backend.candidate.config.PublicationProperties;
-import com.cvcompass.backend.candidate.config.PublicationProperties.Policy;
+import com.cvcompass.backend.candidate.dto.PublicationPolicy;
 import com.cvcompass.backend.candidate.events.CandidateChanged;
 import com.cvcompass.backend.candidate.mapper.CandidateValueMapper;
 import com.cvcompass.backend.candidate.mapping.ExperienceKey;
@@ -34,7 +33,7 @@ public class PublicationService {
     private final CandidateRevisionService revisions;
     private final CandidateExperienceService experiences;
     private final ObjectMapper json;
-    private final PublicationProperties properties;
+    private final PublicationPolicy policy;
 
     public PublicationService(
             PublicationRepository publications,
@@ -45,7 +44,7 @@ public class PublicationService {
             CandidateRevisionService revisions,
             CandidateExperienceService experiences,
             ObjectMapper json,
-            PublicationProperties properties,
+            PublicationPolicy policy,
             ApplicationEventPublisher events) {
         this.events = events;
         this.publications = publications;
@@ -56,7 +55,7 @@ public class PublicationService {
         this.revisions = revisions;
         this.experiences = experiences;
         this.json = json;
-        this.properties = properties;
+        this.policy = policy;
     }
 
     @Transactional
@@ -113,11 +112,7 @@ public class PublicationService {
         var before = queries.detail(id);
         boolean initial = repository.experienceCount(id) == 0 && version == 0;
         boolean sameDocument = publications.publishedDocument(id, result.documentId());
-        boolean directPolicy =
-                ("IMPORT".equals(documents.source(result.documentId()))
-                                ? properties.getPolicy().getImport()
-                                : properties.getPolicy().getUpload())
-                        == Policy.DIRECT;
+        boolean directPolicy = policy.direct(documents.source(result.documentId()));
         var rows = publications.experienceRows(id);
         var documentExperiences =
                 before.experiences().stream()
@@ -158,12 +153,30 @@ public class PublicationService {
         if (!directPolicy && !initial && !replaceExperiences)
             proposalKeys.addAll(publications.openExperienceKeys(id));
         for (var row : rows) {
-            if (row.hrDeleted()) tombstones.add(row.key());
+            if (row.hrDeleted()) tombstones.add(ExperienceKey.of(row));
             if (!row.deleted()) {
-                proposalKeys.add(row.key());
+                proposalKeys.add(ExperienceKey.of(row));
                 if (row.protectedRow() && Objects.equals(row.documentId(), result.documentId()))
-                    protectedKeys.add(row.key());
+                    protectedKeys.add(ExperienceKey.of(row));
             }
+        }
+        // DIRECT only: keys the previous result of this document produced without an unprotected
+        // active row were handled by HR (confirmed, edited or deleted); never re-add them.
+        var handledKeys = new HashSet<ExperienceKey>();
+        var previous = publications.previousResultId(result.documentId(), result.id());
+        if (directPolicy && previous.isPresent()) {
+            var active = new HashSet<ExperienceKey>();
+            for (var row : rows)
+                if (!row.deleted()
+                        && !row.protectedRow()
+                        && Objects.equals(row.documentId(), result.documentId()))
+                    active.add(ExperienceKey.of(row));
+            var earlier = mappings.read(previous.getAsLong()).orElse(null);
+            if (earlier != null)
+                for (var experience : json.readTree(earlier.body()).path("experiences")) {
+                    var key = ExperienceKey.of(experience);
+                    if (!active.contains(key)) handledKeys.add(key);
+                }
         }
         int suppressed = 0;
         for (var experience : body.path("experiences")) {
@@ -172,6 +185,7 @@ public class PublicationService {
                 suppressed++;
                 continue;
             }
+            if (handledKeys.contains(key)) continue;
             if (directPolicy || initial || replaceExperiences) {
                 if (directPolicy && protectedKeys.contains(key)) continue;
                 inserted.add(experience);
@@ -181,8 +195,9 @@ public class PublicationService {
         }
         direct |= directPolicy && (!superseded.isEmpty() || !inserted.isEmpty());
         // Proposals reference the publication ledger, so persist it before any proposal rows.
-        publications.ledger(result, id, direct ? "PUBLISHED" : "PROPOSED");
-        logPublication(result, direct ? "PUBLISHED" : "PROPOSED", null);
+        boolean published = direct || directPolicy;
+        publications.ledger(result, id, published ? "PUBLISHED" : "PROPOSED");
+        logPublication(result, published ? "PUBLISHED" : "PROPOSED", null);
         if (suppressed > 0) logSuppressed(result, suppressed);
         for (var row : superseded) publications.supersedeMappedExperience(row.id());
         for (var experience : inserted)

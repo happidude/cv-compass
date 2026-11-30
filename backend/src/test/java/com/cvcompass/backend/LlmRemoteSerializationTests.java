@@ -65,27 +65,7 @@ class LlmRemoteSerializationTests {
         when(profiles.experienceCount(1)).thenAnswer(call -> rows.size());
         when(profiles.experiences(1)).thenAnswer(call -> List.copyOf(rows));
         when(publications.experienceRows(1))
-                .thenAnswer(
-                        call ->
-                                rows.stream()
-                                        .map(
-                                                row ->
-                                                        new PublicationRepository.ExperienceRow(
-                                                                row.experience().id(),
-                                                                        row.experience()
-                                                                                .documentId(),
-                                                                com.cvcompass.backend.candidate
-                                                                                .mapping
-                                                                                .ExperienceKey.of(
-                                                                                row.experience()
-                                                                                        .data()),
-                                                                        false,
-                                                                !"UNVERIFIED"
-                                                                                .equals(
-                                                                                        row.experience()
-                                                                                                .state()),
-                                                                        false))
-                                        .toList());
+                .thenAnswer(call -> rows.stream().map(row -> this.storedRow(row)).toList());
         when(profiles.proposals(1, 100)).thenAnswer(call -> List.copyOf(proposals));
         when(profiles.history(1, null, 100)).thenAnswer(call -> List.copyOf(history));
         doAnswer(
@@ -191,8 +171,27 @@ class LlmRemoteSerializationTests {
                         revisions,
                         new CandidateExperienceService(profiles, new CandidateValueMapper()),
                         json,
-                        new com.cvcompass.backend.candidate.config.PublicationProperties(),
+                        source ->
+                                source
+                                        == com.cvcompass.backend.ingestion.candidateapi
+                                                .DocumentSource.IMPORT,
                         event -> {});
+    }
+
+    private com.cvcompass.backend.candidate.dto.ExperienceRow storedRow(ExperienceReadRow row) {
+        var fields = new CandidateValueMapper().experience(row.experience().data());
+        return new com.cvcompass.backend.candidate.dto.ExperienceRow(
+                row.experience().id(),
+                row.experience().documentId(),
+                row.experience().data(),
+                fields.startDate(),
+                fields.startPrecision(),
+                fields.endDate(),
+                fields.endPrecision(),
+                fields.ongoingAsStated(),
+                false,
+                !"UNVERIFIED".equals(row.experience().state()),
+                false);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.cvcompass.backend.candidate.repository;
 
+import com.cvcompass.backend.candidate.dto.ExperienceRow;
 import com.cvcompass.backend.candidate.dto.PublicationCursor;
 import com.cvcompass.backend.candidate.mapping.ExperienceKey;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
@@ -9,13 +10,16 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class PublicationRepository {
     private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
 
-    public PublicationRepository(JdbcTemplate jdbc) {
+    public PublicationRepository(JdbcTemplate jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     public boolean exists(long resultId) {
@@ -79,16 +83,24 @@ public class PublicationRepository {
                 experienceId);
     }
 
-    public record ExperienceRow(
-            UUID id,
-            Long documentId,
-            ExperienceKey key,
-            boolean deleted,
-            boolean protectedRow,
-            boolean hrDeleted) {}
+    /** Latest earlier published/proposed result of the document, in the same order as stale(). */
+    public java.util.OptionalLong previousResultId(long documentId, long resultId) {
+        return jdbc
+                .queryForList(
+                        """
+                SELECT "RESULT_ID" FROM "CANDIDATE"."PUBLICATIONS"
+                WHERE "DOCUMENT_ID"=? AND "STATUS" IN ('PUBLISHED','PROPOSED') AND "RESULT_ID"<>?
+                ORDER BY "EXTRACTION_ID" DESC,"CONFIG_ID" DESC,"RESULT_ID" DESC LIMIT 1
+                """,
+                        Long.class,
+                        documentId,
+                        resultId)
+                .stream()
+                .mapToLong(Long::longValue)
+                .findFirst();
+    }
 
     public List<ExperienceRow> experienceRows(long candidateId) {
-        var json = new tools.jackson.databind.ObjectMapper();
         return jdbc.query(
                 """
                 SELECT "ID","DOCUMENT_ID","DATA"::text,"START_DATE","START_PRECISION",
@@ -101,13 +113,12 @@ public class PublicationRepository {
                         new ExperienceRow(
                                 rs.getObject(1, UUID.class),
                                 (Long) rs.getObject(2),
-                                ExperienceKey.of(
-                                        json.readTree(rs.getString(3)),
-                                        rs.getObject(4, LocalDate.class),
-                                        rs.getString(5),
-                                        rs.getObject(6, LocalDate.class),
-                                        rs.getString(7),
-                                        rs.getBoolean(8)),
+                                json.readTree(rs.getString(3)),
+                                rs.getObject(4, LocalDate.class),
+                                rs.getString(5),
+                                rs.getObject(6, LocalDate.class),
+                                rs.getString(7),
+                                rs.getBoolean(8),
                                 rs.getBoolean(9),
                                 rs.getBoolean(10),
                                 rs.getBoolean(11)),
@@ -115,7 +126,6 @@ public class PublicationRepository {
     }
 
     public List<ExperienceKey> openExperienceKeys(long candidateId) {
-        var json = new tools.jackson.databind.ObjectMapper();
         return jdbc
                 .queryForList(
                         "SELECT \"DATA\"::text FROM \"CANDIDATE\".\"PROPOSALS\" WHERE \"CANDIDATE_ID\"=? AND \"KIND\"='EXPERIENCE' AND \"STATUS\"='OPEN'",
@@ -142,7 +152,6 @@ public class PublicationRepository {
                         "SELECT \"DATA\"->'patch' AS patch FROM \"CANDIDATE\".\"PROPOSALS\" WHERE \"CANDIDATE_ID\"=? AND \"KIND\"='PERSONAL_INFO' AND \"STATUS\"='OPEN'",
                         String.class,
                         id);
-        var json = new tools.jackson.databind.ObjectMapper();
         for (String value : existing) {
             var previous = json.readTree(value);
             var patch = data.path("patch");

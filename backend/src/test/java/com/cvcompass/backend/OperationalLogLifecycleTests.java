@@ -236,7 +236,10 @@ class OperationalLogLifecycleTests {
                         mock(CandidateRevisionService.class),
                         mock(CandidateExperienceService.class),
                         MappingRemoteFixtures.JSON,
-                        new com.cvcompass.backend.candidate.config.PublicationProperties(),
+                        source ->
+                                source
+                                        == com.cvcompass.backend.ingestion.candidateapi
+                                                .DocumentSource.IMPORT,
                         event -> {});
         assertThat(service.publish(30)).isTrue();
         assertThat(commitOne())
@@ -452,7 +455,10 @@ class OperationalLogLifecycleTests {
                         mock(CandidateRevisionService.class),
                         mock(CandidateExperienceService.class),
                         MappingRemoteFixtures.JSON,
-                        new com.cvcompass.backend.candidate.config.PublicationProperties(),
+                        source ->
+                                source
+                                        == com.cvcompass.backend.ingestion.candidateapi
+                                                .DocumentSource.IMPORT,
                         event -> {});
         assertThat(service.publish(30)).isTrue();
         assertThat(commitOne())
@@ -489,11 +495,15 @@ class OperationalLogLifecycleTests {
         when(publications.experienceRows(55))
                 .thenReturn(
                         List.of(
-                                new PublicationRepository.ExperienceRow(
+                                new com.cvcompass.backend.candidate.dto.ExperienceRow(
                                         UUID.randomUUID(),
                                         99L,
-                                        com.cvcompass.backend.candidate.mapping.ExperienceKey.of(
-                                                MappingRemoteFixtures.JSON.createObjectNode()),
+                                        MappingRemoteFixtures.JSON.createObjectNode(),
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        false,
                                         true,
                                         true,
                                         true)));
@@ -507,7 +517,10 @@ class OperationalLogLifecycleTests {
                         revisions,
                         experiences,
                         MappingRemoteFixtures.JSON,
-                        new com.cvcompass.backend.candidate.config.PublicationProperties(),
+                        source ->
+                                source
+                                        == com.cvcompass.backend.ingestion.candidateapi
+                                                .DocumentSource.IMPORT,
                         event -> {});
         assertThat(service.publish(30)).isTrue();
         assertThat(appender.list).isEmpty();

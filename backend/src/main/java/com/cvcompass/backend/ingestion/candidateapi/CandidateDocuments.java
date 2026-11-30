@@ -14,7 +14,7 @@ public interface CandidateDocuments {
 
     boolean valid(long documentId);
 
-    String source(long documentId);
+    DocumentSource source(long documentId);
 
     List<Document> list(long candidateId);
 
