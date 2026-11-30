@@ -216,7 +216,7 @@ class RemapIntegrationTests {
         long fresh = extraction(null, "2026-11-02T00:00:00Z");
         jobs.enqueue(old, remoteConfig, "llm-extraction/1.0", 3, 10, null);
         jobs.enqueue(fresh, remoteConfig, "llm-extraction/1.0", 3);
-        long selected = remoteJobs.ready().orElseThrow();
+        long selected = remoteJobs.ready("llm-extraction/1.0").orElseThrow();
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT \"EXTRACTION_ID\" FROM \"MAPPING\".\"JOBS\" WHERE \"ID\"=?",
@@ -228,8 +228,44 @@ class RemapIntegrationTests {
                         jdbc.queryForObject(
                                 "SELECT \"EXTRACTION_ID\" FROM \"MAPPING\".\"JOBS\" WHERE \"ID\"=?",
                                 Long.class,
-                                remoteJobs.ready().orElseThrow()))
+                                remoteJobs.ready("llm-extraction/1.0").orElseThrow()))
                 .isEqualTo(old);
+    }
+
+    @Test
+    void remapWithV5ConfigQueuesTheRemoteV2Engine() {
+        var definition = com.cvcompass.backend.mapping.service.MappingRemoteFixtures.definitionV2();
+        long modernConfig = mapping.register(definition.revision(), definition);
+        mapping.activate(modernConfig);
+        long extraction = extraction(null, "2026-11-01T00:00:00Z");
+        var run = remaps.create(scope("ALL"), "synthetic-admin");
+        remaps.advance(run.id());
+        assertThat(selected(run)).containsExactly(extraction);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"ENGINE_VERSION\" FROM \"MAPPING\".\"JOBS\" WHERE \"REMAP_RUN_ID\"=?",
+                                String.class,
+                                run.id()))
+                .isEqualTo("llm-extraction/2.0");
+        assertThat(remoteJobs.ready("llm-extraction/1.0")).isEmpty();
+        assertThat(remoteJobs.ready("llm-extraction/2.0")).isPresent();
+    }
+
+    @Test
+    void allExtendedServerIssuesAreAcceptedForRemapBeforeAnyResultExists() {
+        for (String code :
+                List.of(
+                        "EXTENDED_EVIDENCE_INVALID",
+                        "EXTENDED_DATE_INVALID",
+                        "EXTENDED_VALUE_INVALID",
+                        "EXTENDED_TRUNCATED",
+                        "PRODUCT_DOMAIN_INVALID",
+                        "PRODUCT_EXPERIENCE_UNLINKED")) {
+            var run =
+                    remaps.create(
+                            new RemapRequest("ISSUE", null, null, null, code), "synthetic-admin");
+            assertThat(run.id()).isPositive();
+        }
     }
 
     @Test

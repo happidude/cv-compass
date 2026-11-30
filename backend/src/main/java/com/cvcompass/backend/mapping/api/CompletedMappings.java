@@ -1,6 +1,8 @@
 package com.cvcompass.backend.mapping.api;
 
 import com.cvcompass.backend.mapping.dto.ExperienceMappingResult;
+import com.cvcompass.backend.mapping.dto.ExtendedMappingResult;
+import com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition;
 import com.cvcompass.backend.mapping.dto.MappingVersions;
 import com.cvcompass.backend.mapping.dto.PersonalInfoMappingResult;
 import com.cvcompass.backend.mapping.repository.CompletedMappingRepository;
@@ -49,7 +51,9 @@ public class CompletedMappings {
                     || !body.path("engineVersion").isString()) return false;
             String engine = body.path("engineVersion").asString();
             return result.schemaVersion() == 2 && ExperienceEngine.VERSION.equals(engine)
-                    || result.schemaVersion() == 3 && MappingVersions.personalResultEngine(engine);
+                    || result.schemaVersion() == 3 && MappingVersions.personalResultEngine(engine)
+                    || result.schemaVersion() == 4
+                            && LlmExtractionV2Definition.ENGINE_VERSION.equals(engine);
         } catch (IllegalArgumentException | JacksonException invalid) {
             return false;
         }
@@ -64,6 +68,8 @@ public class CompletedMappings {
                     && ExperienceEngine.VERSION.equals(experience.engineVersion()))
                 return Optional.of(
                         new PublishableMapping(2, experience.engineVersion(), false, false));
+            if (parsed instanceof ExtendedMappingResult extended)
+                return Optional.of(new PublishableMapping(4, extended.engineVersion(), true, true));
             if (parsed instanceof PersonalInfoMappingResult personal)
                 return Optional.of(
                         new PublishableMapping(

@@ -14,7 +14,7 @@ public final class MappingVersions {
         int version = root.path("schemaVersion").asInt(-1);
         if (version == 2) validateV2(root);
         if (version == 3) validateV3(root);
-        if (version == 4) {
+        if (version == 4 || version == 5) {
             root =
                     json.reader()
                             .with(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -22,7 +22,8 @@ public final class MappingVersions {
                                     tools.jackson.databind.DeserializationFeature
                                             .FAIL_ON_TRAILING_TOKENS)
                             .readTree(body);
-            validateV4(root);
+            if (version == 4) validateV4(root);
+            else validateV5(root);
         }
         return switch (version) {
             case 1 -> json.readValue(body, MappingDefinition.class);
@@ -34,6 +35,11 @@ public final class MappingVersions {
             }
             case 4 -> {
                 var definition = json.readValue(body, LlmExtractionDefinition.class);
+                definition.validate();
+                yield definition;
+            }
+            case 5 -> {
+                var definition = json.readValue(body, LlmExtractionV2Definition.class);
                 definition.validate();
                 yield definition;
             }
@@ -77,6 +83,28 @@ public final class MappingVersions {
                 || !other.path("description").isString()
                 || !other.path("maxItems").isIntegralNumber()
                 || !other.path("maxItems").canConvertToInt()) throw invalid();
+    }
+
+    private static void validateV5(JsonNode root) {
+        exact(
+                root,
+                java.util.Set.of(
+                        "schemaVersion",
+                        "engineCompatibility",
+                        "revision",
+                        "fields",
+                        "other",
+                        "extended"));
+        var core = ((tools.jackson.databind.node.ObjectNode) root).deepCopy();
+        core.remove("extended");
+        validateV4(core);
+        exact(root.path("extended"), LlmExtractionV2Definition.EXTENDED_FIELDS);
+        for (JsonNode field : root.path("extended")) {
+            exact(field, java.util.Set.of("enabled", "maxItems"));
+            if (!field.path("enabled").isBoolean()
+                    || !field.path("maxItems").isIntegralNumber()
+                    || !field.path("maxItems").canConvertToInt()) throw invalid();
+        }
     }
 
     private static void validateV2(JsonNode root) {
@@ -191,6 +219,7 @@ public final class MappingVersions {
             case 1 -> json.readValue(body, MappingResult.class);
             case 2 -> json.readValue(body, ExperienceMappingResult.class);
             case 3 -> json.readValue(body, PersonalInfoMappingResult.class);
+            case 4 -> json.readValue(body, ExtendedMappingResult.class);
             default -> throw new IllegalArgumentException("Unsupported mapping result schema");
         };
     }

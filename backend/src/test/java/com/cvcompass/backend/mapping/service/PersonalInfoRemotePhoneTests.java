@@ -201,12 +201,13 @@ class PersonalInfoRemotePhoneTests {
                     .addObject()
                     .put("code", "PHONE_MULTIPLE_FIRST_KEPT")
                     .put("field", "phone");
-        return new MappingRemoteVerifier()
-                .verify(
-                        MappingRemoteFixtures.claim(),
-                        input,
-                        hash,
-                        body,
-                        MappingRemoteFixtures.provenance());
+        return (PersonalInfoMappingResult)
+                new MappingRemoteVerifier()
+                        .verify(
+                                MappingRemoteFixtures.claim(),
+                                input,
+                                hash,
+                                body,
+                                MappingRemoteFixtures.provenance());
     }
 }

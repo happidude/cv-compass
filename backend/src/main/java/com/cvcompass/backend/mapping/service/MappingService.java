@@ -2,6 +2,7 @@ package com.cvcompass.backend.mapping.service;
 
 import com.cvcompass.backend.ingestion.api.OcrExtractionReader;
 import com.cvcompass.backend.mapping.config.MappingProperties;
+import com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition;
 import com.cvcompass.backend.mapping.dto.MappingClaim;
 import com.cvcompass.backend.mapping.dto.MappingConfig;
 import com.cvcompass.backend.mapping.dto.MappingOutcome;
@@ -211,7 +212,9 @@ public class MappingService {
                                         PersonalInfoEngineV34.VERSION, grammarV34Engine::map),
                                 new InProcessMappingProvider(
                                         PersonalInfoEngineV35.VERSION, grammarV35Engine::map),
-                                new RemoteMappingProvider()));
+                                new RemoteMappingProvider(),
+                                new RemoteMappingProvider(
+                                        LlmExtractionV2Definition.ENGINE_VERSION)));
     }
 
     public long register(String revision, MappingConfig definition) {
@@ -221,6 +224,8 @@ public class MappingService {
         definition.validate();
         if (definition instanceof com.cvcompass.backend.mapping.dto.LlmExtractionDefinition llm
                 && !revision.equals(llm.revision()))
+            throw new IllegalArgumentException("MAPPING_REVISION_MISMATCH");
+        if (definition instanceof LlmExtractionV2Definition llm && !revision.equals(llm.revision()))
             throw new IllegalArgumentException("MAPPING_REVISION_MISMATCH");
         if (definition instanceof PersonalInfoDefinition personal
                 && !revision.equals(personal.revision()))

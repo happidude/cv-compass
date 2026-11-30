@@ -165,7 +165,7 @@ class OperationalLogLifecycleTests {
         var inputs = mock(OcrExtractionReader.class);
         var transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        when(attempts.ready()).thenReturn(Optional.of(1L));
+        when(attempts.ready("llm-extraction/1.0")).thenReturn(Optional.of(1L));
         when(jobs.readClaim(1)).thenReturn(MappingRemoteFixtures.claim());
         when(jobs.documentId(1)).thenReturn(12L);
         when(inputs.find(11)).thenReturn(Optional.of(MappingRemoteFixtures.input()));
