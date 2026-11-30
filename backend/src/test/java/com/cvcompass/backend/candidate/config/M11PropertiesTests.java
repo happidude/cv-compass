@@ -17,6 +17,44 @@ class M11PropertiesTests {
             new ApplicationContextRunner().withUserConfiguration(Binding.class);
 
     @Test
+    void publicationPoliciesDefaultAndCanBeOverridden() {
+        context.run(
+                app -> {
+                    var policy = app.getBean(PublicationProperties.class).getPolicy();
+                    assertThat(policy.getImport()).isEqualTo(PublicationProperties.Policy.DIRECT);
+                    assertThat(policy.getUpload()).isEqualTo(PublicationProperties.Policy.REVIEW);
+                });
+        context.withPropertyValues(
+                        "cv.candidate.publication.policy.import=REVIEW",
+                        "cv.candidate.publication.policy.upload=DIRECT")
+                .run(
+                        app -> {
+                            assertThat(app).hasNotFailed();
+                            var policy = app.getBean(PublicationProperties.class).getPolicy();
+                            assertThat(policy.getImport())
+                                    .isEqualTo(PublicationProperties.Policy.REVIEW);
+                            assertThat(policy.getUpload())
+                                    .isEqualTo(PublicationProperties.Policy.DIRECT);
+                        });
+    }
+
+    @Test
+    void publicationPoliciesCannotBeNull() {
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var properties = new PublicationProperties();
+            properties.getPolicy().setImport(null);
+            properties.getPolicy().setUpload(null);
+            assertThat(factory.getValidator().validate(properties))
+                    .extracting(v -> v.getPropertyPath().toString())
+                    .containsExactlyInAnyOrder("policy.importPolicy", "policy.upload");
+            properties.setPolicy(null);
+            assertThat(factory.getValidator().validate(properties))
+                    .extracting(v -> v.getPropertyPath().toString())
+                    .containsExactly("policy");
+        }
+    }
+
+    @Test
     void operationalOverridesBindWithIndependentConcurrencyAndPages() {
         context.withPropertyValues(
                         "cv.candidate.publication.page-size=101",
@@ -45,7 +83,11 @@ class M11PropertiesTests {
                     "list-page-size=0",
                     "list-page-size=101",
                     "delay=0s",
-                    "delay=2d"
+                    "delay=2d",
+                    "policy.import=INVALID",
+                    "policy.upload=INVALID",
+                    "policy.import=",
+                    "policy.upload="
                 })
             context.withPropertyValues("cv.candidate.publication." + value)
                     .run(app -> assertThat(app).as(value).hasFailed());

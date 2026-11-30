@@ -54,6 +54,10 @@ cv:
       version-label: ${CV_CATALOG_TAXONOMY_VERSION_LABEL:cv-taxonomy/0}
   candidate:
     publication:
+      # IMPORT: BATCH_ID khác null (/api/batches) hoặc có DISK_IMPORT_FILES; UPLOAD: tải lẻ /api/documents.
+      policy:
+        import: ${CV_CANDIDATE_PUBLICATION_POLICY_IMPORT:DIRECT}
+        upload: ${CV_CANDIDATE_PUBLICATION_POLICY_UPLOAD:REVIEW}
       enabled: ${CV_CANDIDATE_PUBLICATION_ENABLED:false}
       page-size: ${CV_CANDIDATE_PUBLICATION_PAGE_SIZE:50}
       concurrency: ${CV_CANDIDATE_PUBLICATION_CONCURRENCY:1}

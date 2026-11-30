@@ -37,6 +37,10 @@ public class CandidateDocumentBridge implements CandidateDocuments {
         return repository.valid(documentId);
     }
 
+    public String source(long documentId) {
+        return repository.source(documentId);
+    }
+
     public List<Document> list(long candidateId) {
         return repository.list(candidateId);
     }

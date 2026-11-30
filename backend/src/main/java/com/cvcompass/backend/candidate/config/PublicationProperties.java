@@ -1,5 +1,6 @@
 package com.cvcompass.backend.candidate.config;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -15,6 +16,34 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("cv.candidate.publication")
 public class PublicationProperties {
+    public enum Policy {
+        DIRECT,
+        REVIEW
+    }
+
+    public static class SourcePolicy {
+        @NotNull private Policy importPolicy = Policy.DIRECT;
+        @NotNull private Policy upload = Policy.REVIEW;
+
+        public Policy getImport() {
+            return importPolicy;
+        }
+
+        public void setImport(Policy value) {
+            importPolicy = value;
+        }
+
+        public Policy getUpload() {
+            return upload;
+        }
+
+        public void setUpload(Policy value) {
+            upload = value;
+        }
+    }
+
+    @Valid @NotNull private SourcePolicy policy = new SourcePolicy();
+
     @Min(1)
     @Max(100)
     private int listPageSize = 20;

@@ -1,7 +1,10 @@
 package com.cvcompass.backend.candidate.repository;
 
 import com.cvcompass.backend.candidate.dto.PublicationCursor;
+import com.cvcompass.backend.candidate.mapping.ExperienceKey;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -74,6 +77,53 @@ public class PublicationRepository {
         jdbc.update(
                 "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"DELETED\"=true WHERE \"ID\"=?",
                 experienceId);
+    }
+
+    public record ExperienceRow(
+            UUID id,
+            Long documentId,
+            ExperienceKey key,
+            boolean deleted,
+            boolean protectedRow,
+            boolean hrDeleted) {}
+
+    public List<ExperienceRow> experienceRows(long candidateId) {
+        var json = new tools.jackson.databind.ObjectMapper();
+        return jdbc.query(
+                """
+                SELECT "ID","DOCUMENT_ID","DATA"::text,"START_DATE","START_PRECISION",
+                  "END_DATE","END_PRECISION","ONGOING_AS_STATED","DELETED",
+                  ("STATE"<>'UNVERIFIED' OR "ORIGIN"<>'MAPPING' OR COALESCE("NORMALIZATION_ORIGIN"='USER',false)),
+                  ("DELETED" AND ("ORIGIN"='USER' OR "STATE"<>'UNVERIFIED'))
+                FROM "CANDIDATE"."EXPERIENCES" WHERE "CANDIDATE_ID"=?
+                """,
+                (rs, n) ->
+                        new ExperienceRow(
+                                rs.getObject(1, UUID.class),
+                                (Long) rs.getObject(2),
+                                ExperienceKey.of(
+                                        json.readTree(rs.getString(3)),
+                                        rs.getObject(4, LocalDate.class),
+                                        rs.getString(5),
+                                        rs.getObject(6, LocalDate.class),
+                                        rs.getString(7),
+                                        rs.getBoolean(8)),
+                                rs.getBoolean(9),
+                                rs.getBoolean(10),
+                                rs.getBoolean(11)),
+                candidateId);
+    }
+
+    public List<ExperienceKey> openExperienceKeys(long candidateId) {
+        var json = new tools.jackson.databind.ObjectMapper();
+        return jdbc
+                .queryForList(
+                        "SELECT \"DATA\"::text FROM \"CANDIDATE\".\"PROPOSALS\" WHERE \"CANDIDATE_ID\"=? AND \"KIND\"='EXPERIENCE' AND \"STATUS\"='OPEN'",
+                        String.class,
+                        candidateId)
+                .stream()
+                .map(data -> ExperienceKey.of(json.readTree(data)))
+                .toList();
     }
 
     public void propose(UUID key, long id, CompletedMappings.Result result, JsonNode experience) {

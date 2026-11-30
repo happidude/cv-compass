@@ -45,6 +45,7 @@ public final class OperationalLog {
     private static final Set<String> KEYS =
             Set.of(
                     "documentId",
+                    "count",
                     "jobId",
                     "attemptId",
                     "workerId",

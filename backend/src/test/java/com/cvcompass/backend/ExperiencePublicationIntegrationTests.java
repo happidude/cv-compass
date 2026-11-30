@@ -1,0 +1,510 @@
+package com.cvcompass.backend;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.cvcompass.backend.candidate.dto.Profile;
+import com.cvcompass.backend.candidate.service.CandidateQueryService;
+import com.cvcompass.backend.candidate.service.CandidateRevisionService;
+import com.cvcompass.backend.candidate.service.CandidateService;
+import com.cvcompass.backend.candidate.service.PublicationService;
+import com.cvcompass.backend.ingestion.dto.OcrAttemptKey;
+import com.cvcompass.backend.ingestion.dto.OcrClaimRequest;
+import com.cvcompass.backend.ingestion.entity.CvDocument;
+import com.cvcompass.backend.ingestion.entity.CvProcessingJob;
+import com.cvcompass.backend.ingestion.enums.DocumentStatus;
+import com.cvcompass.backend.ingestion.enums.JobStatus;
+import com.cvcompass.backend.ingestion.repository.CvDocumentRepository;
+import com.cvcompass.backend.ingestion.repository.CvProcessingJobRepository;
+import com.cvcompass.backend.ingestion.service.OcrJobService;
+import com.cvcompass.backend.mapping.api.CompletedMappings;
+import com.cvcompass.backend.mapping.dto.ExperienceDefinition;
+import com.cvcompass.backend.mapping.dto.MappingDefinition;
+import com.cvcompass.backend.mapping.dto.MappingDefinition.Field;
+import com.cvcompass.backend.mapping.repository.CompletedMappingRepository;
+import com.cvcompass.backend.mapping.service.MappingService;
+import com.cvcompass.backend.storage.FileStorageService;
+import com.cvcompass.backend.storage.StorageKey;
+import java.io.ByteArrayInputStream;
+import java.time.Instant;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.*;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+@SpringBootTest(properties = {"cv.ocr.enabled=true", "cv.candidate.publication.enabled=false"})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+class ExperiencePublicationIntegrationTests {
+    @Autowired com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments sources;
+    @Autowired com.cvcompass.backend.candidate.config.PublicationProperties properties;
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {2, 3, 4})
+    void importsAppendUnverifiedExperiencesAcrossDocumentsWithoutProposals(int schema)
+            throws Exception {
+        var first = imported();
+        publish(first, raw(), schema);
+        var before = profile(first);
+        assertThat(before.experiences()).hasSize(1);
+        assertThat(before.experiences().getFirst().state()).isEqualTo("UNVERIFIED");
+        assertThat(before.experiences().getFirst().origin()).isEqualTo("MAPPING");
+        var second = imported();
+        attach(second, before.id());
+        long result = publish(second, raw(), schema);
+        var after = profile(first);
+        assertThat(after.experiences())
+                .hasSize(2)
+                .allSatisfy(
+                        row -> {
+                            assertThat(row.state()).isEqualTo("UNVERIFIED");
+                            assertThat(row.origin()).isEqualTo("MAPPING");
+                        });
+        assertThat(after.experiences())
+                .extracting(e -> e.documentId())
+                .containsExactlyInAnyOrder(first.getId(), second.getId());
+        assertThat(queries.proposals(after.id(), null, 100)).isEmpty();
+        assertThat(ledger(result)).isEqualTo("PUBLISHED");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {2, 3, 4})
+    void uploadOfAnotherDocumentCreatesOnlyOneOpenProposalAcrossRemaps(int schema)
+            throws Exception {
+        var first = imported();
+        publish(first, raw(), schema);
+        var before = profile(first);
+        var second = document();
+        attach(second, before.id());
+        String different = raw().replace("2018", "2019");
+        publish(second, different, schema);
+        var after = profile(first);
+        var proposals = queries.proposals(after.id(), null, 100);
+        assertThat(proposals)
+                .singleElement()
+                .satisfies(p -> assertThat(p.kind()).isEqualTo("EXPERIENCE"));
+        assertThat(after.experiences()).isEqualTo(before.experiences());
+        long version = after.version();
+        var history = revisions.history(after.id(), null, 100);
+        publish(second, different.replace("Northstar Devices", " NORTHSTAR   Devices "), schema);
+        assertThat(queries.proposals(after.id(), null, 100)).isEqualTo(proposals);
+        assertThat(profile(first).version()).isEqualTo(version);
+        assertThat(revisions.history(after.id(), null, 100)).isEqualTo(history);
+        publish(second, raw(), schema);
+        assertThat(queries.proposals(after.id(), null, 100)).isEqualTo(proposals);
+        assertThat(profile(first).version()).isEqualTo(version);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "true,CONFIRM",
+        "false,CONFIRM",
+        "true,SAVE",
+        "false,SAVE",
+        "true,NORMALIZE",
+        "false,NORMALIZE"
+    })
+    void hrRowsSurviveRemapsAndDirectReplacesOnlyUnprotectedRows(boolean imported, String operation)
+            throws Exception {
+        var doc = imported ? imported() : document();
+        publish(doc, raw(), 2);
+        var initial = profile(doc);
+        var row = initial.experiences().getFirst();
+        if (operation.equals("NORMALIZE")) {
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"NORMALIZATION_ORIGIN\"='USER' WHERE \"ID\"=?",
+                    row.id());
+        } else {
+            candidates.editExperience(
+                    initial.id(),
+                    initial.version(),
+                    row.id(),
+                    operation.equals("SAVE") ? row.data() : null,
+                    operation,
+                    "synthetic-reviewer");
+        }
+        var protectedRow = profile(doc).experiences().getFirst();
+        var stored =
+                jdbc.queryForMap(
+                        "SELECT * FROM \"CANDIDATE\".\"EXPERIENCES\" WHERE \"ID\"=?", row.id());
+        long version = profile(doc).version();
+        publish(doc, raw(), 2);
+        assertThat(profile(doc).experiences()).containsExactly(protectedRow);
+        assertThat(profile(doc).version()).isEqualTo(version);
+        assertThat(queries.proposals(initial.id(), null, 100)).isEmpty();
+        String different = raw().replace("2018", "2019");
+        publish(doc, different, 2);
+        var after = profile(doc);
+        assertThat(after.experiences()).contains(protectedRow);
+        assertThat(
+                        jdbc.queryForMap(
+                                "SELECT * FROM \"CANDIDATE\".\"EXPERIENCES\" WHERE \"ID\"=?",
+                                row.id()))
+                .isEqualTo(stored);
+        if (imported) {
+            assertThat(after.experiences()).hasSize(2);
+            assertThat(queries.proposals(initial.id(), null, 100)).isEmpty();
+            var newRow =
+                    after.experiences().stream()
+                            .filter(e -> !e.id().equals(row.id()))
+                            .findFirst()
+                            .orElseThrow();
+            assertThat(newRow.state()).isEqualTo("UNVERIFIED");
+            publish(doc, different, 2);
+            assertThat(profile(doc).experiences()).hasSize(2).contains(protectedRow);
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT \"DELETED\" FROM \"CANDIDATE\".\"EXPERIENCES\" WHERE \"ID\"=?",
+                                    Boolean.class,
+                                    newRow.id()))
+                    .isTrue();
+        } else {
+            var proposals = queries.proposals(initial.id(), null, 100);
+            assertThat(proposals).hasSize(1);
+            long proposedVersion = after.version();
+            publish(doc, different, 2);
+            assertThat(queries.proposals(initial.id(), null, 100)).isEqualTo(proposals);
+            assertThat(profile(doc).version()).isEqualTo(proposedVersion);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,true", "true,false", "false,true", "false,false"})
+    void hrTombstonesSuppressSameAndOtherDocumentWithoutRevisionOrProposal(
+            boolean imported, boolean sameDocument) throws Exception {
+        var first = imported ? imported() : document();
+        publish(first, raw(), 2);
+        var initial = profile(first);
+        var row = initial.experiences().getFirst();
+        candidates.editExperience(
+                initial.id(), initial.version(), row.id(), null, "DELETE", "synthetic-reviewer");
+        var target = sameDocument ? first : imported ? imported() : document();
+        if (!sameDocument) attach(target, initial.id());
+        long version = profile(first).version();
+        var logger =
+                (ch.qos.logback.classic.Logger)
+                        org.slf4j.LoggerFactory.getLogger("com.cvcompass.events");
+        var appender =
+                new ch.qos.logback.core.read.ListAppender<
+                        ch.qos.logback.classic.spi.ILoggingEvent>() {
+                    @Override
+                    protected void append(ch.qos.logback.classic.spi.ILoggingEvent event) {
+                        event.prepareForDeferredProcessing();
+                        super.append(event);
+                    }
+                };
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            long result = publish(target, raw(), 2);
+            var logs =
+                    appender.list.stream()
+                            .filter(
+                                    e ->
+                                            "SUPPRESSED_DELETED"
+                                                    .equals(e.getMDCPropertyMap().get("errorCode")))
+                            .toList();
+            assertThat(logs)
+                    .singleElement()
+                    .satisfies(
+                            e -> {
+                                assertThat(e.getLevel())
+                                        .isEqualTo(ch.qos.logback.classic.Level.INFO);
+                                assertThat(e.getMDCPropertyMap())
+                                        .containsEntry("count", "1")
+                                        .containsEntry("documentId", target.getId().toString())
+                                        .containsEntry(
+                                                "jobId",
+                                                jdbc.queryForObject(
+                                                                "SELECT \"JOB_ID\" FROM \"MAPPING\".\"RESULTS\" WHERE \"ID\"=?",
+                                                                Long.class,
+                                                                result)
+                                                        .toString());
+                                assertThat(e.getMDCPropertyMap().keySet())
+                                        .isSubsetOf(
+                                                "event",
+                                                "errorCode",
+                                                "documentId",
+                                                "jobId",
+                                                "count",
+                                                "correlationId");
+                            });
+            assertThat(profile(first).experiences()).isEmpty();
+            assertThat(profile(first).version()).isEqualTo(version);
+            assertThat(queries.proposals(initial.id(), null, 100)).isEmpty();
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
+    void systemSupersessionIsNotAnHrTombstone() throws Exception {
+        var doc = imported();
+        publish(doc, raw(), 2);
+        var original = profile(doc).experiences().getFirst();
+        publish(doc, raw(), 2);
+        var after = profile(doc);
+        assertThat(after.experiences()).hasSize(1);
+        assertThat(after.experiences().getFirst().id()).isNotEqualTo(original.id());
+        assertThat(after.experiences().getFirst().state()).isEqualTo("UNVERIFIED");
+        assertThat(queries.proposals(after.id(), null, 100)).isEmpty();
+    }
+
+    @Test
+    void importReviewOverrideTakesEffect() throws Exception {
+        var policy = properties.getPolicy().getImport();
+        properties
+                .getPolicy()
+                .setImport(
+                        com.cvcompass.backend.candidate.config.PublicationProperties.Policy.REVIEW);
+        try {
+            var first = imported();
+            publish(first, raw(), 2);
+            var before = profile(first);
+            var second = imported();
+            attach(second, before.id());
+            long result = publish(second, raw().replace("2018", "2019"), 2);
+            assertThat(profile(first).experiences()).isEqualTo(before.experiences());
+            assertThat(queries.proposals(before.id(), null, 100))
+                    .singleElement()
+                    .satisfies(p -> assertThat(p.kind()).isEqualTo("EXPERIENCE"));
+            assertThat(ledger(result)).isEqualTo("PROPOSED");
+        } finally {
+            properties.getPolicy().setImport(policy);
+        }
+    }
+
+    @Test
+    void sourceDistinguishesBatchDiskAndSingleUpload() {
+        assertThat(sources.source(imported().getId())).isEqualTo("IMPORT");
+        var single = document();
+        assertThat(sources.source(single.getId())).isEqualTo("UPLOAD");
+        jdbc.update(
+                """
+                INSERT INTO "INGESTION"."DISK_IMPORT_FILES"
+                  ("SOURCE_KEY","FILE_NAME","SHA256","SIZE_BYTES","MODIFIED","FILE_KEY","STATE",
+                   "NEXT_ATTEMPT_AT","NEXT_MOVE_AT","TARGET_NAME","DOCUMENT_ID")
+                VALUES (?, 'synthetic.pdf', ?, 1, 'synthetic', 'synthetic', 'PROCESSED',
+                   CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?, ?)
+                """,
+                "a".repeat(64),
+                "b".repeat(64),
+                UUID.randomUUID().toString(),
+                single.getId());
+        assertThat(sources.source(single.getId())).isEqualTo("IMPORT");
+    }
+
+    private CvDocument imported() {
+        var doc = document();
+        long batch =
+                jdbc.queryForObject(
+                        "INSERT INTO \"INGESTION\".\"IMPORT_BATCHES\" (\"TOTAL_FILES\",\"STATUS\") VALUES (1,'PENDING') RETURNING \"ID\"",
+                        Long.class);
+        jdbc.update(
+                "UPDATE \"INGESTION\".\"DOCUMENTS\" SET \"BATCH_ID\"=? WHERE \"ID\"=?",
+                batch,
+                doc.getId());
+        return doc;
+    }
+
+    private void attach(CvDocument doc, long candidate) {
+        new TransactionTemplate(transactions)
+                .executeWithoutResult(
+                        status -> assertThat(sources.attach(doc.getId(), candidate)).isTrue());
+    }
+
+    private Profile profile(CvDocument doc) {
+        return queries.detail(
+                jdbc.queryForObject(
+                        "SELECT \"CANDIDATE_ID\" FROM \"INGESTION\".\"DOCUMENTS\" WHERE \"ID\"=?",
+                        Long.class,
+                        doc.getId()));
+    }
+
+    private String ledger(long result) {
+        return jdbc.queryForObject(
+                "SELECT \"STATUS\" FROM \"CANDIDATE\".\"PUBLICATIONS\" WHERE \"RESULT_ID\"=?",
+                String.class,
+                result);
+    }
+
+    private long publish(CvDocument doc, String raw, int schema) throws Exception {
+        long result = result(doc, raw, false);
+        if (schema != 2) {
+            var body =
+                    (ObjectNode)
+                            json.readTree(
+                                    jdbc.queryForObject(
+                                            "SELECT \"RESULT\"::text FROM \"MAPPING\".\"RESULTS\" WHERE \"ID\"=?",
+                                            String.class,
+                                            result));
+            body.put("schemaVersion", schema)
+                    .put(
+                            "engineVersion",
+                            schema == 3 ? "llm-extraction/1.0" : "llm-extraction/2.0");
+            var personal = body.putObject("personalInfo");
+            for (String field :
+                    com.cvcompass.backend.mapping.dto.MappingVersions.personalResultFields(
+                            "llm-extraction/1.0")) {
+                var value =
+                        personal.putObject(field).put("enabled", true).put("state", "NOT_FOUND");
+                value.putNull("raw");
+                value.putNull("normalized");
+                value.putArray("evidence");
+                value.putArray("issues");
+                value.putArray("alternatives");
+            }
+            if (schema == 4) {
+                var extended = body.putObject("extended");
+                for (String section :
+                        List.of("products", "skills", "education", "languages", "certificates"))
+                    extended.putArray(section);
+            }
+            assertThat(
+                            new CompletedMappings(new CompletedMappingRepository(jdbc), json)
+                                    .publishable(
+                                            new CompletedMappings.Result(
+                                                    result,
+                                                    schema,
+                                                    "NEEDS_REVIEW",
+                                                    body.toString(),
+                                                    body.path("extractionId").asLong(),
+                                                    body.path("configId").asLong(),
+                                                    doc.getId())))
+                    .isPresent();
+            jdbc.update(
+                    "UPDATE \"MAPPING\".\"RESULTS\" SET \"SCHEMA_VERSION\"=?,\"RESULT\"=?::jsonb,\"DIGEST\"=? WHERE \"ID\"=?",
+                    schema,
+                    body.toString(),
+                    com.cvcompass.backend.mapping.service.MappingDigests.sha256(body.toString()),
+                    result);
+        }
+        assertThat(publication.publish(result)).isTrue();
+        return result;
+    }
+
+    private static final IsolatedPostgresSchema DATABASE = new IsolatedPostgresSchema();
+    static final List<StorageKey> KEYS = new ArrayList<>();
+    private static final byte[] PDF = M11SyntheticPdf.create();
+    private static final String HASH = "a".repeat(64);
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired PublicationService publication;
+    @Autowired CandidateService candidates;
+    @Autowired CandidateQueryService queries;
+    @Autowired CandidateRevisionService revisions;
+    @Autowired MappingService mapping;
+    @Autowired OcrJobService ocr;
+    @Autowired CvDocumentRepository documents;
+    @Autowired CvProcessingJobRepository jobs;
+    @Autowired FileStorageService storage;
+    @Autowired PlatformTransactionManager transactions;
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) throws Exception {
+        DATABASE.configure(registry);
+    }
+
+    @AfterAll
+    static void cleanup() throws Exception {
+        var context =
+                new TestContextManager(ExperiencePublicationIntegrationTests.class)
+                        .getTestContext();
+        var storage = context.getApplicationContext().getBean(FileStorageService.class);
+        for (var key : KEYS) storage.delete(key);
+        context.markApplicationContextDirty(DirtiesContext.HierarchyMode.EXHAUSTIVE);
+        DATABASE.close();
+    }
+
+    CvDocument document() {
+        var file = storage.store(new ByteArrayInputStream(PDF));
+        KEYS.add(file.key());
+        var d = new CvDocument();
+        d.setOriginalFilename("synthetic M11\r\nname.pdf");
+        d.setStoragePath(file.key().value());
+        d.setFileSize(file.sizeBytes());
+        d.setMimeType("application/pdf");
+        d.setSha256(file.sha256());
+        d.setStatus(DocumentStatus.PENDING);
+        return documents.saveAndFlush(d);
+    }
+
+    long result(CvDocument doc, String raw, boolean v1) throws Exception {
+        var job = new CvProcessingJob();
+        job.setDocument(doc);
+        job.setStatus(JobStatus.PENDING);
+        job.setProfileRevision("synthetic-" + UUID.randomUUID());
+        job.setGeneration(1);
+        job.setMaxAttempts(3);
+        job.setAttemptsStarted(0);
+        job.setNextAttemptAt(Instant.parse("2026-01-01T00:00:00Z"));
+        job.setAdmissionSnapshot(Map.of("synthetic_only", true));
+        jobs.saveAndFlush(job);
+        var request =
+                new OcrClaimRequest(
+                        "synthetic_worker", UUID.randomUUID(), HASH, job.getProfileRevision());
+        var claim = ocr.claim(request).orElseThrow();
+        var envelope = (ObjectNode) json.readTree(OcrFixtures.success(claim));
+        var data = (ObjectNode) envelope.path("ocr_result");
+        data.put("schema_version", "cv-compass.ocr/2.0");
+        var page = (ObjectNode) data.path("pages").get(0);
+        page.remove("text");
+        page.put("raw_text", raw);
+        if (raw == null) {
+            page.put("status", "failed").put("method", "none").put("raw_text", "");
+            page.putObject("error").put("code", "OCR_FAILED").put("stage", "ocr");
+            data.put("status", "failed");
+            envelope.put("exit_code", 2);
+        }
+        long extraction =
+                ocr.complete(
+                                new OcrAttemptKey(claim.attemptId(), request.workerId(), HASH),
+                                envelope.toString())
+                        .extractionId();
+        long config;
+        if (v1)
+            config =
+                    mapping.register(
+                            "legacy-" + UUID.randomUUID(),
+                            new MappingDefinition(
+                                    1,
+                                    List.of(
+                                            new Field(
+                                                    "sample",
+                                                    "STRING",
+                                                    "PAGE",
+                                                    "FIRST_LINE",
+                                                    null))));
+        else
+            try (var stream =
+                    getClass().getResourceAsStream("/mapping/experience-config-v2.json")) {
+                config =
+                        mapping.register(
+                                "experience-" + UUID.randomUUID(),
+                                json.readValue(stream, ExperienceDefinition.class));
+            }
+        jdbc.update(
+                "INSERT INTO \"MAPPING\".\"JOBS\" (\"EXTRACTION_ID\",\"CONFIG_ID\",\"ENGINE_VERSION\") VALUES (?,?,?)",
+                extraction,
+                config,
+                v1 ? "literal-mapping/1.0" : "experience-mapping/2.0");
+        var mappingClaim = mapping.claim().orElseThrow();
+        mapping.complete(mappingClaim, mapping.process(mappingClaim));
+        return jdbc.queryForObject(
+                "SELECT \"ID\" FROM \"MAPPING\".\"RESULTS\" WHERE \"JOB_ID\"=?",
+                Long.class,
+                mappingClaim.jobId());
+    }
+
+    String raw() {
+        return "WORK EXPERIENCE\nEmployer: Northstar Devices\nTitle: Engineering Manager\nDates: 2018 - 2021\nPartner: Synthetic Client";
+    }
+}

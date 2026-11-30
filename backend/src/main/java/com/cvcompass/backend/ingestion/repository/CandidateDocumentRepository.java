@@ -54,6 +54,18 @@ public class CandidateDocumentRepository {
                         documentId));
     }
 
+    public String source(long documentId) {
+        return jdbc.queryForObject(
+                """
+                SELECT CASE WHEN d."BATCH_ID" IS NOT NULL OR EXISTS(
+                  SELECT 1 FROM "INGESTION"."DISK_IMPORT_FILES" f WHERE f."DOCUMENT_ID"=d."ID")
+                  THEN 'IMPORT' ELSE 'UPLOAD' END
+                FROM "INGESTION"."DOCUMENTS" d WHERE d."ID"=?
+                """,
+                String.class,
+                documentId);
+    }
+
     public List<CandidateDocuments.Document> list(long candidateId) {
         return jdbc.query(
                 "SELECT \"ID\",\"ORIGINAL_FILENAME\",\"CREATED_AT\" FROM \"INGESTION\".\"DOCUMENTS\" WHERE \"CANDIDATE_ID\"=? ORDER BY \"ID\" DESC",

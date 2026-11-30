@@ -236,6 +236,7 @@ class OperationalLogLifecycleTests {
                         mock(CandidateRevisionService.class),
                         mock(CandidateExperienceService.class),
                         MappingRemoteFixtures.JSON,
+                        new com.cvcompass.backend.candidate.config.PublicationProperties(),
                         event -> {});
         assertThat(service.publish(30)).isTrue();
         assertThat(commitOne())
@@ -451,6 +452,7 @@ class OperationalLogLifecycleTests {
                         mock(CandidateRevisionService.class),
                         mock(CandidateExperienceService.class),
                         MappingRemoteFixtures.JSON,
+                        new com.cvcompass.backend.candidate.config.PublicationProperties(),
                         event -> {});
         assertThat(service.publish(30)).isTrue();
         assertThat(commitOne())
@@ -458,6 +460,84 @@ class OperationalLogLifecycleTests {
                 .containsEntry("jobId", "20")
                 .containsEntry("status", initial ? "PUBLISHED" : "PROPOSED")
                 .containsEntry("errorCode", "NONE");
+    }
+
+    @Test
+    void publicationAggregatesSuppressedTombstonesOnlyAfterCommit() {
+        var mappings = mock(CompletedMappings.class);
+        var documents = mock(CandidateDocuments.class);
+        var publications = mock(PublicationRepository.class);
+        var profiles = mock(CandidateProfileRepository.class);
+        var revisions = mock(CandidateRevisionService.class);
+        var experiences = mock(CandidateExperienceService.class);
+        var result =
+                new CompletedMappings.Result(
+                        30,
+                        2,
+                        "NEEDS_REVIEW",
+                        "{\"documentId\":12,\"extractionId\":11,\"experiences\":[{},{}]}",
+                        11,
+                        13,
+                        12);
+        when(mappings.read(30)).thenReturn(Optional.of(result));
+        when(mappings.publishable(result))
+                .thenReturn(Optional.of(new PublishableMapping(2, "synthetic", false, false)));
+        when(documents.valid(12)).thenReturn(true);
+        when(documents.lockAndResolve(12)).thenReturn(55L);
+        when(profiles.experienceCount(55)).thenReturn(1);
+        when(publications.experienceRows(55))
+                .thenReturn(
+                        List.of(
+                                new PublicationRepository.ExperienceRow(
+                                        UUID.randomUUID(),
+                                        99L,
+                                        com.cvcompass.backend.candidate.mapping.ExperienceKey.of(
+                                                MappingRemoteFixtures.JSON.createObjectNode()),
+                                        true,
+                                        true,
+                                        true)));
+        var service =
+                new PublicationService(
+                        publications,
+                        profiles,
+                        mappings,
+                        documents,
+                        mock(CandidateQueryService.class, RETURNS_DEEP_STUBS),
+                        revisions,
+                        experiences,
+                        MappingRemoteFixtures.JSON,
+                        new com.cvcompass.backend.candidate.config.PublicationProperties(),
+                        event -> {});
+        assertThat(service.publish(30)).isTrue();
+        assertThat(appender.list).isEmpty();
+        TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCommit());
+        assertThat(
+                        appender.list.stream()
+                                .filter(
+                                        e ->
+                                                "SUPPRESSED_DELETED"
+                                                        .equals(
+                                                                e.getMDCPropertyMap()
+                                                                        .get("errorCode")))
+                                .toList())
+                .singleElement()
+                .satisfies(
+                        e ->
+                                assertThat(e.getMDCPropertyMap())
+                                        .containsEntry("count", "2")
+                                        .containsEntry("documentId", "12")
+                                        .doesNotContainKey("jobId"));
+        org.mockito.Mockito.verify(publications, org.mockito.Mockito.never())
+                .propose(any(), anyLong(), any(), any());
+        org.mockito.Mockito.verifyNoInteractions(experiences);
+        org.mockito.Mockito.verify(revisions, org.mockito.Mockito.never())
+                .revision(anyLong(), anyLong(), anyString(), anyString(), any(), any());
+        appender.list.clear();
+        TransactionSynchronizationManager.clearSynchronization();
+        TransactionSynchronizationManager.initSynchronization();
+        assertThat(service.publish(30)).isTrue();
+        TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(1));
+        assertThat(appender.list).isEmpty();
     }
 
     @Test
