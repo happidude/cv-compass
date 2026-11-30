@@ -479,10 +479,13 @@ public class MappingRemoteVerifier {
         var accepted = new ArrayList<T>();
         boolean truncated = false;
         for (JsonNode row : node.path(field)) {
+            if (accepted.size() == config.maxItems()) {
+                // Every shape was checked above; discarded tail values must not produce issues.
+                truncated = true;
+                break;
+            }
             try {
-                T item = parse.apply(row);
-                if (accepted.size() < config.maxItems()) accepted.add(item);
-                else truncated = true;
+                accepted.add(parse.apply(row));
             } catch (MappingRemoteException invalid) {
                 String code =
                         switch (invalid.getMessage()) {
