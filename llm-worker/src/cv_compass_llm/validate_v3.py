@@ -1,0 +1,219 @@
+"""Validate extended extraction locally while reusing the existing v4 evidence rules."""
+
+import re
+import unicodedata
+
+from .dates import find_dates
+from .evidence import locate
+from .schema import (
+    DOMAIN_OTHER_PREFIX,
+    DOMAINS_V0,
+    Certificate,
+    Education,
+    Extended,
+    Issue,
+    Language,
+    Product,
+    Skill,
+    whole_schema_v3,
+)
+from .validate import _experiences, _personal, parse_response, supported
+
+
+def _limited(items: list, limit: int, field: str, issues: list[Issue]) -> list:
+    if len(items) > limit:
+        issues.append(Issue('V3_LIMIT_EXCEEDED', field))
+    return items[:limit]
+
+
+def _value(item: dict, key: str, block, field: str, issues: list[Issue]):
+    value = item[key]
+    return supported(value if value.strip() else None, item['quote'], block, field, issues)
+
+
+def _values(item: dict, keys: tuple[str, ...], block, field: str, issues: list[Issue]):
+    values, evidence = {}, {}
+    for key in keys:
+        values[key], source = _value(item, key, block, f'{field}.{key}', issues)
+        if source is not None:
+            evidence[key] = source
+    return values, evidence
+
+
+def _domain(raw: str, issues: list[Issue]) -> str | None:
+    value = unicodedata.normalize('NFC', raw).strip()
+    if not value:
+        return None
+    if value in DOMAINS_V0:
+        return value
+    explicit = value.startswith('Khác:')
+    label = value[len('Khác:') :].strip() if explicit else value
+    if explicit and label in DOMAINS_V0:
+        return label
+    if not label or len(label) > 40 or len(label.splitlines()) != 1:
+        issues.append(Issue('DOMAIN_INVALID', 'products.domain'))
+        return None
+    if not explicit:
+        issues.append(Issue('DOMAIN_NOT_IN_TABLE', 'products.domain'))
+    return DOMAIN_OTHER_PREFIX + label
+
+
+def _education_date(item: dict, key: str, block, dates: str, issues: list[Issue]):
+    value = item[key].strip()
+    if not value:
+        return None, None
+    field = f'education.{key}'
+    if re.fullmatch(r'\d{4}(-(0[1-9]|1[0-2]))?', value) is None:
+        issues.append(Issue('INVALID_DATE', field))
+        return None, None
+    evidence = locate(item['quote'], block)
+    if evidence is not None and any(
+        token == value or (len(value) == 4 and token[:4] == value)
+        for token in find_dates(evidence.text, style=dates)
+    ):
+        return value, evidence
+    issues.append(Issue('QUOTE_NOT_FOUND', field))
+    return None, None
+
+
+def _products(raw: list, base: list, block, options: dict, issues: list[Issue]) -> tuple:
+    products = []
+    for item, parent_item in zip(raw, base):
+        items = _limited(item['products'], 30, 'products', issues)
+        if not items:
+            continue
+        # Validate the raw parent separately: whole-list filtering may drop title fragments.
+        parents, _ = _experiences({'experiences': [parent_item]}, block, **options)
+        if not parents:
+            issues.append(Issue('PRODUCT_WITHOUT_EXPERIENCE', 'products'))
+            continue
+        parent = parents[0]
+        for product in items:
+            if not product['name'].strip():
+                continue
+            name, source = _value(product, 'name', block, 'products.name', issues)
+            if source is None:
+                continue
+            client, client_source = _value(product, 'client', block, 'products.client', issues)
+            evidence = {'name': source}
+            if client_source is not None:
+                evidence['client'] = client_source
+            products.append(
+                Product(
+                    parent.title,
+                    parent.company,
+                    name,
+                    client,
+                    _domain(product['domain'], issues),
+                    evidence,
+                )
+            )
+    return tuple(products)
+
+
+def _skills(raw: list, block, issues: list[Issue]) -> tuple[Skill, ...]:
+    skills, seen = [], set()
+    for item in _limited(raw, 100, 'skills', issues):
+        name, evidence = _value(item, 'name', block, 'skills', issues)
+        if evidence is None:
+            continue
+        key = unicodedata.normalize('NFC', name).casefold()
+        if key not in seen:
+            seen.add(key)
+            skills.append(Skill(name, evidence))
+    return tuple(skills)
+
+
+def _education(raw: list, block, dates: str, issues: list[Issue]) -> tuple[Education, ...]:
+    entries = []
+    for item in _limited(raw, 30, 'education', issues):
+        if not item['school'].strip() and not item['degree'].strip():
+            continue
+        values, evidence = _values(item, ('school', 'degree', 'major'), block, 'education', issues)
+        if values['school'] is None and values['degree'] is None:
+            issues.append(Issue('EDUCATION_EMPTY', 'education'))
+            continue
+        for key in ('start', 'end'):
+            values[key], source = _education_date(item, key, block, dates, issues)
+            if source is not None:
+                evidence[key] = source
+        entries.append(Education(**values, evidence=evidence))
+    return tuple(entries)
+
+
+def _languages(raw: list, block, issues: list[Issue]) -> tuple[Language, ...]:
+    entries = []
+    for item in _limited(raw, 30, 'languages', issues):
+        if not item['language'].strip():
+            continue
+        language, source = _value(item, 'language', block, 'languages.language', issues)
+        if source is None:
+            continue
+        level, level_source = _value(item, 'level', block, 'languages.level', issues)
+        evidence = {'language': source}
+        if level_source is not None:
+            evidence['level'] = level_source
+        entries.append(Language(language, level, evidence))
+    return tuple(entries)
+
+
+def _certificates(raw: list, block, issues: list[Issue]) -> tuple[Certificate, ...]:
+    entries = []
+    for item in _limited(raw, 30, 'certificates', issues):
+        if not item['name'].strip():
+            continue
+        name, source = _value(item, 'name', block, 'certificates.name', issues)
+        if source is None:
+            continue
+        issuer, issuer_source = _value(item, 'issuer', block, 'certificates.issuer', issues)
+        evidence = {'name': source}
+        if issuer_source is not None:
+            evidence['issuer'] = issuer_source
+        year = item['year'].strip() or None
+        if year is not None:
+            if re.fullmatch(r'\d{4}', year) is None:
+                year = None
+                issues.append(Issue('INVALID_DATE', 'certificates.year'))
+            else:
+                year, year_source = supported(
+                    year, item['quote'], block, 'certificates.year', issues
+                )
+                if year_source is not None:
+                    evidence['year'] = year_source
+        entries.append(Certificate(name, issuer, year, evidence))
+    return tuple(entries)
+
+
+def validate_whole_v3(
+    text: str,
+    block,
+    *,
+    whole_personal: bool = True,
+    dates: str = 'v1',
+    name_trim: str = 'off',
+    quote_match: str = 'strict',
+    prompt_rules: str = 'v4',
+) -> tuple:
+    """Retain only supported extended values, with content-free diagnostics."""
+    data = parse_response(text, whole_schema_v3(whole_personal))
+    if data is None:
+        return (), (), None, (Issue('LLM_INVALID_JSON'),)
+    base = [
+        {key: value for key, value in item.items() if key != 'products'}
+        for item in data['experiences']
+    ]
+    legacy = {**data, 'experiences': base}
+    fields, personal_issues = _personal(legacy, block) if whole_personal else ((), ())
+    options = dict(
+        dates=dates, name_trim=name_trim, quote_match=quote_match, prompt_rules=prompt_rules
+    )
+    experiences, experience_issues = _experiences(legacy, block, **options)
+    issues = [*personal_issues, *experience_issues]
+    extended = Extended(
+        _products(data['experiences'], base, block, options, issues),
+        _skills(data['skills'], block, issues),
+        _education(data['education'], block, dates, issues),
+        _languages(data['languages'], block, issues),
+        _certificates(data['certificates'], block, issues),
+    )
+    return fields, experiences, extended, tuple(issues)

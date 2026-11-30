@@ -461,6 +461,8 @@ def create_provider(config: LlmConfig, *, default_max_output_tokens: int = 4000)
             max_output_tokens=(
                 config.max_output_tokens
                 if config.max_output_tokens is not None
+                else 6000
+                if config.extraction == 'v3'
                 else default_max_output_tokens
             ),
         )

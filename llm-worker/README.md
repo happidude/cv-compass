@@ -499,6 +499,7 @@ không tồn tại trả `ENV_FILE_NOT_FOUND`.
 | `CVC_LLM_BASE_URL` | `--base-url` | `http://127.0.0.1:11434`, chỉ HTTP loopback như trên |
 | `CVC_LLM_TIMEOUT_S` | `--timeout` | 120, số hữu hạn lớn hơn 0 |
 | `CVC_LLM_MODE` | `--mode` | `blocks`; chỉ nhận `blocks` hoặc `whole` |
+| `CVC_LLM_EXTRACTION` | — | `v2` mặc định; `v3` yêu cầu rules `v4`, mode `whole`, evidence `quote`, name style `clean` |
 | `CVC_LLM_WHOLE_TIMEOUT_S` | `--whole-timeout` | 900, số hữu hạn lớn hơn 0; chỉ dùng cho whole |
 | `CVC_LLM_MAX_BLOCKS` | `--max-blocks` | 20, số nguyên từ 0 |
 | `CVC_LLM_TEMPERATURE` | `--temperature` | 0, số hữu hạn từ 0 đến 2 |
@@ -507,6 +508,10 @@ không tồn tại trả `ENV_FILE_NOT_FOUND`.
 
 Với VRAM 4 GB, context mặc định 8192 có thể tràn sang CPU; giảm
 `CVC_LLM_NUM_CTX` nếu xử lý chậm.
+
+`CVC_LLM_EXTRACTION=v3` chuẩn bị schema và validation mở rộng; v3 chưa nối pipeline — slice sau.
+API mặc định 6000 output token khi chọn v3 (v2 giữ 4000); giá trị đặt tay được giữ.
+`pull` từ chối v3 với `EXTRACTION_V3_NOT_SUPPORTED_BY_BACKEND` trước khi gọi backend/provider.
 
 File `.env` phải là UTF-8 strict, tối đa 64 KiB. Dòng trống và dòng bắt đầu bằng
 `#` được bỏ qua; dòng còn lại có dạng `KEY=VALUE`, bỏ khoảng trắng ở hai đầu.
