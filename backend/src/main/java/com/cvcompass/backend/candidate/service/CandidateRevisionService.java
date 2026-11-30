@@ -57,8 +57,11 @@ public class CandidateRevisionService {
         // Derived summaries belong to profile responses, not persisted history snapshots.
         if (snapshot instanceof ObjectNode object) {
             object.remove("experienceSummary");
-            if (object.path("profile") instanceof ObjectNode profile)
+            object.remove("experienceGroups");
+            if (object.path("profile") instanceof ObjectNode profile) {
                 profile.remove("experienceSummary");
+                profile.remove("experienceGroups");
+            }
         }
         return snapshot;
     }

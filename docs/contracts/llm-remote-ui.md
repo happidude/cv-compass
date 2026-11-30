@@ -19,6 +19,46 @@ Gender `OTHER` giữ raw, normalized null và issue `GENDER_UNSUPPORTED`.
 `other` có giá trị và issue cấp envelope có `field: null` nằm trong mapping ở
 extensions/lịch sử; chúng không trở thành issue cấp kinh nghiệm.
 
+## Nhóm kinh nghiệm khi đọc Profile (P-V3 D1)
+
+Phạm vi U3 đã duyệt ngày 30/11/2026: `GET /api/candidates/{id}` giữ nguyên
+`experiences` gồm mọi dòng hoạt động và thêm `experienceGroups`:
+
+```json
+{
+  "representativeId": "00000000-0000-4000-8000-000000000002",
+  "sources": [
+    {
+      "experienceId": "00000000-0000-4000-8000-000000000001",
+      "documentId": 1,
+      "state": "UNVERIFIED",
+      "origin": "MAPPING"
+    },
+    {
+      "experienceId": "00000000-0000-4000-8000-000000000002",
+      "documentId": 2,
+      "state": "UNVERIFIED",
+      "origin": "MAPPING"
+    }
+  ]
+}
+```
+
+Đây là một phần tử của mảng; nhóm một dòng vẫn có một source. Công ty và chức
+danh phải cùng catalog ID hoặc cùng `Fold(raw)` khác rỗng. Hai dòng cần có start,
+khác tài liệu và khoảng thời gian giao nhau; dòng HR có `documentId: null` vẫn
+tham gia. YEAR/MONTH/DAY mở rộng theo earliest/latest; ongoing không có cận trên,
+thiếu end không ongoing dùng latest(start). Gộp bắc cầu, giữ giới hạn không chứa
+hai dòng có cùng documentId khác null trong một nhóm. Nhóm xếp theo ID nguồn nhỏ
+nhất, sources tăng theo ID; thứ tự độc lập thứ tự đầu vào.
+
+Đại diện ưu tiên STATE CONFIRMED/EDITED hoặc ORIGIN USER, rồi importedAt mới nhất
+(so sánh instant), documentId lớn hơn, cuối cùng ID nhỏ hơn. `experienceSummary`
+và search dùng cùng đại diện; countedIds/skipped chỉ chứa ID đại diện, kể cả khi
+HR đặt `countInTotal: false`. Các trường dẫn xuất này không được lưu trong history.
+Không đổi dữ liệu nguồn hoặc luồng sửa/publish. Schema Zod hiện hành bỏ qua trường
+thừa `experienceGroups`; hiển thị nhóm thuộc slice E2a.
+
 ## Evidence nhiều đoạn cho summary
 
 Phạm vi E9 đã duyệt ngày 17/11/2026: engine `llm-extraction/1.0`, protocol

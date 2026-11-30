@@ -1,10 +1,13 @@
 package com.cvcompass.backend.candidate.repository;
 
 import com.cvcompass.backend.candidate.catalogapi.CatalogLinks;
+import com.cvcompass.backend.candidate.service.ExperienceGroups;
+import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -15,10 +18,30 @@ import tools.jackson.databind.ObjectMapper;
 public class CatalogLinkRepository implements CatalogLinks {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final CandidateProfileRepository profiles;
+    private final CandidateDocuments documents;
 
-    public CatalogLinkRepository(JdbcTemplate jdbc, ObjectMapper json) {
+    public CatalogLinkRepository(
+            JdbcTemplate jdbc,
+            ObjectMapper json,
+            CandidateProfileRepository profiles,
+            CandidateDocuments documents) {
         this.jdbc = jdbc;
         this.json = json;
+        this.profiles = profiles;
+        this.documents = documents;
+    }
+
+    @Override
+    public List<ExperienceLink> representativeExperiences(long candidateId) {
+        var rows =
+                experiences(candidateId).stream()
+                        .collect(Collectors.toMap(ExperienceLink::id, row -> row));
+        return ExperienceGroups.group(
+                        profiles.experiences(candidateId), documents.list(candidateId))
+                .stream()
+                .map(group -> rows.get(group.representativeId()))
+                .toList();
     }
 
     @Override

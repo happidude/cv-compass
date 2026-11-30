@@ -8,4 +8,6 @@ public record ExperienceReadRow(
         String startPrecision,
         LocalDate endDate,
         String endPrecision,
-        boolean ongoingAsStated) {}
+        boolean ongoingAsStated,
+        Long companyId,
+        Long titleId) {}

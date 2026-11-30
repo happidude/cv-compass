@@ -151,7 +151,15 @@ class CatalogSchemaMigrationIntegrationTests {
                                     String.class,
                                     experience))
                     .isEqualTo(experienceBefore);
-            var links = new CatalogLinkRepository(jdbc, new ObjectMapper());
+            var links =
+                    new CatalogLinkRepository(
+                            jdbc,
+                            new ObjectMapper(),
+                            new com.cvcompass.backend.candidate.repository
+                                    .CandidateProfileRepository(jdbc, new ObjectMapper()),
+                            org.mockito.Mockito.mock(
+                                    com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments
+                                            .class));
             var profile = links.profile(candidate).orElseThrow();
             assertThat(profile.locationProvince()).isNull();
             assertThat(profile.totalExperienceMonths()).isNull();
@@ -342,7 +350,15 @@ class CatalogSchemaMigrationIntegrationTests {
             Flyway.configure().dataSource(source).load().migrate();
             var jdbc = new JdbcTemplate(source);
             var json = new ObjectMapper();
-            var links = new CatalogLinkRepository(jdbc, json);
+            var links =
+                    new CatalogLinkRepository(
+                            jdbc,
+                            json,
+                            new com.cvcompass.backend.candidate.repository
+                                    .CandidateProfileRepository(jdbc, json),
+                            org.mockito.Mockito.mock(
+                                    com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments
+                                            .class));
             var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
             long candidate = candidate(jdbc);
             UUID experience = experience(jdbc, candidate);

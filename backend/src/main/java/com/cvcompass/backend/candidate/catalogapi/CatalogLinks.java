@@ -9,6 +9,8 @@ import java.util.UUID;
 public interface CatalogLinks {
     List<ExperienceLink> experiences(long candidateId);
 
+    List<ExperienceLink> representativeExperiences(long candidateId);
+
     Optional<ProfileLink> profile(long candidateId);
 
     /** Locks the same profile row as HR writers before reading an index snapshot. */

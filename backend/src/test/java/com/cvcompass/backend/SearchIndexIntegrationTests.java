@@ -100,6 +100,76 @@ class SearchIndexIntegrationTests {
     }
 
     @Test
+    void duplicateDocumentsKeepCurrentCatalogPositionAndMonthsWithoutHidingNormalizationRows() {
+        long id = candidate();
+        long firstDoc = document(id, "2026-11-01T00:00:00Z");
+        long secondDoc = document(id, "2026-11-02T00:00:00Z");
+        long company = company(null, "USER");
+        long title = title("USER");
+        var normalization =
+                new CatalogLinks.Normalization(
+                        company,
+                        title,
+                        "COMPANY",
+                        "USER",
+                        "Synthetic company",
+                        List.of(),
+                        List.of(),
+                        null);
+        var first =
+                experienceRow(
+                        id, "2020-01-01", "DAY", "2020-12-31", "DAY", false, firstDoc, true, null);
+        new TransactionTemplate(transactions)
+                .executeWithoutResult(
+                        status -> assertThat(links.normalize(id, first, normalization)).isTrue());
+        indexer.rebuild(id);
+        var before = links.profile(id).orElseThrow();
+        assertThat(before.currentCompanyId()).isEqualTo(company);
+        assertThat(before.currentTitleId()).isEqualTo(title);
+        assertTotals(id, 12);
+        var indexed =
+                jdbc.queryForMap(
+                        "SELECT \"CURRENT_COMPANY_ID\",\"CURRENT_TITLE_ID\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                        id);
+        var search =
+                jdbc.queryForMap(
+                        "SELECT \"COMPANY_IDS\"::text,\"TITLE_IDS\"::text,\"TOTAL_EXPERIENCE_MONTHS\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                        id);
+        var duplicate =
+                experienceRow(
+                        id, "2020-01-01", "DAY", "2020-12-31", "DAY", false, secondDoc, true, null);
+        new TransactionTemplate(transactions)
+                .executeWithoutResult(
+                        status ->
+                                assertThat(links.normalize(id, duplicate, normalization)).isTrue());
+        indexer.rebuild(id);
+        assertThat(links.experiences(id)).hasSize(2);
+        assertThat(links.representativeExperiences(id))
+                .extracting(row -> row.id())
+                .containsExactly(duplicate);
+        assertThat(links.profile(id)).contains(before);
+        assertThat(
+                        jdbc.queryForMap(
+                                "SELECT \"CURRENT_COMPANY_ID\",\"CURRENT_TITLE_ID\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                id))
+                .isEqualTo(indexed);
+        assertThat(
+                        jdbc.queryForMap(
+                                "SELECT \"COMPANY_IDS\"::text,\"TITLE_IDS\"::text,\"TOTAL_EXPERIENCE_MONTHS\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                id))
+                .isEqualTo(search);
+        assertTotals(id, 12);
+        var profile = queries.detail(id);
+        candidates.editExperience(
+                id, profile.version(), first, null, "CONFIRM", "synthetic-reviewer");
+        assertThat(links.representativeExperiences(id))
+                .extracting(row -> row.id())
+                .containsExactly(first);
+        assertThat(links.profile(id)).contains(before);
+        assertTotals(id, 12);
+    }
+
+    @Test
     void indexAndProfileUseTheHrUnionForOverlappingAndDuplicateRows() {
         long id = candidate();
         experienceRow(id, "2024-01-01", "MONTH", "2024-03-01", "MONTH");

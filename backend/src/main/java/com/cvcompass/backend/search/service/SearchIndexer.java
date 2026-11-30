@@ -47,7 +47,7 @@ public class SearchIndexer {
             repository.delete(candidateId);
             return;
         }
-        var experiences = candidates.experiences(candidateId);
+        var experiences = candidates.representativeExperiences(candidateId);
         var periods =
                 experiences.stream()
                         .map(

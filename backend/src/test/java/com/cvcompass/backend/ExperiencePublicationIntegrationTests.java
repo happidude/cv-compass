@@ -72,6 +72,36 @@ class ExperiencePublicationIntegrationTests {
                 .containsExactlyInAnyOrder(first.getId(), second.getId());
         assertThat(queries.proposals(after.id(), null, 100)).isEmpty();
         assertThat(ledger(result)).isEqualTo("PUBLISHED");
+        var newest =
+                after.experiences().stream()
+                        .filter(e -> second.getId().equals(e.documentId()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(after.experienceGroups()).hasSize(1);
+        assertThat(after.experienceGroups().getFirst().representativeId()).isEqualTo(newest.id());
+        assertThat(after.experienceGroups().getFirst().sources()).hasSize(2);
+        assertThat(after.experienceGroups().getFirst().sources())
+                .extracting(source -> source.experienceId())
+                .containsExactlyInAnyOrder(before.experiences().getFirst().id(), newest.id());
+        assertThat(after.experienceSummary().totalMonths())
+                .isEqualTo(before.experienceSummary().totalMonths());
+        assertThat(after.experienceSummary().countedIds()).containsExactly(newest.id());
+        var confirmed =
+                candidates.editExperience(
+                        after.id(),
+                        after.version(),
+                        before.experiences().getFirst().id(),
+                        null,
+                        "CONFIRM",
+                        "synthetic-reviewer");
+        assertThat(confirmed.experiences()).hasSize(2);
+        assertThat(confirmed.experienceGroups().getFirst().representativeId())
+                .isEqualTo(before.experiences().getFirst().id());
+        assertThat(confirmed.experienceGroups().getFirst().sources()).hasSize(2);
+        assertThat(confirmed.experienceSummary().countedIds())
+                .containsExactly(before.experiences().getFirst().id());
+        assertThat(confirmed.experienceSummary().totalMonths())
+                .isEqualTo(before.experienceSummary().totalMonths());
     }
 
     @ParameterizedTest
