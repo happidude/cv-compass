@@ -8,7 +8,7 @@ Bảng mã phân loại theo phiên bản đã duyệt.
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| KIND | varchar(16) |  | false | [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) |  | Loại mã nhóm nghề, cấp bậc, ngành hoặc phạm vi. |
+| KIND | varchar(16) |  | false | [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) |  | Loại mã nhóm nghề, cấp bậc, ngành, phạm vi hoặc lĩnh vực sản phẩm. |
 | CODE | varchar(64) |  | false | [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) |  | Mã chuẩn trong từng loại phân loại. |
 | LABEL_VI | text |  | false |  |  | Mô tả tiếng Việt của mã phân loại. |
 | TAXONOMY_VERSION | varchar(32) |  | false |  |  | Phiên bản bảng mã được chủ dự án duyệt. |

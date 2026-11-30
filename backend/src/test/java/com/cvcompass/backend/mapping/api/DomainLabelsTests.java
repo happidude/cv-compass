@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.cvcompass.backend.mapping.api.DomainLabels.Domain;
 import com.cvcompass.backend.mapping.api.DomainLabels.Entry;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -48,17 +49,63 @@ class DomainLabelsTests {
         for (var entry : DomainLabels.entries()) {
             assertThat(DomainLabels.codeOf(entry.label())).contains(entry.code());
             assertThat(DomainLabels.labelOf(entry.code())).contains(entry.label());
-            assertThat(DomainLabels.parse(entry.label())).contains(new Domain(entry.code(), null));
-            assertThat(DomainLabels.parse(" \t" + entry.label() + "\n"))
-                    .contains(new Domain(entry.code(), null));
-            assertThat(DomainLabels.parse(Normalizer.normalize(entry.label(), Normalizer.Form.NFD)))
-                    .contains(new Domain(entry.code(), null));
-            assertThat(DomainLabels.parse("Khác: " + entry.label()))
-                    .contains(new Domain(entry.code(), null));
+            if (!DomainLabels.OTHER.equals(entry.code())) {
+                assertThat(DomainLabels.parse(entry.label()))
+                        .contains(new Domain(entry.code(), null));
+                assertThat(DomainLabels.parse(" \t" + entry.label() + "\n"))
+                        .contains(new Domain(entry.code(), null));
+                assertThat(
+                                DomainLabels.parse(
+                                        Normalizer.normalize(entry.label(), Normalizer.Form.NFD)))
+                        .contains(new Domain(entry.code(), null));
+                assertThat(DomainLabels.parse("Khác: " + entry.label()))
+                        .contains(new Domain(entry.code(), null));
+            }
         }
         assertThat(DomainLabels.entries()).extracting(Entry::label).doesNotHaveDuplicates();
         assertThatThrownBy(() -> DomainLabels.entries().add(new Entry("FAKE", "Mẫu")))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void rejectsOtherWithoutSpecificLabel() {
+        assertThat(DomainLabels.parse("Khác")).isEmpty();
+        assertThat(DomainLabels.parse("Khác: Khác")).isEmpty();
+        assertThat(DomainLabels.parse(" \tKhác\n")).isEmpty();
+        assertThat(DomainLabels.parse(Normalizer.normalize("Khác: Khác", Normalizer.Form.NFD)))
+                .isEmpty();
+    }
+
+    @Test
+    void parsedOtherCodeIsPresentExactlyWhenOtherLabelIsPresent() {
+        var inputs = new ArrayList<String>();
+        for (var entry : DomainLabels.entries()) {
+            if (!DomainLabels.OTHER.equals(entry.code())) {
+                inputs.add(entry.label());
+                inputs.add(" \t" + entry.label() + "\n");
+                inputs.add(Normalizer.normalize(entry.label(), Normalizer.Form.NFD));
+                inputs.add("Khác: " + entry.label());
+            }
+        }
+        inputs.addAll(
+                List.of(
+                        " \tKhác:   Vệ Tinh Mẫu  \t",
+                        "Khác:Mẫu",
+                        Normalizer.normalize("Khác: Đám Mây Mẫu", Normalizer.Form.NFD),
+                        "Khác: ngân hàng",
+                        "Khác: A  B",
+                        "Khác: A",
+                        "Khác: " + "a".repeat(40),
+                        "Khác: " + "😀".repeat(40),
+                        "Khác: " + "e\u0301".repeat(40)));
+        for (String input : inputs) {
+            assertThat(DomainLabels.parse(input))
+                    .hasValueSatisfying(
+                            domain ->
+                                    assertThat(DomainLabels.OTHER.equals(domain.code()))
+                                            .as(input)
+                                            .isEqualTo(domain.otherLabel() != null));
+        }
     }
 
     @Test
