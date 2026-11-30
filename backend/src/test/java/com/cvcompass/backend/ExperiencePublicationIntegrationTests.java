@@ -18,9 +18,9 @@ import com.cvcompass.backend.ingestion.repository.CvProcessingJobRepository;
 import com.cvcompass.backend.ingestion.service.OcrJobService;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
 import com.cvcompass.backend.mapping.dto.ExperienceDefinition;
-import com.cvcompass.backend.mapping.dto.MappingDefinition;
-import com.cvcompass.backend.mapping.dto.MappingDefinition.Field;
 import com.cvcompass.backend.mapping.repository.CompletedMappingRepository;
+import com.cvcompass.backend.mapping.repository.MappingRepository;
+import com.cvcompass.backend.mapping.service.MappingDigests;
 import com.cvcompass.backend.mapping.service.MappingService;
 import com.cvcompass.backend.storage.FileStorageService;
 import com.cvcompass.backend.storage.StorageKey;
@@ -337,15 +337,18 @@ class ExperiencePublicationIntegrationTests {
     }
 
     private long publish(CvDocument doc, String raw, int schema) throws Exception {
-        long result = result(doc, raw, false);
+        long result = result(doc, raw, schema);
+        var completed = new CompletedMappings(new CompletedMappingRepository(jdbc), json);
+        var stored = completed.read(result).orElseThrow();
+        assertThat(stored.schemaVersion()).isEqualTo(schema);
+        assertThat(json.readTree(stored.body()).path("schemaVersion").asInt()).isEqualTo(schema);
+        assertThat(completed.publishable(stored)).isPresent();
+        assertThat(publication.publish(result)).isTrue();
+        return result;
+    }
+
+    private ObjectNode publicationBody(ObjectNode body, int schema) {
         if (schema != 2) {
-            var body =
-                    (ObjectNode)
-                            json.readTree(
-                                    jdbc.queryForObject(
-                                            "SELECT \"RESULT\"::text FROM \"MAPPING\".\"RESULTS\" WHERE \"ID\"=?",
-                                            String.class,
-                                            result));
             body.put("schemaVersion", schema)
                     .put(
                             "engineVersion",
@@ -368,27 +371,8 @@ class ExperiencePublicationIntegrationTests {
                         List.of("products", "skills", "education", "languages", "certificates"))
                     extended.putArray(section);
             }
-            assertThat(
-                            new CompletedMappings(new CompletedMappingRepository(jdbc), json)
-                                    .publishable(
-                                            new CompletedMappings.Result(
-                                                    result,
-                                                    schema,
-                                                    "NEEDS_REVIEW",
-                                                    body.toString(),
-                                                    body.path("extractionId").asLong(),
-                                                    body.path("configId").asLong(),
-                                                    doc.getId())))
-                    .isPresent();
-            jdbc.update(
-                    "UPDATE \"MAPPING\".\"RESULTS\" SET \"SCHEMA_VERSION\"=?,\"RESULT\"=?::jsonb,\"DIGEST\"=? WHERE \"ID\"=?",
-                    schema,
-                    body.toString(),
-                    com.cvcompass.backend.mapping.service.MappingDigests.sha256(body.toString()),
-                    result);
         }
-        assertThat(publication.publish(result)).isTrue();
-        return result;
+        return body;
     }
 
     private static final IsolatedPostgresSchema DATABASE = new IsolatedPostgresSchema();
@@ -402,6 +386,7 @@ class ExperiencePublicationIntegrationTests {
     @Autowired CandidateQueryService queries;
     @Autowired CandidateRevisionService revisions;
     @Autowired MappingService mapping;
+    @Autowired MappingRepository mappingResults;
     @Autowired OcrJobService ocr;
     @Autowired CvDocumentRepository documents;
     @Autowired CvProcessingJobRepository jobs;
@@ -437,7 +422,7 @@ class ExperiencePublicationIntegrationTests {
         return documents.saveAndFlush(d);
     }
 
-    long result(CvDocument doc, String raw, boolean v1) throws Exception {
+    long result(CvDocument doc, String raw, int schema) throws Exception {
         var job = new CvProcessingJob();
         job.setDocument(doc);
         job.setStatus(JobStatus.PENDING);
@@ -470,34 +455,34 @@ class ExperiencePublicationIntegrationTests {
                                 envelope.toString())
                         .extractionId();
         long config;
-        if (v1)
+        try (var stream = getClass().getResourceAsStream("/mapping/experience-config-v2.json")) {
             config =
                     mapping.register(
-                            "legacy-" + UUID.randomUUID(),
-                            new MappingDefinition(
-                                    1,
-                                    List.of(
-                                            new Field(
-                                                    "sample",
-                                                    "STRING",
-                                                    "PAGE",
-                                                    "FIRST_LINE",
-                                                    null))));
-        else
-            try (var stream =
-                    getClass().getResourceAsStream("/mapping/experience-config-v2.json")) {
-                config =
-                        mapping.register(
-                                "experience-" + UUID.randomUUID(),
-                                json.readValue(stream, ExperienceDefinition.class));
-            }
+                            "experience-" + UUID.randomUUID(),
+                            json.readValue(stream, ExperienceDefinition.class));
+        }
         jdbc.update(
                 "INSERT INTO \"MAPPING\".\"JOBS\" (\"EXTRACTION_ID\",\"CONFIG_ID\",\"ENGINE_VERSION\") VALUES (?,?,?)",
                 extraction,
                 config,
-                v1 ? "literal-mapping/1.0" : "experience-mapping/2.0");
+                "experience-mapping/2.0");
         var mappingClaim = mapping.claim().orElseThrow();
-        mapping.complete(mappingClaim, mapping.process(mappingClaim));
+        var mapped = mapping.process(mappingClaim);
+        if (schema == 2) mapping.complete(mappingClaim, mapped);
+        else {
+            // Publication fixtures must have their final envelope before the immutable insert.
+            var body = publicationBody((ObjectNode) json.valueToTree(mapped), schema);
+            String encoded = MappingDigests.canonical(body);
+            new TransactionTemplate(transactions)
+                    .executeWithoutResult(
+                            status ->
+                                    mappingResults.finish(
+                                            mappingClaim.jobId(),
+                                            schema,
+                                            MappingDigests.sha256(encoded),
+                                            mapped.quality(),
+                                            encoded));
+        }
         return jdbc.queryForObject(
                 "SELECT \"ID\" FROM \"MAPPING\".\"RESULTS\" WHERE \"JOB_ID\"=?",
                 Long.class,

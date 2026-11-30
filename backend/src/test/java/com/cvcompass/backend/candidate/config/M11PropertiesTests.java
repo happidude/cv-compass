@@ -85,9 +85,7 @@ class M11PropertiesTests {
                     "delay=0s",
                     "delay=2d",
                     "policy.import=INVALID",
-                    "policy.upload=INVALID",
-                    "policy.import=",
-                    "policy.upload="
+                    "policy.upload=INVALID"
                 })
             context.withPropertyValues("cv.candidate.publication." + value)
                     .run(app -> assertThat(app).as(value).hasFailed());

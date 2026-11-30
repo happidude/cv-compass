@@ -11,6 +11,7 @@ import com.cvcompass.backend.candidate.repository.PublicationRepository;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
 import com.cvcompass.backend.web.OperationalLog;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Objects;
@@ -19,6 +20,7 @@ import org.slf4j.event.Level;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -138,17 +140,18 @@ public class PublicationService {
                                 && (!documentExperiences.isEmpty()
                                         || !body.path("experiences").isEmpty())
                         || replaceBasic && !patch.isEmpty();
-        boolean changed = false;
-        if (directPolicy || replaceExperiences) {
-            for (var row : rows) {
-                if (!row.deleted()
-                        && !row.protectedRow()
-                        && Objects.equals(row.documentId(), result.documentId())) {
-                    publications.supersedeMappedExperience(row.id());
-                    changed = true;
-                }
-            }
-        }
+        var superseded =
+                rows.stream()
+                        .filter(
+                                row ->
+                                        (directPolicy || replaceExperiences)
+                                                && !row.deleted()
+                                                && !row.protectedRow()
+                                                && Objects.equals(
+                                                        row.documentId(), result.documentId()))
+                        .toList();
+        var inserted = new ArrayList<JsonNode>();
+        var proposed = new ArrayList<JsonNode>();
         var tombstones = new HashSet<ExperienceKey>();
         var protectedKeys = new HashSet<ExperienceKey>();
         var proposalKeys = new HashSet<ExperienceKey>();
@@ -171,16 +174,23 @@ public class PublicationService {
             }
             if (directPolicy || initial || replaceExperiences) {
                 if (directPolicy && protectedKeys.contains(key)) continue;
-                experiences.insertExperience(
-                        id, experience, "UNVERIFIED", "MAPPING", result.documentId(), result.id());
-                changed = true;
+                inserted.add(experience);
             } else if (proposalKeys.add(key)) {
-                publications.propose(UUID.randomUUID(), id, result, experience);
-                changed = true;
+                proposed.add(experience);
             }
         }
+        direct |= directPolicy && (!superseded.isEmpty() || !inserted.isEmpty());
+        // Proposals reference the publication ledger, so persist it before any proposal rows.
+        publications.ledger(result, id, direct ? "PUBLISHED" : "PROPOSED");
+        logPublication(result, direct ? "PUBLISHED" : "PROPOSED", null);
         if (suppressed > 0) logSuppressed(result, suppressed);
-        direct |= directPolicy && changed;
+        for (var row : superseded) publications.supersedeMappedExperience(row.id());
+        for (var experience : inserted)
+            experiences.insertExperience(
+                    id, experience, "UNVERIFIED", "MAPPING", result.documentId(), result.id());
+        for (var experience : proposed)
+            publications.propose(UUID.randomUUID(), id, result, experience);
+        boolean changed = !superseded.isEmpty() || !inserted.isEmpty() || !proposed.isEmpty();
         if (v3) {
             if (!patch.isEmpty()) {
                 var metadata = PersonalInfoMapper.metadata(body, result.documentId(), result.id());
@@ -208,8 +218,6 @@ public class PublicationService {
                                             .set("metadata", metadata));
             }
         }
-        publications.ledger(result, id, direct ? "PUBLISHED" : "PROPOSED");
-        logPublication(result, direct ? "PUBLISHED" : "PROPOSED", null);
         if (!changed) return true;
         publications.extensions(
                 id,

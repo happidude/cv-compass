@@ -389,7 +389,7 @@ class MappingRemoteIntegrationTests {
                                                                 .path("value")
                                                                 .asString());
                                 });
-                        assertThat(kinds).contains("EXPERIENCE", "PERSONAL_INFO");
+                        assertThat(kinds).contains("PERSONAL_INFO").doesNotContain("EXPERIENCE");
                     } else assertThat(payload.size()).isZero();
                 }
                 if (endpoint.equals("profile"))

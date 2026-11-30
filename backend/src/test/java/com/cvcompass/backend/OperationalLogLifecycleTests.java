@@ -480,6 +480,7 @@ class OperationalLogLifecycleTests {
                         13,
                         12);
         when(mappings.read(30)).thenReturn(Optional.of(result));
+        when(mappings.jobId(30)).thenReturn(null);
         when(mappings.publishable(result))
                 .thenReturn(Optional.of(new PublishableMapping(2, "synthetic", false, false)));
         when(documents.valid(12)).thenReturn(true);
