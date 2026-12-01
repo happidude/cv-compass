@@ -117,7 +117,10 @@ public final class ExperienceGroups {
     private static boolean matches(ExperienceReadRow a, ExperienceReadRow b) {
         if (a.startDate() == null || b.startDate() == null) return false;
         var doc = a.experience().documentId();
-        if (doc != null && doc.equals(b.experience().documentId())) return false;
+        var otherDoc = b.experience().documentId();
+        // Two manual (null-document) rows are distinct HR entries; only same-document rows or
+        // two manual rows are never merged directly.
+        if (doc == null ? otherDoc == null : doc.equals(otherDoc)) return false;
         var startA = ExperienceTotals.earliest(a.startDate(), a.startPrecision());
         var startB = ExperienceTotals.earliest(b.startDate(), b.startPrecision());
         var endA = end(a);
@@ -135,7 +138,10 @@ public final class ExperienceGroups {
     }
 
     private static boolean same(Long a, Long b, String first, String second) {
-        return a != null && a.equals(b) || !first.isEmpty() && first.equals(second);
+        // Two resolved catalog ids are authoritative; names are only a fallback for unresolved
+        // rows.
+        if (a != null && b != null) return a.equals(b);
+        return !first.isEmpty() && first.equals(second);
     }
 
     private static LocalDate end(ExperienceReadRow row) {

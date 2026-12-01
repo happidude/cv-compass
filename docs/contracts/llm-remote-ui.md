@@ -45,9 +45,10 @@ Phạm vi U3 đã duyệt ngày 30/11/2026: `GET /api/candidates/{id}` giữ ngu
 ```
 
 Đây là một phần tử của mảng; nhóm một dòng vẫn có một source. Công ty và chức
-danh phải cùng catalog ID hoặc cùng `Fold(raw)` khác rỗng. Hai dòng cần có start,
-khác tài liệu và khoảng thời gian giao nhau; dòng HR có `documentId: null` vẫn
-tham gia. YEAR/MONTH/DAY mở rộng theo earliest/latest; ongoing không có cận trên,
+danh: nếu cả hai dòng đã có catalog ID thì ID phải bằng nhau (không fallback tên);
+chỉ khi ít nhất một bên chưa có ID mới so `Fold(raw)` khác rỗng. Hai dòng cần có start,
+khác tài liệu và khoảng thời gian giao nhau; dòng HR có `documentId: null` chỉ gộp
+với dòng có tài liệu, không gộp trực tiếp với dòng `documentId: null` khác. YEAR/MONTH/DAY mở rộng theo earliest/latest; ongoing không có cận trên,
 thiếu end không ongoing dùng latest(start). Gộp bắc cầu, giữ giới hạn không chứa
 hai dòng có cùng documentId khác null trong một nhóm. Nhóm xếp theo ID nguồn nhỏ
 nhất, sources tăng theo ID; thứ tự độc lập thứ tự đầu vào.

@@ -119,12 +119,39 @@ class ExperienceGroupsTests {
                                         names(second, " ", " ", null, null)),
                                 DOCUMENTS))
                 .hasSize(2);
-        // Equal raw text is an alternative match even when both catalog IDs are present.
+        // Different catalog IDs never merge, even with equal raw text.
         assertThat(
                         ExperienceGroups.group(
                                 List.of(
                                         first,
                                         names(second, "Synthetic A", "Synthetic X", 11L, 21L)),
+                                DOCUMENTS))
+                .hasSize(2);
+    }
+
+    @Test
+    void rawNameFallbackNeedsAnUnresolvedSideAndManualRowsStaySeparate() {
+        var resolved =
+                names(
+                        row(1, 1L, "2020-01-01", "2022-12-31"),
+                        "Synthetic A",
+                        "Synthetic X",
+                        10L,
+                        20L);
+        var unresolved =
+                names(
+                        row(2, 2L, "2020-01-01", "2022-12-31"),
+                        "Synthetic A",
+                        "Synthetic X",
+                        null,
+                        null);
+        assertThat(ExperienceGroups.group(List.of(resolved, unresolved), DOCUMENTS)).hasSize(1);
+        var manualA = row(3, null, "2020-01-01", "2022-12-31");
+        var manualB = row(4, null, "2020-01-01", "2022-12-31");
+        assertThat(ExperienceGroups.group(List.of(manualA, manualB), DOCUMENTS)).hasSize(2);
+        assertThat(
+                        ExperienceGroups.group(
+                                List.of(manualA, row(5, 1L, "2020-01-01", "2022-12-31")),
                                 DOCUMENTS))
                 .hasSize(1);
     }
