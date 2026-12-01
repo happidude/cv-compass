@@ -170,6 +170,99 @@ class SearchIndexIntegrationTests {
     }
 
     @Test
+    void newerEndedDuplicateReplacesOngoingPeriodForCurrentPositionAndTotals() {
+        long id = candidate();
+        long firstDoc = document(id, "2024-01-01T00:00:00Z");
+        long secondDoc = document(id, "2024-02-01T00:00:00Z");
+        long firstCompany = company(null, "USER");
+        long firstTitle = title("USER");
+        long otherCompany = company(null, "USER");
+        long otherTitle = title("USER");
+        var firstNormalization =
+                new CatalogLinks.Normalization(
+                        firstCompany,
+                        firstTitle,
+                        "COMPANY",
+                        "USER",
+                        "Synthetic first company",
+                        List.of(),
+                        List.of(),
+                        null);
+        var otherNormalization =
+                new CatalogLinks.Normalization(
+                        otherCompany,
+                        otherTitle,
+                        "COMPANY",
+                        "USER",
+                        "Synthetic other company",
+                        List.of(),
+                        List.of(),
+                        null);
+        var ongoing =
+                experienceRow(id, "2020-01-01", "MONTH", null, null, true, firstDoc, true, null);
+        var other = experienceRow(id, "2023-01-01", "MONTH", "2023-12-01", "MONTH");
+        new TransactionTemplate(transactions)
+                .executeWithoutResult(
+                        status -> {
+                            assertThat(links.normalize(id, ongoing, firstNormalization)).isTrue();
+                            assertThat(links.normalize(id, other, otherNormalization)).isTrue();
+                        });
+        indexer.rebuild(id);
+        assertThat(links.profile(id).orElseThrow().currentCompanyId()).isEqualTo(firstCompany);
+        assertThat(links.profile(id).orElseThrow().currentTitleId()).isEqualTo(firstTitle);
+        assertTotals(id, 48);
+
+        var duplicate =
+                experienceRow(
+                        id,
+                        "2020-06-01",
+                        "MONTH",
+                        "2020-12-01",
+                        "MONTH",
+                        false,
+                        secondDoc,
+                        true,
+                        null);
+        new TransactionTemplate(transactions)
+                .executeWithoutResult(
+                        status ->
+                                assertThat(links.normalize(id, duplicate, firstNormalization))
+                                        .isTrue());
+        indexer.rebuild(id);
+        assertThat(links.experiences(id)).hasSize(3);
+        assertThat(links.representativeExperiences(id))
+                .extracting(row -> row.id())
+                .containsExactlyInAnyOrder(duplicate, other);
+        var profile = queries.detail(id);
+        assertThat(profile.experienceGroups()).hasSize(2);
+        assertThat(
+                        profile.experienceGroups().stream()
+                                .filter(group -> group.representativeId().equals(duplicate))
+                                .findFirst()
+                                .orElseThrow()
+                                .sources())
+                .extracting(source -> source.experienceId())
+                .containsExactlyInAnyOrder(ongoing, duplicate);
+        assertThat(profile.experienceSummary().countedIds())
+                .containsExactlyInAnyOrder(duplicate, other);
+        assertThat(profile.experienceSummary().ongoingReferenceDates()).isEmpty();
+        assertThat(links.profile(id).orElseThrow().currentCompanyId()).isEqualTo(otherCompany);
+        assertThat(links.profile(id).orElseThrow().currentTitleId()).isEqualTo(otherTitle);
+        assertTotals(id, 19);
+
+        candidates.editExperience(
+                id, profile.version(), ongoing, null, "CONFIRM", "synthetic-reviewer");
+        assertThat(links.representativeExperiences(id))
+                .extracting(row -> row.id())
+                .containsExactlyInAnyOrder(ongoing, other);
+        assertThat(queries.detail(id).experienceSummary().countedIds())
+                .containsExactlyInAnyOrder(ongoing, other);
+        assertThat(links.profile(id).orElseThrow().currentCompanyId()).isEqualTo(firstCompany);
+        assertThat(links.profile(id).orElseThrow().currentTitleId()).isEqualTo(firstTitle);
+        assertTotals(id, 48);
+    }
+
+    @Test
     void indexAndProfileUseTheHrUnionForOverlappingAndDuplicateRows() {
         long id = candidate();
         experienceRow(id, "2024-01-01", "MONTH", "2024-03-01", "MONTH");

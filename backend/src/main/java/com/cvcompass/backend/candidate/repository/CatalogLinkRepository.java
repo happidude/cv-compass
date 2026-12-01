@@ -1,13 +1,13 @@
 package com.cvcompass.backend.candidate.repository;
 
-import com.cvcompass.backend.candidate.catalogapi.CatalogLinks;
-import com.cvcompass.backend.candidate.service.ExperienceGroups;
-import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
+import com.cvcompass.backend.candidate.catalogapi.CatalogLinks.ExperienceLink;
+import com.cvcompass.backend.candidate.catalogapi.CatalogLinks.IndexProfile;
+import com.cvcompass.backend.candidate.catalogapi.CatalogLinks.Normalization;
+import com.cvcompass.backend.candidate.catalogapi.CatalogLinks.ProfileLink;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -15,36 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 @Repository
-public class CatalogLinkRepository implements CatalogLinks {
+public class CatalogLinkRepository {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
-    private final CandidateProfileRepository profiles;
-    private final CandidateDocuments documents;
 
-    public CatalogLinkRepository(
-            JdbcTemplate jdbc,
-            ObjectMapper json,
-            CandidateProfileRepository profiles,
-            CandidateDocuments documents) {
+    public CatalogLinkRepository(JdbcTemplate jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
         this.json = json;
-        this.profiles = profiles;
-        this.documents = documents;
     }
 
-    @Override
-    public List<ExperienceLink> representativeExperiences(long candidateId) {
-        var rows =
-                experiences(candidateId).stream()
-                        .collect(Collectors.toMap(ExperienceLink::id, row -> row));
-        return ExperienceGroups.group(
-                        profiles.experiences(candidateId), documents.list(candidateId))
-                .stream()
-                .map(group -> rows.get(group.representativeId()))
-                .toList();
-    }
-
-    @Override
     public List<ExperienceLink> experiences(long candidateId) {
         return jdbc.query(
                 """
@@ -78,7 +57,6 @@ public class CatalogLinkRepository implements CatalogLinks {
                 candidateId);
     }
 
-    @Override
     public Optional<ProfileLink> profile(long candidateId) {
         return jdbc
                 .query(
@@ -98,7 +76,6 @@ public class CatalogLinkRepository implements CatalogLinks {
                 .findFirst();
     }
 
-    @Override
     @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = RuntimeException.class)
     public Optional<IndexProfile> lockIndexProfile(long candidateId) {
         return jdbc
@@ -114,7 +91,6 @@ public class CatalogLinkRepository implements CatalogLinks {
                 .findFirst();
     }
 
-    @Override
     // The caller rolls back its transaction or JDBC savepoint when this index write fails.
     @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = RuntimeException.class)
     public void metrics(long candidateId, ProfileLink value) {
@@ -130,13 +106,11 @@ public class CatalogLinkRepository implements CatalogLinks {
                 candidateId);
     }
 
-    @Override
     public long lastCandidateId() {
         return jdbc.queryForObject(
                 "SELECT COALESCE(max(\"ID\"),0) FROM \"CANDIDATE\".\"CANDIDATES\"", Long.class);
     }
 
-    @Override
     public List<Long> indexCandidates(long after, long through, int limit) {
         return jdbc.queryForList(
                 """
@@ -150,7 +124,6 @@ public class CatalogLinkRepository implements CatalogLinks {
                 limit);
     }
 
-    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean normalize(long candidateId, UUID experienceId, Normalization value) {
         return jdbc.update(

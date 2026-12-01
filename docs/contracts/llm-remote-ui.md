@@ -56,6 +56,7 @@ nhất, sources tăng theo ID; thứ tự độc lập thứ tự đầu vào.
 (so sánh instant), documentId lớn hơn, cuối cùng ID nhỏ hơn. `experienceSummary`
 và search dùng cùng đại diện; countedIds/skipped chỉ chứa ID đại diện, kể cả khi
 HR đặt `countInTotal: false`. Các trường dẫn xuất này không được lưu trong history.
+Khoảng thời gian và ongoing dùng cho totals/current company/title lấy nguyên từ đại diện, không hợp các nguồn trong nhóm.
 Không đổi dữ liệu nguồn hoặc luồng sửa/publish. Schema Zod hiện hành bỏ qua trường
 thừa `experienceGroups`; hiển thị nhóm thuộc slice E2a.
 
