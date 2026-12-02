@@ -6,14 +6,24 @@ import static com.cvcompass.backend.mapping.remote.MappingRemoteJson.nullable;
 import static com.cvcompass.backend.mapping.remote.MappingRemoteJson.string;
 
 import com.cvcompass.backend.ingestion.api.OcrExtractionReader.Extraction;
+import com.cvcompass.backend.mapping.api.DomainLabels;
 import com.cvcompass.backend.mapping.dto.ExperienceMappingResult.Company;
 import com.cvcompass.backend.mapping.dto.ExperienceMappingResult.Experience;
 import com.cvcompass.backend.mapping.dto.ExperienceMappingResult.Issue;
 import com.cvcompass.backend.mapping.dto.ExperienceMappingResult.PartialDate;
 import com.cvcompass.backend.mapping.dto.ExperienceMappingResult.Period;
 import com.cvcompass.backend.mapping.dto.ExperienceMappingResult.Title;
+import com.cvcompass.backend.mapping.dto.ExtendedMappingResult;
+import com.cvcompass.backend.mapping.dto.ExtendedMappingResult.Certificate;
+import com.cvcompass.backend.mapping.dto.ExtendedMappingResult.Education;
+import com.cvcompass.backend.mapping.dto.ExtendedMappingResult.Extended;
+import com.cvcompass.backend.mapping.dto.ExtendedMappingResult.Language;
+import com.cvcompass.backend.mapping.dto.ExtendedMappingResult.Product;
+import com.cvcompass.backend.mapping.dto.ExtendedMappingResult.Skill;
 import com.cvcompass.backend.mapping.dto.LlmExtractionDefinition;
+import com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition;
 import com.cvcompass.backend.mapping.dto.MappingClaim;
+import com.cvcompass.backend.mapping.dto.MappingOutcome;
 import com.cvcompass.backend.mapping.dto.MappingResult.Evidence;
 import com.cvcompass.backend.mapping.dto.MappingResult.Value;
 import com.cvcompass.backend.mapping.dto.PersonalInfoDefinition;
@@ -26,18 +36,26 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
-/** Validates untrusted compact output; only server-owned identities reach the v3 envelope. */
+/** Validates untrusted compact output; only server-owned identities reach result envelopes. */
 @Service
 public class MappingRemoteVerifier {
     // OTHER_TRUNCATED is worker-owned and deliberately absent from this set.
     private static final Set<String> SERVER_ISSUE_CODES =
             Set.of(
                     "FIELD_DISABLED",
+                    "EXTENDED_EVIDENCE_INVALID",
+                    "EXTENDED_VALUE_INVALID",
+                    "EXTENDED_DATE_INVALID",
+                    "EXTENDED_TRUNCATED",
+                    "PRODUCT_EXPERIENCE_UNLINKED",
+                    "PRODUCT_DOMAIN_INVALID",
                     "GENDER_UNSUPPORTED",
                     "VALUE_LENGTH_INVALID",
                     "UNRECOGNIZED_GENDER",
@@ -65,7 +83,7 @@ public class MappingRemoteVerifier {
                     "RESULT_ACCEPTED",
                     "UNSUPPORTED_MEDIA_TYPE");
 
-    public PersonalInfoMappingResult verify(
+    public MappingOutcome verify(
             MappingClaim claim,
             Extraction input,
             String inputHash,
@@ -80,22 +98,69 @@ public class MappingRemoteVerifier {
         }
     }
 
-    private PersonalInfoMappingResult build(
+    private MappingOutcome build(
             MappingClaim claim,
             Extraction input,
             String inputHash,
             JsonNode body,
             JsonNode provenance) {
-        exact(
-                body,
-                Set.of(
-                        "protocol",
-                        "inputSha256",
-                        "personal",
-                        "experiences",
-                        "other",
-                        "issues",
-                        "provenance"));
+        boolean v2 = LlmExtractionV2Definition.ENGINE_VERSION.equals(claim.engineVersion());
+        var keys =
+                new HashSet<>(
+                        Set.of(
+                                "protocol",
+                                "inputSha256",
+                                "personal",
+                                "experiences",
+                                "other",
+                                "issues",
+                                "provenance"));
+        if (v2) keys.add("extended");
+        exact(body, keys);
+        LlmExtractionDefinition definition =
+                v2
+                        ? ((LlmExtractionV2Definition) claim.definition()).coreDefinition()
+                        : (LlmExtractionDefinition) claim.definition();
+        var core = verifyCore(claim, input, inputHash, body, provenance, definition, v2);
+        if (!v2) return core;
+        var issues = new ArrayList<>(core.issues());
+        var extended =
+                verifyExtended(
+                        input,
+                        body.path("extended"),
+                        (LlmExtractionV2Definition) claim.definition(),
+                        core.experiences().size(),
+                        issues);
+        return new ExtendedMappingResult(
+                4,
+                core.extractionId(),
+                core.ocrSchemaVersion(),
+                core.configId(),
+                core.configRevision(),
+                LlmExtractionV2Definition.ENGINE_VERSION,
+                core.quality(),
+                core.incompleteSource(),
+                core.reason(),
+                core.values(),
+                core.inputSha256(),
+                core.documentId(),
+                core.profileRevision(),
+                core.rulesRevision(),
+                core.taxonomyRevision(),
+                core.experiences(),
+                issues,
+                core.personalInfo(),
+                extended);
+    }
+
+    private PersonalInfoMappingResult verifyCore(
+            MappingClaim claim,
+            Extraction input,
+            String inputHash,
+            JsonNode body,
+            JsonNode provenance,
+            LlmExtractionDefinition definition,
+            boolean extended) {
         MappingRemoteJson.protocol(body);
         require(string(body.path("inputSha256")).matches("[0-9a-f]{64}"), 422, "INVALID_RESULT");
         require(inputHash.equals(body.path("inputSha256").asString()), 409, "INPUT_CHANGED");
@@ -103,7 +168,6 @@ public class MappingRemoteVerifier {
                 MappingRemoteJson.provenance(body.path("provenance")).equals(provenance),
                 422,
                 "INVALID_RESULT");
-        var definition = (LlmExtractionDefinition) claim.definition();
         exact(body.path("personal"), PersonalInfoDefinition.V33_FIELD_NAMES);
         var issues = new ArrayList<Issue>();
         var personal = new TreeMap<String, PersonalField>();
@@ -283,7 +347,9 @@ public class MappingRemoteVerifier {
             require(
                     field == null
                             || PersonalInfoDefinition.V33_FIELD_NAMES.contains(field)
-                            || Set.of("experiences", "other").contains(field),
+                            || Set.of("experiences", "other").contains(field)
+                            || extended
+                                    && LlmExtractionV2Definition.EXTENDED_FIELDS.contains(field),
                     422,
                     "INVALID_RESULT");
             issues.add(new Issue(code, field, List.of()));
@@ -322,6 +388,197 @@ public class MappingRemoteVerifier {
                 experiences,
                 issues,
                 personal);
+    }
+
+    private Extended verifyExtended(
+            Extraction input,
+            JsonNode node,
+            LlmExtractionV2Definition definition,
+            int experiences,
+            List<Issue> issues) {
+        exact(node, LlmExtractionV2Definition.EXTENDED_FIELDS);
+        // Validate every shape before value filtering, including disabled or truncated collections.
+        for (String field : LlmExtractionV2Definition.EXTENDED_FIELDS) {
+            JsonNode rows = node.path(field);
+            require(rows.isArray() && rows.size() <= 300, 422, "INVALID_RESULT");
+            for (JsonNode row : rows) extendedShape(field, row);
+        }
+        return new Extended(
+                items(
+                        node,
+                        "products",
+                        definition,
+                        issues,
+                        row -> product(input, row, experiences, issues)),
+                items(
+                        node,
+                        "skills",
+                        definition,
+                        issues,
+                        row ->
+                                new Skill(
+                                        row.path("name").asString(), extendedEvidence(input, row))),
+                items(node, "education", definition, issues, row -> education(input, row)),
+                items(
+                        node,
+                        "languages",
+                        definition,
+                        issues,
+                        row ->
+                                new Language(
+                                        row.path("language").asString(),
+                                        nullable(row.path("level")),
+                                        extendedEvidence(input, row))),
+                items(node, "certificates", definition, issues, row -> certificate(input, row)));
+    }
+
+    private static void extendedShape(String field, JsonNode row) {
+        Set<String> fields =
+                switch (field) {
+                    case "products" -> Set.of("experience", "name", "client", "domain", "evidence");
+                    case "skills" -> Set.of("name", "evidence");
+                    case "education" ->
+                            Set.of("school", "degree", "major", "start", "end", "evidence");
+                    case "languages" -> Set.of("language", "level", "evidence");
+                    case "certificates" -> Set.of("name", "issuer", "year", "evidence");
+                    default -> throw new IllegalArgumentException("Unknown extended field");
+                };
+        exact(row, fields);
+        var evidenceKeys = new HashSet<String>();
+        for (String key : fields) {
+            if (key.equals("evidence")) continue;
+            if (key.equals("experience")) {
+                require(row.path(key).isIntegralNumber(), 422, "INVALID_RESULT");
+                continue;
+            }
+            String value = nullable(row.path(key));
+            if (key.equals("name") || key.equals("language"))
+                require(value != null, 422, "INVALID_RESULT");
+            if (value != null && !key.equals("domain")) evidenceKeys.add(key);
+        }
+        exact(row.path("evidence"), evidenceKeys);
+        for (JsonNode span : row.path("evidence")) {
+            exact(span, Set.of("page", "start", "end", "text"));
+            for (String key : List.of("page", "start", "end"))
+                require(span.path(key).isIntegralNumber(), 422, "INVALID_RESULT");
+            string(span.path("text"));
+        }
+    }
+
+    private static <T> List<T> items(
+            JsonNode node,
+            String field,
+            LlmExtractionV2Definition definition,
+            List<Issue> issues,
+            Function<JsonNode, T> parse) {
+        var config = definition.extended().get(field);
+        if (!config.enabled()) {
+            issues.add(new Issue("FIELD_DISABLED", field, List.of()));
+            return List.of();
+        }
+        var accepted = new ArrayList<T>();
+        boolean truncated = false;
+        for (JsonNode row : node.path(field)) {
+            if (accepted.size() == config.maxItems()) {
+                // Every shape was checked above; discarded tail values must not produce issues.
+                truncated = true;
+                break;
+            }
+            try {
+                accepted.add(parse.apply(row));
+            } catch (MappingRemoteException invalid) {
+                String code =
+                        switch (invalid.getMessage()) {
+                            case "INVALID_EVIDENCE" -> "EXTENDED_EVIDENCE_INVALID";
+                            case "EXTENDED_DATE_INVALID" -> "EXTENDED_DATE_INVALID";
+                            case "PRODUCT_EXPERIENCE_UNLINKED" -> "PRODUCT_EXPERIENCE_UNLINKED";
+                            default -> "EXTENDED_VALUE_INVALID";
+                        };
+                issues.add(new Issue(code, field, List.of()));
+            }
+        }
+        if (truncated) issues.add(new Issue("EXTENDED_TRUNCATED", field, List.of()));
+        return List.copyOf(accepted);
+    }
+
+    private static Map<String, Evidence> extendedEvidence(Extraction input, JsonNode row) {
+        var result = new TreeMap<String, Evidence>();
+        for (String field : row.path("evidence").propertyNames()) {
+            String value = row.path(field).asString();
+            require(!value.isBlank(), 422, "INVALID_RESULT");
+            result.put(
+                    field,
+                    evidence(
+                            input,
+                            row.path("evidence").path(field),
+                            Set.of("start", "end").contains(field) ? null : value));
+        }
+        return result;
+    }
+
+    private static Product product(
+            Extraction input, JsonNode row, int experiences, List<Issue> issues) {
+        JsonNode index = row.path("experience");
+        require(
+                index.canConvertToInt() && index.asInt() >= 0 && index.asInt() < experiences,
+                422,
+                "PRODUCT_EXPERIENCE_UNLINKED");
+        var evidence = extendedEvidence(input, row);
+        String domain = nullable(row.path("domain"));
+        var parsed = DomainLabels.parse(domain);
+        if (domain != null && parsed.isEmpty()) {
+            issues.add(new Issue("PRODUCT_DOMAIN_INVALID", "products", List.of()));
+            domain = null;
+        }
+        return new Product(
+                "llm-" + (index.asInt() + 1),
+                row.path("name").asString(),
+                nullable(row.path("client")),
+                domain,
+                parsed.map(DomainLabels.Domain::code).orElse(null),
+                parsed.map(DomainLabels.Domain::otherLabel).orElse(null),
+                evidence);
+    }
+
+    private static Education education(Extraction input, JsonNode row) {
+        require(
+                !row.path("school").isNull() || !row.path("degree").isNull(),
+                422,
+                "INVALID_RESULT");
+        PartialDate start, end;
+        try {
+            start = date(nullable(row.path("start")), 1950);
+            end = date(nullable(row.path("end")), 1950);
+            require(
+                    start == null || end == null || !start.earliest().isAfter(end.latest()),
+                    422,
+                    "INVALID_RESULT");
+        } catch (MappingRemoteException invalid) {
+            throw new MappingRemoteException(422, "EXTENDED_DATE_INVALID");
+        }
+        return new Education(
+                nullable(row.path("school")),
+                nullable(row.path("degree")),
+                nullable(row.path("major")),
+                start,
+                end,
+                extendedEvidence(input, row));
+    }
+
+    private static Certificate certificate(Extraction input, JsonNode row) {
+        String year = nullable(row.path("year"));
+        require(
+                year == null
+                        || year.matches("[0-9]{4}")
+                                && Integer.parseInt(year) >= 1950
+                                && Integer.parseInt(year) <= 2100,
+                422,
+                "EXTENDED_DATE_INVALID");
+        return new Certificate(
+                row.path("name").asString(),
+                nullable(row.path("issuer")),
+                year == null ? null : Integer.valueOf(year),
+                extendedEvidence(input, row));
     }
 
     private static Evidence evidence(Extraction input, JsonNode node, String value) {

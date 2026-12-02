@@ -7,6 +7,7 @@ import com.cvcompass.backend.ingestion.api.OcrExtractionReader.Extraction;
 import com.cvcompass.backend.mapping.config.MappingProperties;
 import com.cvcompass.backend.mapping.config.MappingRemoteProperties;
 import com.cvcompass.backend.mapping.dto.LlmExtractionDefinition;
+import com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition;
 import com.cvcompass.backend.mapping.remote.MappingRemoteException;
 import com.cvcompass.backend.mapping.remote.MappingRemoteJson;
 import com.cvcompass.backend.mapping.repository.MappingRemoteRepository;
@@ -75,7 +76,10 @@ public class MappingRemoteService {
                 engines.isArray()
                         && engines.size() == 1
                         && engines.get(0).isString()
-                        && LlmExtractionDefinition.ENGINE_VERSION.equals(engines.get(0).asString()),
+                        && Set.of(
+                                        LlmExtractionDefinition.ENGINE_VERSION,
+                                        LlmExtractionV2Definition.ENGINE_VERSION)
+                                .contains(engines.get(0).asString()),
                 422,
                 "INVALID_RESULT");
         JsonNode provenance = MappingRemoteJson.provenance(body.path("provenance"));
@@ -90,7 +94,7 @@ public class MappingRemoteService {
                         verifyToken(attempt, tokenHash);
                         return new Reply(200, claimData(attempt));
                     }
-                    var ready = attempts.ready();
+                    var ready = attempts.ready(engines.get(0).asString());
                     if (ready.isEmpty()) return new Reply(204, Map.of());
                     long job = ready.get();
                     var claim = jobs.readClaim(job);
@@ -234,7 +238,7 @@ public class MappingRemoteService {
                                 live(attempt);
                                 jobs.finish(
                                         attempt.jobId(),
-                                        3,
+                                        result.schemaVersion(),
                                         MappingDigests.sha256(envelope),
                                         result.quality(),
                                         envelope);

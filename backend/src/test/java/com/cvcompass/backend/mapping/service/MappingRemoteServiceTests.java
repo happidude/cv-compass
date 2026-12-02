@@ -1,6 +1,7 @@
 package com.cvcompass.backend.mapping.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -21,6 +22,40 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 
 class MappingRemoteServiceTests {
     @Test
+    void claimRequiresExactlyOneKnownRemoteEngine() {
+        var remote = new MappingRemoteProperties();
+        remote.setEnabled(true);
+        var service =
+                new MappingRemoteService(
+                        mock(MappingRemoteRepository.class),
+                        mock(MappingRepository.class),
+                        mock(OcrExtractionReader.class),
+                        remote,
+                        new MappingProperties(),
+                        MappingRemoteFixtures.JSON,
+                        new MappingRemoteVerifier(),
+                        mock(PlatformTransactionManager.class));
+        for (String engines :
+                java.util.List.of(
+                        "[]",
+                        "[null]",
+                        "[2]",
+                        "[\"unknown\"]",
+                        "[\"llm-extraction/1.0\",\"llm-extraction/2.0\"]")) {
+            var body = MappingRemoteFixtures.claimBody();
+            body.set("engineVersions", MappingRemoteFixtures.JSON.readTree(engines));
+            assertThatThrownBy(
+                            () ->
+                                    service.claim(
+                                            "synthetic_worker",
+                                            UUID.randomUUID(),
+                                            "a".repeat(64),
+                                            body.toString()))
+                    .hasMessage("INVALID_RESULT");
+        }
+    }
+
+    @Test
     void missingInputCommitsRetryConsumptionWithoutCreatingAnActiveAttempt() {
         var attempts = mock(MappingRemoteRepository.class);
         var jobs = mock(MappingRepository.class);
@@ -28,7 +63,7 @@ class MappingRemoteServiceTests {
         var transactions = mock(PlatformTransactionManager.class);
         var transaction = new SimpleTransactionStatus();
         when(transactions.getTransaction(any())).thenReturn(transaction);
-        when(attempts.ready()).thenReturn(Optional.of(1L));
+        when(attempts.ready("llm-extraction/1.0")).thenReturn(Optional.of(1L));
         when(jobs.readClaim(1)).thenReturn(MappingRemoteFixtures.claim());
         when(inputs.find(11)).thenReturn(Optional.empty());
         when(jobs.lockJob(1))

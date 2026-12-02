@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 
 class MappingProviderRegistryTests {
     @Test
-    void serviceRegistersExactlyTheEightInProcessVersionsAndOneRemote()
+    void serviceRegistersExactlyTheEightInProcessVersionsAndTwoRemote()
             throws ReflectiveOperationException {
         var service =
                 new MappingService(
@@ -44,7 +44,7 @@ class MappingProviderRegistryTests {
         field.setAccessible(true);
         var registry = (MappingProviderRegistry) field.get(service);
 
-        assertThat(registry.versions()).hasSize(9);
+        assertThat(registry.versions()).hasSize(10);
         assertThat(
                         registry.versions().stream()
                                 .filter(
@@ -65,8 +65,13 @@ class MappingProviderRegistryTests {
             assertThat(provider.engineVersion()).isEqualTo(version);
             assertThat(provider.kind())
                     .isEqualTo(
-                            com.cvcompass.backend.mapping.dto.LlmExtractionDefinition.ENGINE_VERSION
-                                            .equals(version)
+                            java.util.Set.of(
+                                                    com.cvcompass.backend.mapping.dto
+                                                            .LlmExtractionDefinition.ENGINE_VERSION,
+                                                    com.cvcompass.backend.mapping.dto
+                                                            .LlmExtractionV2Definition
+                                                            .ENGINE_VERSION)
+                                            .contains(version)
                                     ? MappingProviderKind.REMOTE
                                     : MappingProviderKind.IN_PROCESS);
         }
@@ -76,8 +81,9 @@ class MappingProviderRegistryTests {
                                         version ->
                                                 registry.require(version).kind()
                                                         == MappingProviderKind.REMOTE))
-                .containsExactly(
-                        com.cvcompass.backend.mapping.dto.LlmExtractionDefinition.ENGINE_VERSION);
+                .containsExactlyInAnyOrder(
+                        com.cvcompass.backend.mapping.dto.LlmExtractionDefinition.ENGINE_VERSION,
+                        com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition.ENGINE_VERSION);
         assertThatThrownBy(() -> registry.versions().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
     }

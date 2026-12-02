@@ -272,7 +272,10 @@ class LlmRemoteSerializationTests {
         basic.put("fullName", "Synthetic HR Reviewer");
         var confirmedBasic = basic.deepCopy();
         JsonNode data =
-                LlmRemoteContractFixtures.JSON.valueToTree(verified.experiences().getFirst());
+                LlmRemoteContractFixtures.JSON.valueToTree(
+                        ((com.cvcompass.backend.mapping.dto.PersonalInfoMappingResult) verified)
+                                .experiences()
+                                .getFirst());
         var fields = new CandidateValueMapper().experience(data);
         var confirmedExperience =
                 new ExperienceReadRow(

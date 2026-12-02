@@ -109,7 +109,8 @@ class MappingRemoteIntegrationTests {
         return seed(null, MappingRemoteFixtures.definition());
     }
 
-    private long seed(CvDocument existing, LlmExtractionDefinition definition) {
+    private long seed(
+            CvDocument existing, com.cvcompass.backend.mapping.dto.MappingConfig definition) {
         var doc = existing == null ? new CvDocument() : existing;
         if (existing == null) {
             doc.setOriginalFilename("synthetic.pdf");
@@ -145,15 +146,89 @@ class MappingRemoteIntegrationTests {
                                 new OcrAttemptKey(claim.attemptId(), request.workerId(), HASH),
                                 envelope.toString())
                         .extractionId();
-        long config = mapping.register(definition.revision(), definition);
+        String revision =
+                definition instanceof LlmExtractionDefinition v1
+                        ? v1.revision()
+                        : ((com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition) definition)
+                                .revision();
+        long config = mapping.register(revision, definition);
         return jdbc.queryForObject(
                 """
                 INSERT INTO "MAPPING"."JOBS" ("EXTRACTION_ID","CONFIG_ID","ENGINE_VERSION","MAX_ATTEMPTS")
-                VALUES (?,?,'llm-extraction/1.0',5) RETURNING "ID"
+                VALUES (?,?,?,5) RETURNING "ID"
                 """,
                 Long.class,
                 extraction,
-                config);
+                config,
+                definition.engineCompatibility());
+    }
+
+    private MappingRemoteService.Reply claimEngine(String engine) {
+        var body = MappingRemoteFixtures.claimBody();
+        body.putArray("engineVersions").add(engine);
+        return remote.claim("synthetic_worker", UUID.randomUUID(), HASH, body.toString());
+    }
+
+    @Test
+    void remoteEnginesClaimOnlyTheirJobsAndV2PersistsPublishableSchema4() {
+        long modernJob = seed(null, MappingRemoteFixtures.definitionV2());
+        assertThat(mapping.claim()).isEmpty();
+        assertThat(claimEngine("llm-extraction/1.0").status()).isEqualTo(204);
+        long legacyJob = seed();
+        var modern = claimEngine("llm-extraction/2.0");
+        assertThat(modern.status()).isEqualTo(201);
+        assertThat(modern.data().get("engineVersion")).isEqualTo("llm-extraction/2.0");
+        assertThat(json.valueToTree(modern.data().get("definition")).path("schemaVersion").asInt())
+                .isEqualTo(5);
+        assertThat(remote.input("synthetic_worker", id(modern), HASH)).containsKey("pages");
+        assertThat(remote.heartbeat("synthetic_worker", id(modern), HASH, "{}"))
+                .containsKey("leaseExpiresAt");
+        var body = MappingRemoteFixtures.resultV2((String) modern.data().get("inputSha256"));
+        remote.result("synthetic_worker", id(modern), HASH, body.toString());
+        long resultId =
+                jdbc.queryForObject(
+                        "SELECT \"ID\" FROM \"MAPPING\".\"RESULTS\" WHERE \"JOB_ID\"=? AND \"SCHEMA_VERSION\"=4",
+                        Long.class,
+                        modernJob);
+        var persisted = completed.read(resultId).orElseThrow();
+        assertThat(completed.publishable(persisted))
+                .hasValue(
+                        new com.cvcompass.backend.mapping.api.PublishableMapping(
+                                4, "llm-extraction/2.0", true, true));
+        assertThat(claimEngine("llm-extraction/2.0").status()).isEqualTo(204);
+        var legacy = claimEngine("llm-extraction/1.0");
+        assertThat(legacy.status()).isEqualTo(201);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"JOB_ID\" FROM \"MAPPING\".\"ATTEMPTS\" WHERE \"PUBLIC_ID\"=?",
+                                Long.class,
+                                id(legacy)))
+                .isEqualTo(legacyJob);
+    }
+
+    @Test
+    void modernEngineFailureAndRemoteReapingUseExistingAttemptRules() {
+        long job = seed(null, MappingRemoteFixtures.definitionV2());
+        var first = claimEngine("llm-extraction/2.0");
+        remote.failure("synthetic_worker", id(first), HASH, "{\"code\":\"PROVIDER_TIMEOUT\"}");
+        ready(job);
+        var second = claimEngine("llm-extraction/2.0");
+        expire(id(second), job);
+        assertThat(mapping.reap()).isZero();
+        assertThat(remote.reap()).isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"STATUS\" FROM \"MAPPING\".\"ATTEMPTS\" WHERE \"PUBLIC_ID\"=?",
+                                String.class,
+                                id(second)))
+                .isEqualTo("EXPIRED");
+    }
+
+    @Test
+    void v5RegistrationRequiresItsOwnRevision() {
+        var definition = MappingRemoteFixtures.definitionV2();
+        assertThatThrownBy(() -> mapping.register("synthetic-other-revision", definition))
+                .hasMessage("MAPPING_REVISION_MISMATCH");
     }
 
     @Test

@@ -186,13 +186,14 @@ class MappingRemoteVerifierSummaryTests {
     }
 
     private PersonalField verify(ObjectNode body) {
-        return new MappingRemoteVerifier()
-                .verify(
-                        MappingRemoteFixtures.claim(),
-                        input,
-                        hash,
-                        body,
-                        MappingRemoteFixtures.provenance())
+        return ((com.cvcompass.backend.mapping.dto.PersonalInfoMappingResult)
+                        new MappingRemoteVerifier()
+                                .verify(
+                                        MappingRemoteFixtures.claim(),
+                                        input,
+                                        hash,
+                                        body,
+                                        MappingRemoteFixtures.provenance()))
                 .personalInfo()
                 .get("summary");
     }

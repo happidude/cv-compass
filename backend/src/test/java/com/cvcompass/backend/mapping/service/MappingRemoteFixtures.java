@@ -57,6 +57,42 @@ public final class MappingRemoteFixtures {
                 definition());
     }
 
+    public static com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition definitionV2() {
+        var node = (ObjectNode) JSON.readTree(MappingDigests.canonical(definition()));
+        node.put("schemaVersion", 5);
+        node.put("engineCompatibility", "llm-extraction/2.0");
+        node.put("revision", "synthetic-llm-v2");
+        var extended = node.putObject("extended");
+        for (String field :
+                com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition.EXTENDED_FIELDS)
+            extended.putObject(field).put("enabled", true).put("maxItems", 300);
+        return (com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition)
+                MappingVersions.config(node.toString(), JSON);
+    }
+
+    public static MappingClaim claimV2(
+            com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition definition) {
+        return new MappingClaim(
+                1,
+                11,
+                13,
+                definition.revision(),
+                definition.engineCompatibility(),
+                1,
+                UUID.randomUUID(),
+                Instant.MAX,
+                definition);
+    }
+
+    public static ObjectNode resultV2(String hash) {
+        var node = result(hash);
+        var extended = node.putObject("extended");
+        for (String field :
+                com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition.EXTENDED_FIELDS)
+            extended.putArray(field);
+        return node;
+    }
+
     public static ObjectNode provenance() {
         return JSON.createObjectNode()
                 .put("model", "synthetic-model")

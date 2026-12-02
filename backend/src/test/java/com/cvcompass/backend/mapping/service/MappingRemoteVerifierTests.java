@@ -17,12 +17,13 @@ class MappingRemoteVerifierTests {
             MappingDigests.sha256(MappingDigests.canonical(MappingRemoteFixtures.input()));
 
     private com.cvcompass.backend.mapping.dto.PersonalInfoMappingResult verify(ObjectNode body) {
-        return verifier.verify(
-                MappingRemoteFixtures.claim(),
-                MappingRemoteFixtures.input(),
-                hash,
-                body,
-                MappingRemoteFixtures.provenance());
+        return (com.cvcompass.backend.mapping.dto.PersonalInfoMappingResult)
+                verifier.verify(
+                        MappingRemoteFixtures.claim(),
+                        MappingRemoteFixtures.input(),
+                        hash,
+                        body,
+                        MappingRemoteFixtures.provenance());
     }
 
     @Test
