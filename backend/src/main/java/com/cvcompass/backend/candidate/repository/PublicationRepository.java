@@ -1,18 +1,25 @@
 package com.cvcompass.backend.candidate.repository;
 
+import com.cvcompass.backend.candidate.dto.ExperienceRow;
 import com.cvcompass.backend.candidate.dto.PublicationCursor;
+import com.cvcompass.backend.candidate.mapping.ExperienceKey;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class PublicationRepository {
     private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
 
-    public PublicationRepository(JdbcTemplate jdbc) {
+    public PublicationRepository(JdbcTemplate jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     public boolean exists(long resultId) {
@@ -76,6 +83,59 @@ public class PublicationRepository {
                 experienceId);
     }
 
+    /** Latest earlier published/proposed result of the document, in the same order as stale(). */
+    public java.util.OptionalLong previousResultId(long documentId, long resultId) {
+        return jdbc
+                .queryForList(
+                        """
+                SELECT "RESULT_ID" FROM "CANDIDATE"."PUBLICATIONS"
+                WHERE "DOCUMENT_ID"=? AND "STATUS" IN ('PUBLISHED','PROPOSED') AND "RESULT_ID"<>?
+                ORDER BY "EXTRACTION_ID" DESC,"CONFIG_ID" DESC,"RESULT_ID" DESC LIMIT 1
+                """,
+                        Long.class,
+                        documentId,
+                        resultId)
+                .stream()
+                .mapToLong(Long::longValue)
+                .findFirst();
+    }
+
+    public List<ExperienceRow> experienceRows(long candidateId) {
+        return jdbc.query(
+                """
+                SELECT "ID","DOCUMENT_ID","DATA"::text,"START_DATE","START_PRECISION",
+                  "END_DATE","END_PRECISION","ONGOING_AS_STATED","DELETED",
+                  ("STATE"<>'UNVERIFIED' OR "ORIGIN"<>'MAPPING' OR COALESCE("NORMALIZATION_ORIGIN"='USER',false)),
+                  ("DELETED" AND ("ORIGIN"='USER' OR "STATE"<>'UNVERIFIED'))
+                FROM "CANDIDATE"."EXPERIENCES" WHERE "CANDIDATE_ID"=?
+                """,
+                (rs, n) ->
+                        new ExperienceRow(
+                                rs.getObject(1, UUID.class),
+                                (Long) rs.getObject(2),
+                                json.readTree(rs.getString(3)),
+                                rs.getObject(4, LocalDate.class),
+                                rs.getString(5),
+                                rs.getObject(6, LocalDate.class),
+                                rs.getString(7),
+                                rs.getBoolean(8),
+                                rs.getBoolean(9),
+                                rs.getBoolean(10),
+                                rs.getBoolean(11)),
+                candidateId);
+    }
+
+    public List<ExperienceKey> openExperienceKeys(long candidateId) {
+        return jdbc
+                .queryForList(
+                        "SELECT \"DATA\"::text FROM \"CANDIDATE\".\"PROPOSALS\" WHERE \"CANDIDATE_ID\"=? AND \"KIND\"='EXPERIENCE' AND \"STATUS\"='OPEN'",
+                        String.class,
+                        candidateId)
+                .stream()
+                .map(data -> ExperienceKey.of(json.readTree(data)))
+                .toList();
+    }
+
     public void propose(UUID key, long id, CompletedMappings.Result result, JsonNode experience) {
         jdbc.update(
                 "INSERT INTO \"CANDIDATE\".\"PROPOSALS\" (\"ID\",\"CANDIDATE_ID\",\"RESULT_ID\",\"DOCUMENT_ID\",\"DATA\") VALUES (?,?,?,?,?::jsonb)",
@@ -92,7 +152,6 @@ public class PublicationRepository {
                         "SELECT \"DATA\"->'patch' AS patch FROM \"CANDIDATE\".\"PROPOSALS\" WHERE \"CANDIDATE_ID\"=? AND \"KIND\"='PERSONAL_INFO' AND \"STATUS\"='OPEN'",
                         String.class,
                         id);
-        var json = new tools.jackson.databind.ObjectMapper();
         for (String value : existing) {
             var previous = json.readTree(value);
             var patch = data.path("patch");

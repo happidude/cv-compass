@@ -14,6 +14,8 @@ public interface CandidateDocuments {
 
     boolean valid(long documentId);
 
+    DocumentSource source(long documentId);
+
     List<Document> list(long candidateId);
 
     /** First linked filename per candidate; a display fallback while no name is known. */

@@ -69,7 +69,7 @@ class M11IntegrationTests {
         var profile = published(doc);
         if (command.equals("EDIT")) {
             confirmMappedExperience(profile);
-            publication.publish(result(doc, raw(), false));
+            publication.publish(result(doc, raw().replace("2018", "2019"), false));
             profile = queries.detail(profile.id());
         }
         var experience = profile.experiences().getFirst();
@@ -137,7 +137,7 @@ class M11IntegrationTests {
         var d = document();
         var p = published(d);
         confirmMappedExperience(p);
-        publication.publish(result(d, raw(), false));
+        publication.publish(result(d, raw().replace("2018", "2019"), false));
         var proposal = queries.proposals(p.id(), null, 100).getFirst();
         assertThat(proposal.kind()).isEqualTo("EXPERIENCE");
         assertThat(proposal.data().path("company").isObject()).isTrue();
@@ -191,7 +191,7 @@ class M11IntegrationTests {
         var doc = document();
         var profile = published(doc);
         confirmMappedExperience(profile);
-        publication.publish(result(doc, raw(), false));
+        publication.publish(result(doc, raw().replace("2018", "2019"), false));
         profile = queries.detail(profile.id());
         var before = profile;
         var proposal = queries.proposals(profile.id(), null, 100).getFirst();
@@ -814,7 +814,7 @@ class M11IntegrationTests {
                                         p.id(), p.version(), json.readTree("{}"), false, "two"))
                 .hasMessage("VERSION_CONFLICT");
         confirmMappedExperience(p);
-        publication.publish(result(doc, raw(), false));
+        publication.publish(result(doc, raw().replace("2018", "2019"), false));
         var current = queries.detail(p.id());
         var proposal = queries.proposals(p.id(), null, 100).getFirst();
         var decided =
@@ -859,7 +859,7 @@ class M11IntegrationTests {
         var p = published(first);
         var extra = document();
         var linked = candidates.attach(p.id(), p.version(), extra.getId(), "operator");
-        publication.publish(result(extra, raw(), false));
+        publication.publish(result(extra, raw().replace("2018", "2019"), false));
         assertThat(candidate(extra)).isEqualTo(p.id());
         assertThat(queries.detail(p.id()).documents()).hasSize(2);
         assertThat(queries.detail(p.id()).experiences()).hasSize(1);
@@ -1024,7 +1024,7 @@ class M11IntegrationTests {
                 "UPDATE \"CANDIDATE\".\"PUBLICATION_SETTINGS\" SET \"AFTER_ID\"=0,\"UPPER_ID\"=NULL WHERE \"ID\"=1");
         var sweep =
                 new PublicationSweep(
-                        new PublicationRepository(jdbc),
+                        new PublicationRepository(jdbc, json),
                         new CompletedMappings(new CompletedMappingRepository(jdbc), json));
         var tx = new TransactionTemplate(transactions);
         var observed = new ArrayList<Long>(tx.execute(status -> sweep.reserve(1)));
@@ -1037,7 +1037,7 @@ class M11IntegrationTests {
         assertThat(later).isGreaterThan(upper);
         var restarted =
                 new PublicationSweep(
-                        new PublicationRepository(jdbc),
+                        new PublicationRepository(jdbc, json),
                         new CompletedMappings(new CompletedMappingRepository(jdbc), json));
         while (jdbc.queryForObject(
                         "SELECT \"UPPER_ID\" FROM \"CANDIDATE\".\"PUBLICATION_SETTINGS\" WHERE \"ID\"=1",
@@ -1059,7 +1059,7 @@ class M11IntegrationTests {
         var doc = document();
         var profile = published(doc);
         confirmMappedExperience(profile);
-        publication.publish(result(doc, raw(), false));
+        publication.publish(result(doc, raw().replace("2018", "2019"), false));
         var current = queries.detail(profile.id());
         var proposal = queries.proposals(profile.id(), null, 100).getFirst();
         var barrier = new CyclicBarrier(2);

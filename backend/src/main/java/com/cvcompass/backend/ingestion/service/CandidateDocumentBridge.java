@@ -1,6 +1,7 @@
 package com.cvcompass.backend.ingestion.service;
 
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
+import com.cvcompass.backend.ingestion.candidateapi.DocumentSource;
 import com.cvcompass.backend.ingestion.repository.CandidateDocumentRepository;
 import java.util.Collection;
 import java.util.List;
@@ -35,6 +36,10 @@ public class CandidateDocumentBridge implements CandidateDocuments {
 
     public boolean valid(long documentId) {
         return repository.valid(documentId);
+    }
+
+    public DocumentSource source(long documentId) {
+        return repository.source(documentId);
     }
 
     public List<Document> list(long candidateId) {

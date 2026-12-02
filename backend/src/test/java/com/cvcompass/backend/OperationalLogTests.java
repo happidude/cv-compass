@@ -16,6 +16,46 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 class OperationalLogTests {
     @Test
+    void publicationSuppressionAllowsOnlyCountAndSafeIdentityAfterCommit() {
+        Logger logger = (Logger) LoggerFactory.getLogger("com.cvcompass.events");
+        var appender =
+                new ListAppender<ILoggingEvent>() {
+                    @Override
+                    protected void append(ILoggingEvent event) {
+                        event.prepareForDeferredProcessing();
+                        super.append(event);
+                    }
+                };
+        appender.start();
+        logger.addAppender(appender);
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            OperationalLog.committed(
+                    INFO,
+                    CANDIDATE_PUBLICATION_RECORDED,
+                    "SUPPRESSED_DELETED",
+                    Map.of("documentId", 12L, "jobId", 20L, "count", 2, "rawText", "PRIVATE"));
+            assertThat(appender.list).isEmpty();
+            TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCommit());
+            assertThat(appender.list).hasSize(1);
+            assertThat(appender.list.getFirst().getMDCPropertyMap())
+                    .containsEntry("count", "2")
+                    .containsEntry("documentId", "12")
+                    .containsEntry("jobId", "20")
+                    .containsEntry("errorCode", "SUPPRESSED_DELETED")
+                    .doesNotContainKey("rawText");
+            assertThat(appender.list.getFirst().getLevel())
+                    .isEqualTo(ch.qos.logback.classic.Level.INFO);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
     void deferredEventSnapshotsContextAndNeverLogsOnRollback() {
         Logger logger = (Logger) LoggerFactory.getLogger("com.cvcompass.events");
         var appender =

@@ -1,19 +1,25 @@
 package com.cvcompass.backend.candidate.service;
 
+import com.cvcompass.backend.candidate.dto.PublicationPolicy;
 import com.cvcompass.backend.candidate.events.CandidateChanged;
 import com.cvcompass.backend.candidate.mapper.CandidateValueMapper;
+import com.cvcompass.backend.candidate.mapping.ExperienceKey;
 import com.cvcompass.backend.candidate.mapping.PersonalInfoMapper;
 import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
 import com.cvcompass.backend.candidate.repository.PublicationRepository;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
 import com.cvcompass.backend.web.OperationalLog;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.event.Level;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -27,6 +33,7 @@ public class PublicationService {
     private final CandidateRevisionService revisions;
     private final CandidateExperienceService experiences;
     private final ObjectMapper json;
+    private final PublicationPolicy policy;
 
     public PublicationService(
             PublicationRepository publications,
@@ -37,6 +44,7 @@ public class PublicationService {
             CandidateRevisionService revisions,
             CandidateExperienceService experiences,
             ObjectMapper json,
+            PublicationPolicy policy,
             ApplicationEventPublisher events) {
         this.events = events;
         this.publications = publications;
@@ -47,6 +55,7 @@ public class PublicationService {
         this.revisions = revisions;
         this.experiences = experiences;
         this.json = json;
+        this.policy = policy;
     }
 
     @Transactional
@@ -103,6 +112,8 @@ public class PublicationService {
         var before = queries.detail(id);
         boolean initial = repository.experienceCount(id) == 0 && version == 0;
         boolean sameDocument = publications.publishedDocument(id, result.documentId());
+        boolean directPolicy = policy.direct(documents.source(result.documentId()));
+        var rows = publications.experienceRows(id);
         var documentExperiences =
                 before.experiences().stream()
                         .filter(e -> java.util.Objects.equals(e.documentId(), result.documentId()))
@@ -124,21 +135,77 @@ public class PublicationService {
                                 && (!documentExperiences.isEmpty()
                                         || !body.path("experiences").isEmpty())
                         || replaceBasic && !patch.isEmpty();
-        publications.ledger(result, id, direct ? "PUBLISHED" : "PROPOSED");
-        logPublication(result, direct ? "PUBLISHED" : "PROPOSED", null);
-        boolean changed = false;
-        if (replaceExperiences) {
-            for (var experience : documentExperiences)
-                publications.supersedeMappedExperience(experience.id());
-            changed = !documentExperiences.isEmpty();
+        var superseded =
+                rows.stream()
+                        .filter(
+                                row ->
+                                        (directPolicy || replaceExperiences)
+                                                && !row.deleted()
+                                                && !row.protectedRow()
+                                                && Objects.equals(
+                                                        row.documentId(), result.documentId()))
+                        .toList();
+        var inserted = new ArrayList<JsonNode>();
+        var proposed = new ArrayList<JsonNode>();
+        var tombstones = new HashSet<ExperienceKey>();
+        var protectedKeys = new HashSet<ExperienceKey>();
+        var proposalKeys = new HashSet<ExperienceKey>();
+        if (!directPolicy && !initial && !replaceExperiences)
+            proposalKeys.addAll(publications.openExperienceKeys(id));
+        for (var row : rows) {
+            if (row.hrDeleted()) tombstones.add(ExperienceKey.of(row));
+            if (!row.deleted()) {
+                proposalKeys.add(ExperienceKey.of(row));
+                if (row.protectedRow() && Objects.equals(row.documentId(), result.documentId()))
+                    protectedKeys.add(ExperienceKey.of(row));
+            }
         }
+        // DIRECT only: keys the previous result of this document produced without an unprotected
+        // active row were handled by HR (confirmed, edited or deleted); never re-add them.
+        var handledKeys = new HashSet<ExperienceKey>();
+        var previous = publications.previousResultId(result.documentId(), result.id());
+        if (directPolicy && previous.isPresent()) {
+            var active = new HashSet<ExperienceKey>();
+            for (var row : rows)
+                if (!row.deleted()
+                        && !row.protectedRow()
+                        && Objects.equals(row.documentId(), result.documentId()))
+                    active.add(ExperienceKey.of(row));
+            var earlier = mappings.read(previous.getAsLong()).orElse(null);
+            if (earlier != null)
+                for (var experience : json.readTree(earlier.body()).path("experiences")) {
+                    var key = ExperienceKey.of(experience);
+                    if (!active.contains(key)) handledKeys.add(key);
+                }
+        }
+        int suppressed = 0;
         for (var experience : body.path("experiences")) {
-            changed = true;
-            if (initial || replaceExperiences)
-                experiences.insertExperience(
-                        id, experience, "UNVERIFIED", "MAPPING", result.documentId(), result.id());
-            else publications.propose(UUID.randomUUID(), id, result, experience);
+            var key = ExperienceKey.of(experience);
+            if (tombstones.contains(key)) {
+                suppressed++;
+                continue;
+            }
+            if (handledKeys.contains(key)) continue;
+            if (directPolicy || initial || replaceExperiences) {
+                if (directPolicy && protectedKeys.contains(key)) continue;
+                inserted.add(experience);
+            } else if (proposalKeys.add(key)) {
+                proposed.add(experience);
+            }
         }
+        direct |= directPolicy && (!superseded.isEmpty() || !inserted.isEmpty());
+        // Proposals reference the publication ledger, so persist it before any proposal rows.
+        boolean published = direct || directPolicy;
+        publications.ledger(result, id, published ? "PUBLISHED" : "PROPOSED");
+        logPublication(result, published ? "PUBLISHED" : "PROPOSED", null);
+        if (suppressed > 0) logSuppressed(result, suppressed);
+        for (var row : superseded) publications.supersedeMappedExperience(row.id());
+        for (var experience : inserted)
+            experiences.insertExperience(
+                    id, experience, "UNVERIFIED", "MAPPING", result.documentId(), result.id());
+        for (var experience : proposed)
+            publications.propose(UUID.randomUUID(), id, result, experience);
+        boolean changed = !superseded.isEmpty() || !inserted.isEmpty() || !proposed.isEmpty();
         if (v3) {
             if (!patch.isEmpty()) {
                 var metadata = PersonalInfoMapper.metadata(body, result.documentId(), result.id());
@@ -183,6 +250,19 @@ public class PublicationService {
         context.put("status", status);
         OperationalLog.committed(
                 Level.INFO, OperationalLog.Event.CANDIDATE_PUBLICATION_RECORDED, code, context);
+    }
+
+    private void logSuppressed(CompletedMappings.Result result, int count) {
+        var context = new HashMap<String, Object>();
+        context.put("documentId", result.documentId());
+        Long jobId = mappings.jobId(result.id());
+        if (jobId != null) context.put("jobId", jobId);
+        context.put("count", count);
+        OperationalLog.committed(
+                Level.INFO,
+                OperationalLog.Event.CANDIDATE_PUBLICATION_RECORDED,
+                "SUPPRESSED_DELETED",
+                context);
     }
 
     private static String skipReason(
