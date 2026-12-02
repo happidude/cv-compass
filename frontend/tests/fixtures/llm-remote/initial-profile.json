@@ -1016,6 +1016,63 @@
       }
     }
   ],
+  "experienceGroups": [
+    {
+      "representativeId": "00000000-0000-4000-8000-000000000001",
+      "sources": [
+        {
+          "experienceId": "00000000-0000-4000-8000-000000000001",
+          "documentId": 1,
+          "state": "UNVERIFIED",
+          "origin": "MAPPING"
+        }
+      ]
+    },
+    {
+      "representativeId": "00000000-0000-4000-8000-000000000001",
+      "sources": [
+        {
+          "experienceId": "00000000-0000-4000-8000-000000000001",
+          "documentId": 1,
+          "state": "UNVERIFIED",
+          "origin": "MAPPING"
+        }
+      ]
+    },
+    {
+      "representativeId": "00000000-0000-4000-8000-000000000001",
+      "sources": [
+        {
+          "experienceId": "00000000-0000-4000-8000-000000000001",
+          "documentId": 1,
+          "state": "UNVERIFIED",
+          "origin": "MAPPING"
+        }
+      ]
+    },
+    {
+      "representativeId": "00000000-0000-4000-8000-000000000001",
+      "sources": [
+        {
+          "experienceId": "00000000-0000-4000-8000-000000000001",
+          "documentId": 1,
+          "state": "UNVERIFIED",
+          "origin": "MAPPING"
+        }
+      ]
+    },
+    {
+      "representativeId": "00000000-0000-4000-8000-000000000001",
+      "sources": [
+        {
+          "experienceId": "00000000-0000-4000-8000-000000000001",
+          "documentId": 1,
+          "state": "UNVERIFIED",
+          "origin": "MAPPING"
+        }
+      ]
+    }
+  ],
   "documents": [
     {
       "id": 1,

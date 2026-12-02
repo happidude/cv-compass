@@ -90,13 +90,13 @@ final class ExperienceTotals {
         return null;
     }
 
-    private static LocalDate earliest(LocalDate date, String precision) {
+    static LocalDate earliest(LocalDate date, String precision) {
         if ("YEAR".equals(precision)) return date.withDayOfYear(1);
         if ("MONTH".equals(precision)) return date.withDayOfMonth(1);
         return date;
     }
 
-    private static LocalDate latest(LocalDate date, String precision) {
+    static LocalDate latest(LocalDate date, String precision) {
         if ("YEAR".equals(precision)) return date.withMonth(12).withDayOfMonth(31);
         if ("MONTH".equals(precision)) return YearMonth.from(date).atEndOfMonth();
         return date;

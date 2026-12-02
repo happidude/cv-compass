@@ -42,7 +42,12 @@ public class CandidateExperienceTotals implements ExperienceMetrics {
                                                         .atOffset(ZoneOffset.UTC)
                                                         .toLocalDate()));
         return ExperienceTotals.calculate(
-                experienceRows.stream().map(CandidateExperienceTotals::totalEntry).toList(),
+                ExperienceGroups.representatives(
+                                experienceRows,
+                                ExperienceGroups.group(experienceRows, linkedDocuments))
+                        .stream()
+                        .map(CandidateExperienceTotals::totalEntry)
+                        .toList(),
                 importedDates);
     }
 

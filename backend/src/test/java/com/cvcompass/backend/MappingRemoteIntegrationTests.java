@@ -392,8 +392,20 @@ class MappingRemoteIntegrationTests {
                         assertThat(kinds).contains("PERSONAL_INFO").doesNotContain("EXPERIENCE");
                     } else assertThat(payload.size()).isZero();
                 }
-                if (endpoint.equals("profile"))
+                if (endpoint.equals("profile")) {
                     assertThat(payload.path("experiences").size()).isEqualTo(5);
+                    assertThat(payload.path("experienceGroups").size()).isEqualTo(5);
+                    payload.path("experienceGroups")
+                            .forEach(
+                                    group -> {
+                                        assertThat(group.path("sources").size()).isEqualTo(1);
+                                        assertThat(group.path("representativeId"))
+                                                .isEqualTo(
+                                                        group.path("sources")
+                                                                .get(0)
+                                                                .path("experienceId"));
+                                    });
+                }
                 if (!hrProtected)
                     LlmRemoteContractFixtures.assertFixture(prefix + endpoint, payload);
             }

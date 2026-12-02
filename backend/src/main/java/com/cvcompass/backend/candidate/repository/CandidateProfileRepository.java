@@ -65,7 +65,8 @@ public class CandidateProfileRepository {
         return jdbc.query(
                 """
    SELECT "ID","STATE","ORIGIN","DOCUMENT_ID","RESULT_ID","DATA"::text,
-          "START_DATE","START_PRECISION","END_DATE","END_PRECISION","ONGOING_AS_STATED"
+          "START_DATE","START_PRECISION","END_DATE","END_PRECISION","ONGOING_AS_STATED",
+          "COMPANY_ID","TITLE_ID"
    FROM "CANDIDATE"."EXPERIENCES" WHERE "CANDIDATE_ID"=? AND NOT "DELETED" ORDER BY "ID"
    """,
                 (rs, n) ->
@@ -81,7 +82,9 @@ public class CandidateProfileRepository {
                                 rs.getString(8),
                                 rs.getObject(9, LocalDate.class),
                                 rs.getString(10),
-                                rs.getBoolean(11)),
+                                rs.getBoolean(11),
+                                rs.getObject(12, Long.class),
+                                rs.getObject(13, Long.class)),
                 id);
     }
 

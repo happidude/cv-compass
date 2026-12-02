@@ -53,6 +53,7 @@ public class CandidateQueryService {
                 row.basicOrigin(),
                 row.extensions(),
                 experienceRows.stream().map(ExperienceReadRow::experience).toList(),
+                ExperienceGroups.group(experienceRows, linkedDocuments),
                 linkedDocuments,
                 totals);
     }

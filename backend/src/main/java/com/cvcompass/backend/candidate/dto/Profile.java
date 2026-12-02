@@ -12,5 +12,6 @@ public record Profile(
         String basicOrigin,
         JsonNode extensions,
         List<Experience> experiences,
+        List<ExperienceGroup> experienceGroups,
         List<CandidateDocuments.Document> documents,
         ExperienceSummary experienceSummary) {}

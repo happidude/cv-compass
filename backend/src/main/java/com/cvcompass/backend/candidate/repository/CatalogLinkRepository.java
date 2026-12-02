@@ -1,6 +1,9 @@
 package com.cvcompass.backend.candidate.repository;
 
-import com.cvcompass.backend.candidate.catalogapi.CatalogLinks;
+import com.cvcompass.backend.candidate.catalogapi.CatalogLinks.ExperienceLink;
+import com.cvcompass.backend.candidate.catalogapi.CatalogLinks.IndexProfile;
+import com.cvcompass.backend.candidate.catalogapi.CatalogLinks.Normalization;
+import com.cvcompass.backend.candidate.catalogapi.CatalogLinks.ProfileLink;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -12,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 @Repository
-public class CatalogLinkRepository implements CatalogLinks {
+public class CatalogLinkRepository {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
@@ -21,7 +24,6 @@ public class CatalogLinkRepository implements CatalogLinks {
         this.json = json;
     }
 
-    @Override
     public List<ExperienceLink> experiences(long candidateId) {
         return jdbc.query(
                 """
@@ -55,7 +57,6 @@ public class CatalogLinkRepository implements CatalogLinks {
                 candidateId);
     }
 
-    @Override
     public Optional<ProfileLink> profile(long candidateId) {
         return jdbc
                 .query(
@@ -75,7 +76,6 @@ public class CatalogLinkRepository implements CatalogLinks {
                 .findFirst();
     }
 
-    @Override
     @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = RuntimeException.class)
     public Optional<IndexProfile> lockIndexProfile(long candidateId) {
         return jdbc
@@ -91,7 +91,6 @@ public class CatalogLinkRepository implements CatalogLinks {
                 .findFirst();
     }
 
-    @Override
     // The caller rolls back its transaction or JDBC savepoint when this index write fails.
     @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = RuntimeException.class)
     public void metrics(long candidateId, ProfileLink value) {
@@ -107,13 +106,11 @@ public class CatalogLinkRepository implements CatalogLinks {
                 candidateId);
     }
 
-    @Override
     public long lastCandidateId() {
         return jdbc.queryForObject(
                 "SELECT COALESCE(max(\"ID\"),0) FROM \"CANDIDATE\".\"CANDIDATES\"", Long.class);
     }
 
-    @Override
     public List<Long> indexCandidates(long after, long through, int limit) {
         return jdbc.queryForList(
                 """
@@ -127,7 +124,6 @@ public class CatalogLinkRepository implements CatalogLinks {
                 limit);
     }
 
-    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean normalize(long candidateId, UUID experienceId, Normalization value) {
         return jdbc.update(

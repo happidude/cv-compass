@@ -85,7 +85,9 @@ class LlmRemoteSerializationTests {
                                             fields.startPrecision(),
                                             fields.endDate(),
                                             fields.endPrecision(),
-                                            fields.ongoingAsStated()));
+                                            fields.ongoingAsStated(),
+                                            null,
+                                            null));
                             return null;
                         })
                 .when(profiles)
@@ -307,7 +309,9 @@ class LlmRemoteSerializationTests {
                         fields.startPrecision(),
                         fields.endDate(),
                         fields.endPrecision(),
-                        fields.ongoingAsStated());
+                        fields.ongoingAsStated(),
+                        null,
+                        null);
         rows.add(confirmedExperience);
 
         assertThat(publication.publish(102)).isTrue();
