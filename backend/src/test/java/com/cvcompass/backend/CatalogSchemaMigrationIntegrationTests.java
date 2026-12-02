@@ -42,7 +42,7 @@ class CatalogSchemaMigrationIntegrationTests {
                             "SELECT to_jsonb(a)::text FROM \"CATALOG\".\"ALIASES\" a ORDER BY \"ID\"",
                             String.class);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
             flyway.validate();
             assertThat(
                             jdbc.queryForList(
@@ -136,9 +136,9 @@ class CatalogSchemaMigrationIntegrationTests {
                             String.class,
                             experience);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
             flyway.validate();
-            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");
+            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("19");
             assertThat(
                             jdbc.queryForObject(
                                     "SELECT (to_jsonb(p)-ARRAY['LOCATION_PROVINCE','TOTAL_EXPERIENCE_MONTHS','CURRENT_COMPANY_ID','CURRENT_TITLE_ID','CURRENT_COMPANY_KIND','CURRENT_TITLE_KIND'])::text FROM \"CANDIDATE\".\"PROFILES\" p WHERE \"CANDIDATE_ID\"=?",
@@ -180,7 +180,12 @@ class CatalogSchemaMigrationIntegrationTests {
                             jdbc.queryForList(
                                     "SELECT tablename FROM pg_tables WHERE schemaname='CATALOG' ORDER BY tablename",
                                     String.class))
-                    .containsExactly("ALIASES", "ENTRIES", "TAXONOMY_CODES");
+                    .containsExactly(
+                            "ALIASES",
+                            "ENTRIES",
+                            "PROVINCES",
+                            "PROVINCE_ALIASES",
+                            "TAXONOMY_CODES");
             for (String table : List.of("TAXONOMY_CODES", "ENTRIES", "ALIASES"))
                 comments(jdbc, "CATALOG", table);
             comments(jdbc, "SEARCH", "CANDIDATE_INDEX");
@@ -237,7 +242,7 @@ class CatalogSchemaMigrationIntegrationTests {
                             jdbc.queryForObject(
                                     "SELECT count(*) FROM pg_indexes WHERE schemaname='SEARCH' AND tablename='CANDIDATE_INDEX' AND indexdef LIKE '%USING gin%'",
                                     Integer.class))
-                    .isEqualTo(9);
+                    .isEqualTo(10);
             assertThat(
                             jdbc.queryForObject(
                                     "SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='SEARCH' AND c.relname='IDX_CANDIDATE_INDEX_SEARCH_TEXT'",

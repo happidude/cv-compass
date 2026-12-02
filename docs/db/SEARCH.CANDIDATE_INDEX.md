@@ -22,13 +22,24 @@ Bản chỉ mục tìm kiếm tổng hợp theo ứng viên.
 | TOTAL_EXPERIENCE_MONTHS | integer |  | true |  |  | Tổng số tháng kinh nghiệm đã tổng hợp. |
 | HAS_AI_NORMALIZATION | boolean | false | false |  |  | Chỉ dấu ứng viên có dữ liệu chuẩn hóa do AI đề xuất. |
 | UPDATED_AT | timestamp with time zone |  | false |  |  | Thời điểm cập nhật bản chỉ mục tìm kiếm. |
+| PROVINCE_CODE | varchar(8) |  | true |  | [CATALOG.PROVINCES](CATALOG.PROVINCES.md) | Mã tỉnh thành hiệu lực; để trống khi chưa xác định. |
+| BIRTH_YEAR | smallint |  | true |  |  | Năm sinh từ dữ liệu đã ghi nhận; để trống khi chưa xác định. |
+| GENDER | varchar(6) |  | true |  |  | Giới tính MALE hoặc FEMALE; để trống khi chưa xác định. |
+| LANGUAGE_CODES | text[] |  | true |  |  | Mảng mã ngôn ngữ; để trống khi không có dữ liệu ngôn ngữ. |
+| NAME_FOLDED | text |  | true |  |  | Tên ứng viên bỏ dấu phục vụ tìm chính xác; để trống khi chưa có dữ liệu. |
+| EMAIL_NORMALIZED | text |  | true |  |  | Email chuẩn hóa phục vụ tìm chính xác; để trống khi chưa có dữ liệu. |
+| PHONE_NORMALIZED | text |  | true |  |  | Số điện thoại chuẩn hóa chỉ gồm chữ số; để trống khi chưa có dữ liệu. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| CK_CANDIDATE_INDEX_BIRTH_YEAR | CHECK | CHECK ((("BIRTH_YEAR" >= 1900) AND ("BIRTH_YEAR" <= 2100))) |
+| CK_CANDIDATE_INDEX_GENDER | CHECK | CHECK ((("GENDER")::text = ANY ((ARRAY['MALE'::character varying, 'FEMALE'::character varying])::text[]))) |
+| CK_CANDIDATE_INDEX_PHONE_NORMALIZED | CHECK | CHECK (("PHONE_NORMALIZED" ~ '^[0-9]+$'::text)) |
 | CANDIDATE_INDEX_CANDIDATE_ID_fkey | FOREIGN KEY | FOREIGN KEY ("CANDIDATE_ID") REFERENCES "CANDIDATE"."CANDIDATES"("ID") ON DELETE CASCADE |
 | CANDIDATE_INDEX_pkey | PRIMARY KEY | PRIMARY KEY ("CANDIDATE_ID") |
+| FK_CANDIDATE_INDEX_PROVINCE | FOREIGN KEY | FOREIGN KEY ("PROVINCE_CODE") REFERENCES "CATALOG"."PROVINCES"("CODE") |
 
 ## Indexes
 
@@ -44,6 +55,13 @@ Bản chỉ mục tìm kiếm tổng hợp theo ứng viên.
 | IDX_CANDIDATE_INDEX_SENIORITY_CODES | CREATE INDEX "IDX_CANDIDATE_INDEX_SENIORITY_CODES" ON "SEARCH"."CANDIDATE_INDEX" USING gin ("SENIORITY_CODES") |
 | IDX_CANDIDATE_INDEX_INDUSTRY_CODES | CREATE INDEX "IDX_CANDIDATE_INDEX_INDUSTRY_CODES" ON "SEARCH"."CANDIDATE_INDEX" USING gin ("INDUSTRY_CODES") |
 | IDX_CANDIDATE_INDEX_SCOPE_CODES | CREATE INDEX "IDX_CANDIDATE_INDEX_SCOPE_CODES" ON "SEARCH"."CANDIDATE_INDEX" USING gin ("SCOPE_CODES") |
+| IX_CANDIDATE_INDEX_PROVINCE_CODE | CREATE INDEX "IX_CANDIDATE_INDEX_PROVINCE_CODE" ON "SEARCH"."CANDIDATE_INDEX" USING btree ("PROVINCE_CODE") |
+| IX_CANDIDATE_INDEX_BIRTH_YEAR | CREATE INDEX "IX_CANDIDATE_INDEX_BIRTH_YEAR" ON "SEARCH"."CANDIDATE_INDEX" USING btree ("BIRTH_YEAR") |
+| IX_CANDIDATE_INDEX_GENDER | CREATE INDEX "IX_CANDIDATE_INDEX_GENDER" ON "SEARCH"."CANDIDATE_INDEX" USING btree ("GENDER") |
+| IX_CANDIDATE_INDEX_LANGUAGE_CODES | CREATE INDEX "IX_CANDIDATE_INDEX_LANGUAGE_CODES" ON "SEARCH"."CANDIDATE_INDEX" USING gin ("LANGUAGE_CODES") |
+| IX_CANDIDATE_INDEX_NAME_FOLDED | CREATE INDEX "IX_CANDIDATE_INDEX_NAME_FOLDED" ON "SEARCH"."CANDIDATE_INDEX" USING btree ("NAME_FOLDED") |
+| IX_CANDIDATE_INDEX_EMAIL_NORMALIZED | CREATE INDEX "IX_CANDIDATE_INDEX_EMAIL_NORMALIZED" ON "SEARCH"."CANDIDATE_INDEX" USING btree ("EMAIL_NORMALIZED") |
+| IX_CANDIDATE_INDEX_PHONE_NORMALIZED | CREATE INDEX "IX_CANDIDATE_INDEX_PHONE_NORMALIZED" ON "SEARCH"."CANDIDATE_INDEX" USING btree ("PHONE_NORMALIZED") |
 
 ## Relations
 
@@ -51,6 +69,7 @@ Bản chỉ mục tìm kiếm tổng hợp theo ứng viên.
 erDiagram
 
 "SEARCH.CANDIDATE_INDEX" |o--|| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;) ON DELETE CASCADE"
+"SEARCH.CANDIDATE_INDEX" }o--o| "CATALOG.PROVINCES" : "FOREIGN KEY (#quot;PROVINCE_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCES#quot;(#quot;CODE#quot;)"
 
 "SEARCH.CANDIDATE_INDEX" {
   bigint CANDIDATE_ID FK
@@ -67,6 +86,13 @@ erDiagram
   integer TOTAL_EXPERIENCE_MONTHS
   boolean HAS_AI_NORMALIZATION
   timestamp_with_time_zone UPDATED_AT
+  varchar_8_ PROVINCE_CODE FK
+  smallint BIRTH_YEAR
+  varchar_6_ GENDER
+  text__ LANGUAGE_CODES
+  text NAME_FOLDED
+  text EMAIL_NORMALIZED
+  text PHONE_NORMALIZED
 }
 "CANDIDATE.CANDIDATES" {
   bigint ID
@@ -77,6 +103,12 @@ erDiagram
   text SUMMARY
   timestamp_with_time_zone CREATED_AT
   timestamp_with_time_zone UPDATED_AT
+}
+"CATALOG.PROVINCES" {
+  varchar_8_ CODE
+  text NAME
+  text NAME_FOLDED
+  boolean ACTIVE
 }
 ```
 
