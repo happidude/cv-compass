@@ -25,12 +25,13 @@ Các nhãn còn lại do agent chấm, chủ dự án chưa duyệt từng nhãn
 | Tập | Số câu | Precision@10 | nDCG@10 | Recall@30 | Khớp chéo |
 | --- | --- | --- | --- | --- | --- |
 | core | 8 | 0,663 | 0,913 (0,911–0,915) | 0,796 | 5 |
-| all | 40 | 0,385 | 0,540 (0,528–0,572) | 0,681 | 61 |
+| all | 40 | 0,388 | 0,543 (0,530–0,573) | 0,680 | 61 |
 
 Khớp chéo = tổng số hồ sơ bẫy (đủ tiêu chí nhưng ở các vị trí khác nhau, không vị trí nào khớp hết)
 nằm trong top 30 của các câu, trung bình mỗi lượt. Chỉ số không ghi khoảng là giống nhau ở cả 10 lượt.
 
 Giới hạn:
 - Số trên dữ liệu giả, chỉ dùng để so D4a với v2, không phải độ chính xác trên CV thật.
+- Adapter chọn công ty theo `companyId` (đường chính của UI); D4a còn nhận tên công ty dạng chữ (`company`), bộ đo không dùng.
 - Trần Precision@10 thấp hơn 1 vì nhiều câu có ít hơn 10 hồ sơ liên quan.
 - nDCG@10 của D4a trên `core` đã cao; phần cải thiện chính của v2 được kỳ vọng ở `all` và khớp chéo.

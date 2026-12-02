@@ -10,6 +10,95 @@ import tools.jackson.databind.ObjectMapper;
 
 class SearchQualityFixtureTests {
     @Test
+    void missingProductAtMatchingTitleAndCompanyIsUnknownRatherThanACrossTrap() throws Exception {
+        var json = new ObjectMapper();
+        var catalog = SearchQualityFixtures.dataset(json).catalog();
+        var criteria =
+                SearchQualityFixtures.question(SearchQualityFixtures.questions(json), "SQ21")
+                        .criteria();
+        var other =
+                new SearchQualityFixtures.Experience(
+                        "md", "m", null, null, List.of("sp"), "2010-01-01", "2011-01-01");
+        var known =
+                new SearchQualityFixtures.Experience(
+                        "sd", "s", null, null, List.of("sa"), "2012-01-01", "2013-01-01");
+        var unknown =
+                new SearchQualityFixtures.Experience(
+                        "sd", "s", null, null, List.of(), "2012-01-01", "2013-01-01");
+        assertThat(
+                        SearchQualityFixtures.structuralCrossTrap(
+                                catalog, criteria, trapProfile(List.of(other, known))))
+                .isTrue();
+        assertThat(
+                        SearchQualityFixtures.positionHasUnknownProductOrDomain(
+                                catalog, criteria, unknown))
+                .isTrue();
+        assertThat(
+                        SearchQualityFixtures.structuralCrossTrap(
+                                catalog, criteria, trapProfile(List.of(other, unknown))))
+                .isFalse();
+    }
+
+    @Test
+    void missingProductsAndNoMatchingIndustryMakeDomainUnknownRatherThanACrossTrap()
+            throws Exception {
+        var json = new ObjectMapper();
+        var original = SearchQualityFixtures.dataset(json).catalog();
+        var criteria =
+                SearchQualityFixtures.question(SearchQualityFixtures.questions(json), "SQ36")
+                        .criteria();
+        for (String industry : java.util.Arrays.asList(null, "OTHER", "FMCG", "ERP")) {
+            var catalog =
+                    new SearchQualityFixtures.Catalog(
+                            List.of(
+                                    new SearchQualityFixtures.Company(
+                                            "t",
+                                            "Synthetic S0b Company",
+                                            null,
+                                            industry,
+                                            List.of())),
+                            original.titles(),
+                            original.products(),
+                            original.domains());
+            var other =
+                    new SearchQualityFixtures.Experience(
+                            "md", "t", null, null, List.of("tp"), "2010-01-01", "2011-01-01");
+            var known =
+                    new SearchQualityFixtures.Experience(
+                            "td", "t", null, null, List.of("ta"), "2012-01-01", "2013-01-01");
+            var unknown =
+                    new SearchQualityFixtures.Experience(
+                            "td", "t", null, null, List.of(), "2012-01-01", "2013-01-01");
+            assertThat(
+                            SearchQualityFixtures.structuralCrossTrap(
+                                    catalog, criteria, trapProfile(List.of(other, known))))
+                    .isTrue();
+            assertThat(
+                            SearchQualityFixtures.positionHasUnknownProductOrDomain(
+                                    catalog, criteria, unknown))
+                    .isTrue();
+            assertThat(
+                            SearchQualityFixtures.structuralCrossTrap(
+                                    catalog, criteria, trapProfile(List.of(other, unknown))))
+                    .isFalse();
+        }
+    }
+
+    private static SearchQualityFixtures.Profile trapProfile(
+            List<SearchQualityFixtures.Experience> experiences) {
+        return new SearchQualityFixtures.Profile(
+                "synthetic-trap",
+                "Synthetic S0b Profile",
+                "synthetic@example.test",
+                null,
+                new SearchQualityFixtures.Basic(null, null),
+                List.of(),
+                100,
+                "Synthetic cross-position evidence",
+                experiences);
+    }
+
+    @Test
     void crossTrapsRequireKnownPositionEvidenceAndRespectKnownPersonalFilters() throws Exception {
         var json = new ObjectMapper();
         var dataset = SearchQualityFixtures.dataset(json);
@@ -89,7 +178,7 @@ class SearchQualityFixtureTests {
     }
 
     @Test
-    void allFullyMatchingProfilesHaveALabelOrReasonedExclusion() throws Exception {
+    void allMatchingAndUnknownProductProfilesHaveALabelOrReasonedExclusion() throws Exception {
         var json = new ObjectMapper();
         validateJudgments(
                 SearchQualityFixtures.dataset(json), SearchQualityFixtures.questions(json));
@@ -194,6 +283,24 @@ class SearchQualityFixtureTests {
                             .as("%s complete recruiting labels %s", question.id(), key)
                             .isTrue();
                 }
+                if (SearchQualityFixtures.filtersAllow(criteria, profile)
+                        && profile.experiences().stream()
+                                .anyMatch(
+                                        e ->
+                                                SearchQualityFixtures
+                                                        .positionHasUnknownProductOrDomain(
+                                                                dataset.catalog(), criteria, e))
+                        && profile.experiences().stream()
+                                .noneMatch(
+                                        e ->
+                                                SearchQualityFixtures.positionMatches(
+                                                        dataset.catalog(), criteria, e))) {
+                    assertThat(
+                                    Integer.valueOf(1).equals(question.relevant().get(key))
+                                            || question.excluded().containsKey(key))
+                            .as("%s complete unknown product/domain labels %s", question.id(), key)
+                            .isTrue();
+                }
             }
         }
     }
@@ -230,7 +337,7 @@ class SearchQualityFixtureTests {
         for (var entry :
                 java.util.Map.of(
                                 "SQ12", List.of("p21", "p42"),
-                                "SQ14", List.of("p41", "p42", "p84"),
+                                "SQ14", List.of("p36", "p41", "p42", "p84"),
                                 "SQ34", List.of("p41"),
                                 "SQ40", List.of("p84"))
                         .entrySet()) {
@@ -338,7 +445,7 @@ class SearchQualityFixtureTests {
         assertThat(SearchQualityFixtures.question(questions, "SQ11").relevant())
                 .containsEntry("p02", 2);
         assertThat(SearchQualityFixtures.question(questions, "SQ11").relevant())
-                .containsEntry("p03", 2);
+                .containsEntry("p03", 1);
         assertThat(SearchQualityFixtures.question(questions, "SQ15").relevant())
                 .containsEntry("p45", 2);
     }

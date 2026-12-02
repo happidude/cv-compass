@@ -208,6 +208,7 @@ final class SearchQualityFixtures {
         var actualCompany = company(catalog, experience);
         return criteria.domains().isEmpty()
                 || (actualCompany != null
+                        && actualCompany.industryCode() != null
                         && INDUSTRY_DOMAINS.contains(actualCompany.industryCode())
                         && criteria.domains().contains(actualCompany.industryCode()))
                 || catalog.products().stream()
@@ -262,6 +263,18 @@ final class SearchQualityFixtures {
                 .collect(java.util.stream.Collectors.toSet());
     }
 
+    static boolean positionHasUnknownProductOrDomain(
+            Catalog catalog, Criteria criteria, Experience experience) {
+        // Unknown product evidence requires a real title/company anchor (plan section 7.5).
+        return (!criteria.titles().isEmpty() || !criteria.companies().isEmpty())
+                && experience.products().isEmpty()
+                && titleMatches(catalog, criteria, experience)
+                && companyMatches(catalog, criteria, experience)
+                && (!criteria.products().isEmpty()
+                        || (!criteria.domains().isEmpty()
+                                && !domainMatches(catalog, criteria, experience)));
+    }
+
     static boolean structuralCrossTrap(Catalog catalog, Criteria criteria, Profile profile) {
         var positions = profile.experiences();
         return filtersAllow(criteria, profile)
@@ -269,6 +282,11 @@ final class SearchQualityFixtures {
                 && positions.stream().anyMatch(e -> companyMatches(catalog, criteria, e))
                 && positions.stream().anyMatch(e -> productMatches(criteria, e))
                 && positions.stream().anyMatch(e -> domainMatches(catalog, criteria, e))
-                && positions.stream().noneMatch(e -> positionMatches(catalog, criteria, e));
+                && positions.stream()
+                        .noneMatch(
+                                e ->
+                                        positionMatches(catalog, criteria, e)
+                                                || positionHasUnknownProductOrDomain(
+                                                        catalog, criteria, e));
     }
 }

@@ -946,9 +946,7 @@
         {
           "titleKey": null,
           "companyKey": "s",
-          "products": [
-            "sp"
-          ],
+          "products": [],
           "startDate": "2017-01-01",
           "endDate": "2025-12-31",
           "titleRaw": "Sales Director FMCG"
@@ -1017,9 +1015,7 @@
         {
           "titleKey": "sd",
           "companyKey": "s_sub",
-          "products": [
-            "sp"
-          ],
+          "products": [],
           "startDate": "2012-01-01",
           "endDate": "2025-12-31"
         }
@@ -1270,7 +1266,9 @@
         {
           "titleKey": "sd",
           "companyKey": "s",
-          "products": [],
+          "products": [
+            "sa"
+          ],
           "startDate": "2018-01-01",
           "endDate": "2025-12-31"
         }
@@ -1310,7 +1308,9 @@
         {
           "titleKey": "sd",
           "companyKey": "s",
-          "products": [],
+          "products": [
+            "tp"
+          ],
           "startDate": "2018-01-01",
           "endDate": "2025-12-31"
         }
@@ -2039,7 +2039,9 @@
         {
           "titleKey": "pd",
           "companyKey": "p",
-          "products": [],
+          "products": [
+            "pa"
+          ],
           "startDate": "2017-01-01",
           "endDate": "2025-12-31"
         }
@@ -3552,9 +3554,7 @@
         {
           "titleKey": "od",
           "companyKey": "o_sub",
-          "products": [
-            "op"
-          ],
+          "products": [],
           "startDate": "2014-01-01",
           "endDate": "2025-12-31"
         }
