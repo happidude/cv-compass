@@ -10,11 +10,20 @@ from .schema import Evidence, ExtractionResult
 
 PROTOCOL = 'cv-compass.llm-mapping/1.0'
 ENGINE = 'llm-extraction/1.0'
+ENGINE_V2 = 'llm-extraction/2.0'
+EXTENDED = ('products', 'skills', 'education', 'languages', 'certificates')
 PERSONAL = ('fullName', 'gender', 'dateOfBirth', 'email', 'phone', 'location', 'summary')
-WORKER_ISSUES = frozenset(
-    """QUOTE_NOT_FOUND INVALID_DATE PERIOD_ORDER
+V3_WORKER_ISSUES = frozenset(
+    """V3_LIMIT_EXCEEDED DOMAIN_INVALID DOMAIN_NOT_IN_TABLE EDUCATION_EMPTY
+PRODUCT_UNLINKED PRODUCT_WITHOUT_EXPERIENCE""".split()
+)
+WORKER_ISSUES = (
+    frozenset(
+        """QUOTE_NOT_FOUND INVALID_DATE PERIOD_ORDER
 EXPERIENCE_WITHOUT_ROLE BLOCK_LIMIT_REACHED BLOCK_LINE_TOO_LONG
 EXPERIENCE_HEADING_NOT_FOUND OTHER_TRUNCATED""".split()
+    )
+    | V3_WORKER_ISSUES
 )
 # Java Pattern (?U)\\s uses Unicode White_Space, unlike Python's extra U+001C..001F.
 _SPACE = r'[\t-\r \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]'
@@ -92,9 +101,63 @@ def input_document(data: dict) -> Document:
     return Document(tuple(pages))
 
 
+def _extended_result(result: ExtractionResult, definition: dict, experiences: list, issues: list):
+    extended = {key: [] for key in EXTENDED}
+    if result.extended is None:
+        return extended
+    for section in EXTENDED:
+        if section == 'products' and not definition['fields']['experiences']['enabled']:
+            if result.extended.products:
+                issues.append({'code': 'PRODUCT_UNLINKED', 'field': section})
+            continue
+        options = definition['extended'][section]
+        if not options['enabled']:
+            continue
+        for item in getattr(result.extended, section):
+            row = asdict(item)
+            if section == 'products':
+                position = item.experience
+                if type(position) is not int or not 0 <= position < len(experiences):
+                    issues.append({'code': 'PRODUCT_UNLINKED', 'field': section})
+                    continue
+                row = {
+                    key: row[key] for key in ('experience', 'name', 'client', 'domain', 'evidence')
+                }
+            evidence = {}
+            for key, value in row.items():
+                if key in ('evidence', 'experience', 'domain') or value is None:
+                    continue
+                source = item.evidence if section == 'skills' else item.evidence.get(key)
+                span = None
+                if source is not None:
+                    span = (
+                        asdict(source)
+                        if section == 'education' and key in ('start', 'end')
+                        else _string_evidence(value, source)
+                    )
+                if span is None:
+                    row[key] = None
+                    issues.append({'code': 'QUOTE_NOT_FOUND', 'field': section})
+                else:
+                    evidence[key] = span
+            if section == 'education':
+                required_missing = row['school'] is None and row['degree'] is None
+            else:
+                required_missing = row['language' if section == 'languages' else 'name'] is None
+            if required_missing:
+                continue
+            row['evidence'] = evidence
+            extended[section].append(row)
+        if len(extended[section]) > options['maxItems']:
+            extended[section] = extended[section][: options['maxItems']]
+            issues.append({'code': 'V3_LIMIT_EXCEEDED', 'field': section})
+    return extended
+
+
 def compact_result(result: ExtractionResult, claim: dict, provenance: dict) -> bytes:
     """Respect pinned switches and preserve evidence and contact ordering."""
     definition = claim['definition']
+    use_v3 = claim.get('engineVersion', ENGINE) == ENGINE_V2
     switches = definition['fields']
     personal = dict.fromkeys(PERSONAL)
     seen = set()
@@ -151,12 +214,14 @@ def compact_result(result: ExtractionResult, claim: dict, provenance: dict) -> b
         else:
             other.append({'label': field.key, **value})
     for issue in result.issues:
-        if issue.code not in WORKER_ISSUES:
+        if issue.code not in WORKER_ISSUES or not use_v3 and issue.code in V3_WORKER_ISSUES:
             continue
         field = issue.field
         if field in ('title', 'company', 'period', 'start', 'end', 'ongoing'):
             field = 'experiences'
-        if field not in (*PERSONAL, 'experiences', 'other'):
+        if use_v3 and field is not None and field.split('.', 1)[0] in EXTENDED:
+            field = field.split('.', 1)[0]
+        if field not in (*PERSONAL, 'experiences', 'other', *(EXTENDED if use_v3 else ())):
             field = None
         issues.append({'code': issue.code, 'field': field})
     if not definition['other']['enabled']:
@@ -193,6 +258,18 @@ def compact_result(result: ExtractionResult, claim: dict, provenance: dict) -> b
         'issues': issues,
         'provenance': provenance,
     }
+    if use_v3:
+        payload['extended'] = _extended_result(result, definition, experiences, issues)
+        seen_issues = set()
+        compact_issues = []
+        for issue in issues:
+            if issue['field'] in EXTENDED:
+                key = (issue['code'], issue['field'])
+                if key in seen_issues:
+                    continue
+                seen_issues.add(key)
+            compact_issues.append(issue)
+        issues = payload['issues'] = compact_issues
     body = encode(payload)
     if len(body) > 1024 * 1024:
         raise ValueError('RESULT_TOO_LARGE')
@@ -208,7 +285,12 @@ def compact_result(result: ExtractionResult, claim: dict, provenance: dict) -> b
             for child in value:
                 bounded(child)
 
-    if len(experiences) > 50 or len(issues) > 200:
+    if (
+        len(experiences) > 50
+        or len(issues) > 200
+        or use_v3
+        and any(len(rows) > 300 for rows in payload['extended'].values())
+    ):
         raise ValueError('INVALID_OUTPUT')
     bounded(payload)
     return body

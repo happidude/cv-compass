@@ -544,10 +544,27 @@ def extract(
         issues.extend(errors)
         completed(started)
     unique = {}
-    for experience in experiences:
+    positions = {}
+    positions_by_key = {}
+    for index, experience in enumerate(experiences):
         key = (experience.title, experience.company, experience.start, experience.end)
         if key not in unique:
+            positions_by_key[key] = len(unique)
             unique[key] = experience
+        positions[index] = positions_by_key[key]
+    if use_v3:
+        products = []
+        seen_products = set()
+        for product in extended.products:
+            if product.experience not in positions:
+                issues.append(Issue('PRODUCT_UNLINKED', 'products'))
+                continue
+            product = replace(product, experience=positions[product.experience])
+            key = (product.experience, product.name, product.client)
+            if key not in seen_products:
+                seen_products.add(key)
+                products.append(product)
+        extended = replace(extended, products=tuple(products))
     return ExtractionResult(
         tuple(fields),
         tuple(unique.values()),

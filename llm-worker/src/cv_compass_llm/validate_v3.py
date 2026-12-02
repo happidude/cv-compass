@@ -76,18 +76,17 @@ def _education_date(item: dict, key: str, block, dates: str, issues: list[Issue]
     return None, None
 
 
-def _products(raw: list, base: list, block, options: dict, issues: list[Issue]) -> tuple:
+def _products(raw: list, parents: tuple, source_indices: dict, block, issues: list[Issue]) -> tuple:
     products = []
-    for item, parent_item in zip(raw, base):
+    for index, item in enumerate(raw):
         items = _limited(item['products'], 30, 'products', issues)
         if not items:
             continue
-        # Validate the raw parent separately: whole-list filtering may drop title fragments.
-        parents, _ = _experiences({'experiences': [parent_item]}, block, **options)
-        if not parents:
-            issues.append(Issue('PRODUCT_WITHOUT_EXPERIENCE', 'products'))
+        if index not in source_indices:
+            issues.append(Issue('PRODUCT_UNLINKED', 'products'))
             continue
-        parent = parents[0]
+        position = source_indices[index]
+        parent = parents[position]
         for product in items:
             if not product['name'].strip():
                 continue
@@ -106,6 +105,7 @@ def _products(raw: list, base: list, block, options: dict, issues: list[Issue]) 
                     client,
                     _domain(product['domain'], issues),
                     evidence,
+                    experience=position,
                 )
             )
     return tuple(products)
@@ -207,10 +207,13 @@ def validate_whole_v3(
     options = dict(
         dates=dates, name_trim=name_trim, quote_match=quote_match, prompt_rules=prompt_rules
     )
-    experiences, experience_issues = _experiences(legacy, block, **options)
+    source_indices = {}
+    experiences, experience_issues = _experiences(
+        legacy, block, source_indices=source_indices, **options
+    )
     issues = [*personal_issues, *experience_issues]
     extended = Extended(
-        _products(data['experiences'], base, block, options, issues),
+        _products(data['experiences'], experiences, source_indices, block, issues),
         _skills(data['skills'], block, issues),
         _education(data['education'], block, dates, issues),
         _languages(data['languages'], block, issues),

@@ -477,9 +477,11 @@ def _experiences(
     name_trim: str = 'off',
     quote_match: str = 'strict',
     prompt_rules: str = 'v1',
+    source_indices: dict[int, int] | None = None,
 ) -> tuple[tuple[Experience, ...], tuple[Issue, ...]]:
     experiences, issues = [], []
-    for item in data['experiences']:
+    sources = []
+    for index, item in enumerate(data['experiences']):
         period_quote = (
             locate(item['quotes']['period'], block, quote_match=quote_match)
             if quote_match == 'tolerant'
@@ -524,7 +526,17 @@ def _experiences(
             if value is not None
         }
         experiences.append(Experience(title, company, start, end, ongoing, evidence))
-    return _filter_title_fragments(experiences, issues, prompt_rules), tuple(issues)
+        sources.append(index)
+    kept = _filter_title_fragments(experiences, issues, prompt_rules)
+    if source_indices is not None:
+        # Object identity preserves raw positions even when role values are identical.
+        positions = {id(row): index for index, row in enumerate(kept)}
+        source_indices.update(
+            (source, positions[id(row)])
+            for source, row in zip(sources, experiences)
+            if id(row) in positions
+        )
+    return kept, tuple(issues)
 
 
 TITLE_FRAGMENTS = frozenset(
