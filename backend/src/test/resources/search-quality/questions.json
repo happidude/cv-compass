@@ -1,0 +1,1429 @@
+[
+  {
+    "id": "SQ01",
+    "text": "Tìm Giám đốc kinh doanh FMCG tại Tập đoàn Mây Lựu Hư Cấu, gồm công ty con, khu vực TP Hồ Chí Minh sau sáp nhập.",
+    "criteria": {
+      "titles": [
+        "sd"
+      ],
+      "companies": [
+        {
+          "companyKey": "s",
+          "includeGroup": true
+        }
+      ],
+      "products": [],
+      "domains": [],
+      "provinces": [
+        "Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p01": 2,
+      "p04": 2,
+      "p05": 2,
+      "p06": 2,
+      "p07": 2,
+      "p10": 2,
+      "p11": 2,
+      "p02": 1,
+      "p03": 1
+    },
+    "crossTraps": [
+      "p09"
+    ],
+    "judgment": "Ưu tiên người đã chịu doanh số toàn quốc trong hệ thống, chấp nhận giám đốc bán hàng tương đương và phạm vi công ty con."
+  },
+  {
+    "id": "SQ02",
+    "text": "CFO - FHC Group - toàn quốc, gồm công ty con.",
+    "criteria": {
+      "titles": [
+        "fd"
+      ],
+      "companies": [
+        {
+          "companyKey": "f",
+          "includeGroup": true
+        }
+      ],
+      "products": [],
+      "domains": [],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p13": 2,
+      "p16": 2,
+      "p17": 2,
+      "p21": 2,
+      "p14": 1,
+      "p15": 1,
+      "p42": 2
+    },
+    "crossTraps": [
+      "p20"
+    ],
+    "judgment": "Cần quyền điều hành vốn ở cấp công ty; trưởng khối kiểm soát chưa đủ, còn phó tổng tài chính và CFO công ty con có thể giới thiệu."
+  },
+  {
+    "id": "SQ03",
+    "text": "Giám đốc nhà máy - Tập đoàn Trúc Ngọc Hư Cấu - TP Hồ Chí Minh mới, gồm công ty con.",
+    "criteria": {
+      "titles": [
+        "pd"
+      ],
+      "companies": [
+        {
+          "companyKey": "p",
+          "includeGroup": true
+        }
+      ],
+      "products": [],
+      "domains": [],
+      "provinces": [
+        "Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p23": 2,
+      "p26": 2,
+      "p27": 2,
+      "p31": 2,
+      "p25": 1
+    },
+    "crossTraps": [
+      "p30"
+    ],
+    "judgment": "Chọn người đã thực sự điều hành nhà máy trong địa bàn tỉnh cũ của TP Hồ Chí Minh, chưa mở sang Đồng Nai."
+  },
+  {
+    "id": "SQ04",
+    "text": "Trưởng khối tiếp thị - Tập đoàn Lam Đào Hư Cấu - Đồng Nai, chỉ công ty này, không gồm công ty con.",
+    "criteria": {
+      "titles": [
+        "md"
+      ],
+      "companies": [
+        {
+          "companyKey": "m",
+          "includeGroup": false
+        }
+      ],
+      "products": [],
+      "domains": [],
+      "provinces": [
+        "Đồng Nai",
+        "Bình Phước"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p33": 2,
+      "p36": 2,
+      "p37": 2,
+      "p41": 2,
+      "p42": 2,
+      "p34": 1
+    },
+    "crossTraps": [
+      "p40"
+    ],
+    "judgment": "Khách chỉ nhận kinh nghiệm tại pháp nhân mẹ, coi trưởng khối thương hiệu cùng cấp là phương án dự phòng."
+  },
+  {
+    "id": "SQ05",
+    "text": "Giám đốc chuỗi cung ứng tại Tập đoàn Vân Quế Hư Cấu, không mở rộng công ty con.",
+    "criteria": {
+      "titles": [
+        "ld"
+      ],
+      "companies": [
+        {
+          "companyKey": "l",
+          "includeGroup": false
+        }
+      ],
+      "products": [],
+      "domains": [],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p43": 2,
+      "p46": 2,
+      "p47": 2,
+      "p50": 2,
+      "p44": 1
+    },
+    "crossTraps": [
+      "p49",
+      "p45"
+    ],
+    "judgment": "Phải từng giữ quyền chuỗi cung ứng ở công ty mẹ, giám đốc logistics được cân nhắc nhưng kinh nghiệm tiếp thị không thay thế."
+  },
+  {
+    "id": "SQ06",
+    "text": "CTO - THC Group - Hà Nội - gồm công ty con.",
+    "criteria": {
+      "titles": [
+        "td"
+      ],
+      "companies": [
+        {
+          "companyKey": "t",
+          "includeGroup": true
+        }
+      ],
+      "products": [],
+      "domains": [],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p51": 2,
+      "p54": 2,
+      "p55": 2,
+      "p58": 2,
+      "p52": 1,
+      "p64": 2
+    },
+    "crossTraps": [
+      "p57"
+    ],
+    "judgment": "Cần người điều hành công nghệ tại Hà Nội, phó tổng công nghệ cùng quyền hạn là lựa chọn tương đương."
+  },
+  {
+    "id": "SQ07",
+    "text": "Giám đốc kinh doanh FMCG - TP Hồ Chí Minh mới, chưa giới hạn công ty.",
+    "criteria": {
+      "titles": [
+        "sd"
+      ],
+      "companies": [],
+      "products": [],
+      "domains": [],
+      "provinces": [
+        "Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p01": 2,
+      "p03": 2,
+      "p04": 2,
+      "p05": 2,
+      "p06": 2,
+      "p07": 2,
+      "p09": 2,
+      "p10": 2,
+      "p11": 2,
+      "p02": 1
+    },
+    "crossTraps": [],
+    "judgment": "Với tìm kiếm địa bàn rộng, người từng bán hàng đúng cấp ở công ty ngoài vẫn đáng giới thiệu dù có công việc khác trong hệ thống."
+  },
+  {
+    "id": "SQ08",
+    "text": "Giám đốc tài chính - Hà Nội, không giới hạn doanh nghiệp.",
+    "criteria": {
+      "titles": [
+        "fd"
+      ],
+      "companies": [],
+      "products": [],
+      "domains": [],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p13": 2,
+      "p16": 2,
+      "p17": 2,
+      "p20": 2,
+      "p21": 2,
+      "p14": 1
+    },
+    "crossTraps": [],
+    "judgment": "Đây là danh sách CFO tại địa bàn, không yêu cầu sản phẩm nên kinh nghiệm phần mềm hay thực phẩm đều phù hợp."
+  },
+  {
+    "id": "SQ09",
+    "text": "Giám đốc nhà máy - Bình Dương cũ.",
+    "criteria": {
+      "titles": [
+        "pd"
+      ],
+      "companies": [],
+      "products": [],
+      "domains": [],
+      "provinces": [
+        "Bình Dương"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p23": 2,
+      "p25": 2,
+      "p27": 2,
+      "p28": 2,
+      "p30": 2,
+      "p31": 2
+    },
+    "crossTraps": [],
+    "judgment": "Khách muốn người ở đúng tỉnh cũ, chấp nhận cả nhà máy độc lập và công ty con nhưng chưa nhận trưởng khối sản xuất."
+  },
+  {
+    "id": "SQ10",
+    "text": "Head of Marketing - Đồng Nai mới, không chọn công ty.",
+    "criteria": {
+      "titles": [
+        "md"
+      ],
+      "companies": [],
+      "products": [],
+      "domains": [],
+      "provinces": [
+        "Đồng Nai",
+        "Bình Phước"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p33": 2,
+      "p35": 2,
+      "p36": 2,
+      "p37": 2,
+      "p40": 2,
+      "p41": 2,
+      "p42": 2,
+      "p34": 1
+    },
+    "crossTraps": [],
+    "judgment": "Chỉ xét phạm vi trưởng khối tiếp thị tại địa bàn, giám đốc marketing khác cấp không mặc nhiên là kết quả tương đương."
+  },
+  {
+    "id": "SQ11",
+    "text": "GĐKD FMCG hoặc Giám đốc phát triển kinh doanh - Bột giặt Lụa Mây ảo - không giới hạn công ty.",
+    "criteria": {
+      "titles": [
+        "sd",
+        "bd"
+      ],
+      "companies": [],
+      "products": [
+        "sp"
+      ],
+      "domains": [],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p01": 2,
+      "p04": 2,
+      "p05": 2,
+      "p06": 2,
+      "p08": 2,
+      "p09": 2,
+      "p02": 1,
+      "p03": 1
+    },
+    "crossTraps": [
+      "p10",
+      "p11"
+    ],
+    "judgment": "Cần kinh nghiệm thương mại đúng dòng bột giặt trong cùng nhiệm vụ, không ghép kinh nghiệm tiếp thị cũ sang vai trò bán hàng mới."
+  },
+  {
+    "id": "SQ12",
+    "text": "CFO ngành thực phẩm và đồ uống, công ty bất kỳ.",
+    "criteria": {
+      "titles": [
+        "fd"
+      ],
+      "companies": [],
+      "products": [],
+      "domains": [
+        "FOOD_BEVERAGE"
+      ],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p13": 2,
+      "p16": 2,
+      "p17": 2,
+      "p18": 2,
+      "p20": 2,
+      "p14": 1,
+      "p15": 1
+    },
+    "crossTraps": [
+      "p21"
+    ],
+    "judgment": "Với tiêu chí lĩnh vực rộng, CFO ngũ cốc cũng phù hợp, còn đồ uống ở giai đoạn làm tiếp thị không chứng minh tài chính ngành này."
+  },
+  {
+    "id": "SQ13",
+    "text": "Giám đốc nhà máy từng phụ trách Tấm cách âm Trúc Sương ảo, không giới hạn tập đoàn.",
+    "criteria": {
+      "titles": [
+        "pd"
+      ],
+      "companies": [],
+      "products": [
+        "pp"
+      ],
+      "domains": [],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p23": 2,
+      "p27": 2,
+      "p28": 2,
+      "p30": 2,
+      "p24": 1,
+      "p25": 1
+    },
+    "crossTraps": [
+      "p31",
+      "p32"
+    ],
+    "judgment": "Chấp nhận giám đốc sản xuất cùng cấp và nhà máy ngoài hệ thống khi sản phẩm đúng ngay tại nhiệm vụ điều hành."
+  },
+  {
+    "id": "SQ14",
+    "text": "Trưởng khối tiếp thị hàng tiêu dùng nhanh, không chọn công ty.",
+    "criteria": {
+      "titles": [
+        "md"
+      ],
+      "companies": [],
+      "products": [],
+      "domains": [
+        "FMCG"
+      ],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p33": 2,
+      "p37": 2,
+      "p38": 2,
+      "p40": 2,
+      "p34": 1,
+      "p35": 1,
+      "p10": 2,
+      "p11": 2,
+      "p49": 2,
+      "p63": 2
+    },
+    "crossTraps": [
+      "p41",
+      "p42"
+    ],
+    "judgment": "Cần marketing hàng tiêu dùng ở cấp trưởng khối, không lấy kinh nghiệm bán hàng hoặc tài chính ngành này bù cho marketing ngành khác."
+  },
+  {
+    "id": "SQ15",
+    "text": "Giám đốc chuỗi cung ứng - Dịch vụ Kho Quế Sao ảo - Hải Phòng mới, doanh nghiệp bất kỳ.",
+    "criteria": {
+      "titles": [
+        "ld"
+      ],
+      "companies": [],
+      "products": [
+        "lp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hải Phòng",
+        "Hải Dương"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p43": 2,
+      "p47": 2,
+      "p49": 2,
+      "p44": 1,
+      "p45": 1
+    },
+    "crossTraps": [
+      "p50"
+    ],
+    "judgment": "Tập trung địa bàn Hải Phòng mới và kinh nghiệm điều hành kho, chấp nhận giám đốc logistics hoặc công ty con nhưng không ghép nhiệm vụ bán hàng cũ."
+  },
+  {
+    "id": "SQ16",
+    "text": "CTO từng phụ trách ERP hoặc quản trị doanh nghiệp, không giới hạn công ty.",
+    "criteria": {
+      "titles": [
+        "td"
+      ],
+      "companies": [],
+      "products": [],
+      "domains": [
+        "ERP"
+      ],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p51": 2,
+      "p55": 2,
+      "p56": 2,
+      "p57": 2,
+      "p52": 1,
+      "p53": 1
+    },
+    "crossTraps": [
+      "p58",
+      "p64"
+    ],
+    "judgment": "Cần quyền công nghệ đối với hệ thống ERP, kinh nghiệm tiếp thị ERP trước khi làm CTO dòng CRM chưa đáp ứng."
+  },
+  {
+    "id": "SQ17",
+    "text": "Giám đốc nhân sự - Bộ dịch vụ Du Sao ảo - không chọn công ty.",
+    "criteria": {
+      "titles": [
+        "hd"
+      ],
+      "companies": [],
+      "products": [
+        "hp"
+      ],
+      "domains": [],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p59": 2,
+      "p63": 2,
+      "p60": 1,
+      "p61": 1
+    },
+    "crossTraps": [
+      "p64"
+    ],
+    "judgment": "Chấp nhận lãnh đạo phát triển nhân tài cùng cấp khi đã phụ trách bộ dịch vụ, không ghép sản phẩm của thời làm công nghệ."
+  },
+  {
+    "id": "SQ18",
+    "text": "Giám đốc phát triển kinh doanh trong dược phẩm và thiết bị y tế, công ty bất kỳ.",
+    "criteria": {
+      "titles": [
+        "bd"
+      ],
+      "companies": [],
+      "products": [],
+      "domains": [
+        "PHARMA_MEDICAL"
+      ],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p65": 2,
+      "p68": 2,
+      "p69": 2,
+      "p66": 1,
+      "p67": 1
+    },
+    "crossTraps": [
+      "p70"
+    ],
+    "judgment": "Mở cả thiết bị phụ trợ cùng lĩnh vực nhưng yêu cầu domain xuất hiện tại vai trò phát triển kinh doanh hoặc đối tác tương đương."
+  },
+  {
+    "id": "SQ19",
+    "text": "Tìm người từng phụ trách Bột giặt Lụa Mây ảo, chưa chọn chức danh hay công ty.",
+    "criteria": {
+      "titles": [],
+      "companies": [],
+      "products": [
+        "sp"
+      ],
+      "domains": [],
+      "provinces": [],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p01": 2,
+      "p04": 2,
+      "p05": 2,
+      "p06": 2,
+      "p08": 2,
+      "p09": 2,
+      "p10": 2,
+      "p11": 2,
+      "p02": 1,
+      "p03": 1,
+      "p12": 1
+    },
+    "crossTraps": [],
+    "judgment": "Khi chỉ hỏi sản phẩm, kinh nghiệm tiếp thị cũng có ích; hồ sơ trưởng khối mới và phạm vi công ty con nên xếp phương án phụ."
+  },
+  {
+    "id": "SQ20",
+    "text": "Người có kinh nghiệm ERP / Quản trị doanh nghiệp tại Hà Nội, chưa chọn chức danh hay công ty.",
+    "criteria": {
+      "titles": [],
+      "companies": [],
+      "products": [],
+      "domains": [
+        "ERP"
+      ],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p21": 2,
+      "p51": 2,
+      "p55": 2,
+      "p57": 2,
+      "p64": 2,
+      "p70": 2,
+      "p52": 1,
+      "p58": 1
+    },
+    "crossTraps": [],
+    "judgment": "Danh sách thăm dò ERP bao gồm tài chính, nhân sự và thương mại, nhưng tiếp thị đơn thuần cần xác minh độ sâu triển khai."
+  },
+  {
+    "id": "SQ21",
+    "text": "Giám đốc kinh doanh FMCG - Bột giặt Lụa Mây ảo - Tập đoàn Mây Lựu Hư Cấu - TP Hồ Chí Minh mới, gồm công ty con.",
+    "criteria": {
+      "titles": [
+        "sd"
+      ],
+      "companies": [
+        {
+          "companyKey": "s",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "sp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p01": 2,
+      "p04": 2,
+      "p05": 2,
+      "p06": 2,
+      "p02": 1,
+      "p03": 1
+    },
+    "crossTraps": [
+      "p09",
+      "p10",
+      "p11"
+    ],
+    "judgment": "Đây là shortlist bán đúng sản phẩm trong hệ thống tại địa bàn; mỗi tiêu chí phải gắn với cùng nhiệm vụ kinh doanh."
+  },
+  {
+    "id": "SQ22",
+    "text": "CFO - Nước quả Mận Sao ảo - Tập đoàn Sương Mận Hư Cấu - Hà Nội, gồm công ty con.",
+    "criteria": {
+      "titles": [
+        "fd"
+      ],
+      "companies": [
+        {
+          "companyKey": "f",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "fp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p13": 2,
+      "p17": 2,
+      "p14": 1
+    },
+    "crossTraps": [
+      "p20",
+      "p21"
+    ],
+    "judgment": "Ưu tiên tài chính cấp điều hành mảng nước quả, chưa nhận CFO ngũ cốc hoặc người chỉ tiếp thị nước quả ở công ty khác."
+  },
+  {
+    "id": "SQ23",
+    "text": "GĐNM hoặc Giám đốc nghiên cứu phát triển - Tấm cách âm Trúc Sương ảo - Tập đoàn Trúc Ngọc Hư Cấu - TP Hồ Chí Minh mới.",
+    "criteria": {
+      "titles": [
+        "pd",
+        "rd"
+      ],
+      "companies": [
+        {
+          "companyKey": "p",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "pp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p23": 2,
+      "p27": 2,
+      "p25": 1
+    },
+    "crossTraps": [
+      "p30",
+      "p31",
+      "p32"
+    ],
+    "judgment": "Mở vai trò R&D nhưng vẫn phải đúng sản phẩm và đúng công ty trong một vị trí, không ghép R&D ở tập đoàn vật liệu khác."
+  },
+  {
+    "id": "SQ24",
+    "text": "Head of Marketing - Dầu gội Đào Mây ảo - Tập đoàn Lam Đào Hư Cấu - Đồng Nai mới, gồm công ty con.",
+    "criteria": {
+      "titles": [
+        "md"
+      ],
+      "companies": [
+        {
+          "companyKey": "m",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "mp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Đồng Nai",
+        "Bình Phước"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p33": 2,
+      "p37": 2,
+      "p34": 1,
+      "p35": 1
+    },
+    "crossTraps": [
+      "p40",
+      "p41",
+      "p42"
+    ],
+    "judgment": "Cần người đã điều hành tiếp thị đúng dòng chăm sóc tóc trong hệ thống, trưởng khối thương hiệu là lựa chọn tương đương có chủ đích."
+  },
+  {
+    "id": "SQ25",
+    "text": "Giám đốc chuỗi cung ứng - Dịch vụ Kho Quế Sao ảo - Tập đoàn Vân Quế Hư Cấu - Hải Phòng mới.",
+    "criteria": {
+      "titles": [
+        "ld"
+      ],
+      "companies": [
+        {
+          "companyKey": "l",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "lp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hải Phòng",
+        "Hải Dương"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p43": 2,
+      "p47": 2,
+      "p44": 1,
+      "p45": 1
+    },
+    "crossTraps": [
+      "p49",
+      "p50"
+    ],
+    "judgment": "Địa chỉ Hải Dương cũ vẫn phù hợp địa bàn Hải Phòng mới, nhưng kinh nghiệm bán kho và điều hành phần mềm phải tách biệt."
+  },
+  {
+    "id": "SQ26",
+    "text": "CTO - Nền tảng Liễu Vân ảo - Tập đoàn Tinh Liễu Hư Cấu - Hà Nội, gồm công ty con.",
+    "criteria": {
+      "titles": [
+        "td"
+      ],
+      "companies": [
+        {
+          "companyKey": "t",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "tp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p51": 2,
+      "p55": 2,
+      "p52": 1
+    },
+    "crossTraps": [
+      "p57",
+      "p58",
+      "p64"
+    ],
+    "judgment": "Chỉ chọn người chịu trách nhiệm công nghệ đúng nền tảng ở tập đoàn, phó tổng công nghệ được nhận ở mức tương đương."
+  },
+  {
+    "id": "SQ27",
+    "text": "Giám đốc nhân sự - Bộ dịch vụ Du Sao ảo - Tập đoàn Bích Du Hư Cấu - Hà Nội.",
+    "criteria": {
+      "titles": [
+        "hd"
+      ],
+      "companies": [
+        {
+          "companyKey": "h",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "hp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p59": 2,
+      "p60": 1
+    },
+    "crossTraps": [
+      "p63",
+      "p64"
+    ],
+    "judgment": "Hai hồ sơ sát yêu cầu tại Hà Nội là nhân sự và phát triển nhân tài, còn hai hồ sơ khác ghép nhầm công ty hoặc sản phẩm."
+  },
+  {
+    "id": "SQ28",
+    "text": "Giám đốc phát triển kinh doanh - Máy đo Trà Vân ảo - Tập đoàn Lưu Trà Hư Cấu - Hà Nội.",
+    "criteria": {
+      "titles": [
+        "bd"
+      ],
+      "companies": [
+        {
+          "companyKey": "b",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "bp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p65": 2,
+      "p66": 1,
+      "p67": 1
+    },
+    "crossTraps": [
+      "p69",
+      "p70"
+    ],
+    "judgment": "Cần phát triển kênh cho đúng máy đo trong hệ thống, đối tác cùng cấp và công ty con là lựa chọn phụ."
+  },
+  {
+    "id": "SQ29",
+    "text": "COO - Khu nghỉ Mai Vũ ảo - Tập đoàn Tuyết Mai Hư Cấu - Khánh Hòa mới.",
+    "criteria": {
+      "titles": [
+        "od"
+      ],
+      "companies": [
+        {
+          "companyKey": "o",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "op"
+      ],
+      "domains": [],
+      "provinces": [
+        "Khánh Hòa",
+        "Ninh Thuận"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p71": 2,
+      "p72": 1,
+      "p73": 1
+    },
+    "crossTraps": [
+      "p76",
+      "p77"
+    ],
+    "judgment": "Ưu tiên người vận hành trực tiếp khu nghỉ, chấp nhận phó tổng vận hành hoặc công ty con nhưng không ghép thời kỳ tiếp thị."
+  },
+  {
+    "id": "SQ30",
+    "text": "Giám đốc R&D - Vật liệu Vi Tinh ảo - Tập đoàn Hạc Vi Hư Cấu - TP Hồ Chí Minh mới.",
+    "criteria": {
+      "titles": [
+        "rd"
+      ],
+      "companies": [
+        {
+          "companyKey": "r",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "rp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "birthYear": null,
+      "gender": null,
+      "languages": []
+    },
+    "relevant": {
+      "p78": 2,
+      "p79": 1,
+      "p80": 1
+    },
+    "crossTraps": [
+      "p83",
+      "p84"
+    ],
+    "judgment": "Nhóm phù hợp đã nghiên cứu hoặc cải tiến chính vật liệu này trong hệ thống, không thay bằng sản phẩm của vị trí tiếp thị cũ."
+  },
+  {
+    "id": "SQ31",
+    "text": "Nữ Giám đốc kinh doanh FMCG - Bột giặt Lụa Mây ảo - Tập đoàn Mây Lựu Hư Cấu - TP Hồ Chí Minh mới - sinh 1978–1982 - tiếng Anh và Nhật.",
+    "criteria": {
+      "titles": [
+        "sd"
+      ],
+      "companies": [
+        {
+          "companyKey": "s",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "sp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "birthYear": {
+        "from": 1978,
+        "to": 1982
+      },
+      "gender": "FEMALE",
+      "languages": [
+        "en",
+        "ja"
+      ]
+    },
+    "relevant": {
+      "p01": 2,
+      "p02": 1,
+      "p04": 1,
+      "p05": 1,
+      "p06": 1
+    },
+    "crossTraps": [
+      "p09",
+      "p10",
+      "p11"
+    ],
+    "judgment": "Một hồ sơ đủ toàn bộ dữ liệu, giám đốc bán hàng tương đương và ba hồ sơ thiếu dữ liệu cần xác minh vẫn đáng giữ ở mức phụ."
+  },
+  {
+    "id": "SQ32",
+    "text": "Nam CFO hoặc COO - Nước quả Mận Sao ảo - Tập đoàn Sương Mận Hư Cấu - Hà Nội - sinh 1970–1980 - tiếng Anh.",
+    "criteria": {
+      "titles": [
+        "fd",
+        "od"
+      ],
+      "companies": [
+        {
+          "companyKey": "f",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "fp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": {
+        "from": 1970,
+        "to": 1980
+      },
+      "gender": "MALE",
+      "languages": [
+        "en"
+      ]
+    },
+    "relevant": {
+      "p13": 2,
+      "p14": 1,
+      "p17": 1
+    },
+    "crossTraps": [
+      "p20",
+      "p21"
+    ],
+    "judgment": "CFO điều hành vốn sát nhất, phó tổng tài chính cùng cấp và hồ sơ chưa khai giới tính được giữ để phỏng vấn xác minh."
+  },
+  {
+    "id": "SQ33",
+    "text": "Nam Giám đốc nhà máy - Tấm cách âm Trúc Sương ảo - Tập đoàn Trúc Ngọc Hư Cấu - TP Hồ Chí Minh mới - sinh 1973–1983 - tiếng Anh.",
+    "criteria": {
+      "titles": [
+        "pd"
+      ],
+      "companies": [
+        {
+          "companyKey": "p",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "pp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "birthYear": {
+        "from": 1973,
+        "to": 1983
+      },
+      "gender": "MALE",
+      "languages": [
+        "en"
+      ]
+    },
+    "relevant": {
+      "p23": 2,
+      "p25": 1,
+      "p27": 1
+    },
+    "crossTraps": [
+      "p30",
+      "p31",
+      "p32"
+    ],
+    "judgment": "Kinh nghiệm nhà máy đúng dòng là bắt buộc, còn người ở công ty con và hồ sơ thiếu năm sinh/ngôn ngữ được xem xét có điều kiện."
+  },
+  {
+    "id": "SQ34",
+    "text": "Nữ Head of Marketing ngành FMCG - Tập đoàn Lam Đào Hư Cấu - Đồng Nai mới - tiếng Anh và Nhật.",
+    "criteria": {
+      "titles": [
+        "md"
+      ],
+      "companies": [
+        {
+          "companyKey": "m",
+          "includeGroup": true
+        }
+      ],
+      "products": [],
+      "domains": [
+        "FMCG"
+      ],
+      "provinces": [
+        "Đồng Nai",
+        "Bình Phước"
+      ],
+      "birthYear": null,
+      "gender": "FEMALE",
+      "languages": [
+        "en",
+        "ja"
+      ]
+    },
+    "relevant": {
+      "p33": 2,
+      "p35": 1,
+      "p37": 1
+    },
+    "crossTraps": [
+      "p40",
+      "p41",
+      "p42"
+    ],
+    "judgment": "Ưu tiên trưởng khối đủ hai ngoại ngữ, công ty con và mục ngôn ngữ bỏ trống là phương án phụ; biết chỉ có tiếng Anh thì chưa đáp ứng."
+  },
+  {
+    "id": "SQ35",
+    "text": "Nam Giám đốc chuỗi cung ứng - Dịch vụ Kho Quế Sao ảo - Tập đoàn Vân Quế Hư Cấu - Hải Phòng mới - sinh 1970–1980 - tiếng Anh.",
+    "criteria": {
+      "titles": [
+        "ld"
+      ],
+      "companies": [
+        {
+          "companyKey": "l",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "lp"
+      ],
+      "domains": [],
+      "provinces": [
+        "Hải Phòng",
+        "Hải Dương"
+      ],
+      "birthYear": {
+        "from": 1970,
+        "to": 1980
+      },
+      "gender": "MALE",
+      "languages": [
+        "en"
+      ]
+    },
+    "relevant": {
+      "p43": 2,
+      "p44": 1,
+      "p47": 1
+    },
+    "crossTraps": [
+      "p49",
+      "p50"
+    ],
+    "judgment": "Giám đốc logistics cùng cấp phù hợp, hồ sơ chưa khai dữ liệu cá nhân cần xác minh, còn năm sinh đã biết ngoài khoảng thì loại."
+  },
+  {
+    "id": "SQ36",
+    "text": "Nữ CTO lĩnh vực ERP - Tập đoàn Tinh Liễu Hư Cấu - Hà Nội - sinh 1970–1985 - tiếng Anh.",
+    "criteria": {
+      "titles": [
+        "td"
+      ],
+      "companies": [
+        {
+          "companyKey": "t",
+          "includeGroup": true
+        }
+      ],
+      "products": [],
+      "domains": [
+        "ERP"
+      ],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": {
+        "from": 1970,
+        "to": 1985
+      },
+      "gender": "FEMALE",
+      "languages": [
+        "en"
+      ]
+    },
+    "relevant": {
+      "p51": 2,
+      "p55": 1
+    },
+    "crossTraps": [
+      "p57",
+      "p58",
+      "p64"
+    ],
+    "judgment": "CTO nữ đã triển khai ERP phù hợp nhất, người thiếu mục ngoại ngữ còn cân nhắc, còn hồ sơ nam đã biết thì không đáp ứng brief này."
+  },
+  {
+    "id": "SQ37",
+    "text": "Nữ Giám đốc nhân sự - Bộ dịch vụ Du Sao ảo - Tập đoàn Bích Du Hư Cấu - sinh 1975–1985 - tiếng Anh, không giới hạn tỉnh.",
+    "criteria": {
+      "titles": [
+        "hd"
+      ],
+      "companies": [
+        {
+          "companyKey": "h",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "hp"
+      ],
+      "domains": [],
+      "provinces": [],
+      "birthYear": {
+        "from": 1975,
+        "to": 1985
+      },
+      "gender": "FEMALE",
+      "languages": [
+        "en"
+      ]
+    },
+    "relevant": {
+      "p59": 2,
+      "p60": 1,
+      "p61": 1
+    },
+    "crossTraps": [
+      "p63",
+      "p64"
+    ],
+    "judgment": "Giám đốc nhân sự trực tiếp là ưu tiên, giám đốc phát triển nhân tài cùng cấp và giám đốc công ty con có thể vào vòng trao đổi."
+  },
+  {
+    "id": "SQ38",
+    "text": "Nam Giám đốc phát triển kinh doanh ngành thiết bị y tế - Tập đoàn Lưu Trà Hư Cấu - Hà Nội - sinh 1974–1982 - tiếng Anh và Trung.",
+    "criteria": {
+      "titles": [
+        "bd"
+      ],
+      "companies": [
+        {
+          "companyKey": "b",
+          "includeGroup": true
+        }
+      ],
+      "products": [],
+      "domains": [
+        "PHARMA_MEDICAL"
+      ],
+      "provinces": [
+        "Hà Nội"
+      ],
+      "birthYear": {
+        "from": 1974,
+        "to": 1982
+      },
+      "gender": "MALE",
+      "languages": [
+        "en",
+        "zh"
+      ]
+    },
+    "relevant": {
+      "p65": 2,
+      "p68": 2,
+      "p66": 1
+    },
+    "crossTraps": [
+      "p69",
+      "p70"
+    ],
+    "judgment": "Khách mở cả thiết bị phụ trợ cùng domain, ưu tiên kinh nghiệm trực tiếp và cân nhắc giám đốc đối tác, không nới tuổi đã biết."
+  },
+  {
+    "id": "SQ39",
+    "text": "Nam COO - Khu nghỉ Mai Vũ ảo - Tập đoàn Tuyết Mai Hư Cấu - Khánh Hòa mới - sinh 1968–1978 - tiếng Anh.",
+    "criteria": {
+      "titles": [
+        "od"
+      ],
+      "companies": [
+        {
+          "companyKey": "o",
+          "includeGroup": true
+        }
+      ],
+      "products": [
+        "op"
+      ],
+      "domains": [],
+      "provinces": [
+        "Khánh Hòa",
+        "Ninh Thuận"
+      ],
+      "birthYear": {
+        "from": 1968,
+        "to": 1978
+      },
+      "gender": "MALE",
+      "languages": [
+        "en"
+      ]
+    },
+    "relevant": {
+      "p71": 2,
+      "p72": 1
+    },
+    "crossTraps": [
+      "p76",
+      "p77"
+    ],
+    "judgment": "COO trực tiếp và phó tổng vận hành cùng cấp đáp ứng tuổi/ngôn ngữ, giám đốc công ty con đã biết sai tuổi và giới tính không phù hợp."
+  },
+  {
+    "id": "SQ40",
+    "text": "Nữ Giám đốc R&D lĩnh vực sản xuất công nghiệp - Tập đoàn Hạc Vi Hư Cấu - TP Hồ Chí Minh mới - sinh 1975–1985 - tiếng Anh.",
+    "criteria": {
+      "titles": [
+        "rd"
+      ],
+      "companies": [
+        {
+          "companyKey": "r",
+          "includeGroup": true
+        }
+      ],
+      "products": [],
+      "domains": [
+        "MANUFACTURING"
+      ],
+      "provinces": [
+        "Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "birthYear": {
+        "from": 1975,
+        "to": 1985
+      },
+      "gender": "FEMALE",
+      "languages": [
+        "en"
+      ]
+    },
+    "relevant": {
+      "p78": 2,
+      "p79": 1,
+      "p80": 1
+    },
+    "crossTraps": [
+      "p83",
+      "p84"
+    ],
+    "judgment": "R&D vật liệu trực tiếp là ưu tiên, kỹ thuật cải tiến cùng cấp và hồ sơ công ty con chưa khai giới tính là lựa chọn cần xác minh."
+  }
+]

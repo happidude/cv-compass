@@ -1,0 +1,3976 @@
+{
+  "taxonomyVersion": "cv-taxonomy/0",
+  "domainVersion": "domain-v0",
+  "provenance": "Toàn bộ nhân vật, công ty, sản phẩm và lịch sử làm việc được tự bịa; không sao chép nguồn ngoài. Nhãn tuyển dụng được biên soạn riêng từng câu, không phụ thuộc điểm engine.",
+  "catalog": {
+    "companies": [
+      {
+        "key": "s",
+        "name": "Tập đoàn Mây Lựu Hư Cấu",
+        "parentKey": null,
+        "industryCode": "FMCG",
+        "aliases": [
+          "SHC Group"
+        ]
+      },
+      {
+        "key": "s_sub",
+        "name": "Công ty Mây Lựu Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "s",
+        "industryCode": "FMCG",
+        "aliases": [
+          "SHC Sub"
+        ]
+      },
+      {
+        "key": "s_out",
+        "name": "Công ty Mây Lựu Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "FMCG",
+        "aliases": [
+          "SHC Other"
+        ]
+      },
+      {
+        "key": "f",
+        "name": "Tập đoàn Sương Mận Hư Cấu",
+        "parentKey": null,
+        "industryCode": "FOOD_BEVERAGE",
+        "aliases": [
+          "FHC Group"
+        ]
+      },
+      {
+        "key": "f_sub",
+        "name": "Công ty Sương Mận Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "f",
+        "industryCode": "FOOD_BEVERAGE",
+        "aliases": [
+          "FHC Sub"
+        ]
+      },
+      {
+        "key": "f_out",
+        "name": "Công ty Sương Mận Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "FOOD_BEVERAGE",
+        "aliases": [
+          "FHC Other"
+        ]
+      },
+      {
+        "key": "p",
+        "name": "Tập đoàn Trúc Ngọc Hư Cấu",
+        "parentKey": null,
+        "industryCode": "MANUFACTURING",
+        "aliases": [
+          "PHC Group"
+        ]
+      },
+      {
+        "key": "p_sub",
+        "name": "Công ty Trúc Ngọc Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "p",
+        "industryCode": "MANUFACTURING",
+        "aliases": [
+          "PHC Sub"
+        ]
+      },
+      {
+        "key": "p_out",
+        "name": "Công ty Trúc Ngọc Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "MANUFACTURING",
+        "aliases": [
+          "PHC Other"
+        ]
+      },
+      {
+        "key": "m",
+        "name": "Tập đoàn Lam Đào Hư Cấu",
+        "parentKey": null,
+        "industryCode": "FMCG",
+        "aliases": [
+          "MHC Group"
+        ]
+      },
+      {
+        "key": "m_sub",
+        "name": "Công ty Lam Đào Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "m",
+        "industryCode": "FMCG",
+        "aliases": [
+          "MHC Sub"
+        ]
+      },
+      {
+        "key": "m_out",
+        "name": "Công ty Lam Đào Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "FMCG",
+        "aliases": [
+          "MHC Other"
+        ]
+      },
+      {
+        "key": "l",
+        "name": "Tập đoàn Vân Quế Hư Cấu",
+        "parentKey": null,
+        "industryCode": "LOGISTICS",
+        "aliases": [
+          "LHC Group"
+        ]
+      },
+      {
+        "key": "l_sub",
+        "name": "Công ty Vân Quế Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "l",
+        "industryCode": "LOGISTICS",
+        "aliases": [
+          "LHC Sub"
+        ]
+      },
+      {
+        "key": "l_out",
+        "name": "Công ty Vân Quế Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "LOGISTICS",
+        "aliases": [
+          "LHC Other"
+        ]
+      },
+      {
+        "key": "t",
+        "name": "Tập đoàn Tinh Liễu Hư Cấu",
+        "parentKey": null,
+        "industryCode": "ECOMMERCE_TECH",
+        "aliases": [
+          "THC Group"
+        ]
+      },
+      {
+        "key": "t_sub",
+        "name": "Công ty Tinh Liễu Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "t",
+        "industryCode": "ECOMMERCE_TECH",
+        "aliases": [
+          "THC Sub"
+        ]
+      },
+      {
+        "key": "t_out",
+        "name": "Công ty Tinh Liễu Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "ECOMMERCE_TECH",
+        "aliases": [
+          "THC Other"
+        ]
+      },
+      {
+        "key": "h",
+        "name": "Tập đoàn Bích Du Hư Cấu",
+        "parentKey": null,
+        "industryCode": "PROFESSIONAL_SERVICES",
+        "aliases": [
+          "HHC Group"
+        ]
+      },
+      {
+        "key": "h_sub",
+        "name": "Công ty Bích Du Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "h",
+        "industryCode": "PROFESSIONAL_SERVICES",
+        "aliases": [
+          "HHC Sub"
+        ]
+      },
+      {
+        "key": "h_out",
+        "name": "Công ty Bích Du Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "PROFESSIONAL_SERVICES",
+        "aliases": [
+          "HHC Other"
+        ]
+      },
+      {
+        "key": "b",
+        "name": "Tập đoàn Lưu Trà Hư Cấu",
+        "parentKey": null,
+        "industryCode": "HEALTHCARE_PHARMA",
+        "aliases": [
+          "BHC Group"
+        ]
+      },
+      {
+        "key": "b_sub",
+        "name": "Công ty Lưu Trà Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "b",
+        "industryCode": "HEALTHCARE_PHARMA",
+        "aliases": [
+          "BHC Sub"
+        ]
+      },
+      {
+        "key": "b_out",
+        "name": "Công ty Lưu Trà Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "HEALTHCARE_PHARMA",
+        "aliases": [
+          "BHC Other"
+        ]
+      },
+      {
+        "key": "o",
+        "name": "Tập đoàn Tuyết Mai Hư Cấu",
+        "parentKey": null,
+        "industryCode": "HOSPITALITY",
+        "aliases": [
+          "OHC Group"
+        ]
+      },
+      {
+        "key": "o_sub",
+        "name": "Công ty Tuyết Mai Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "o",
+        "industryCode": "HOSPITALITY",
+        "aliases": [
+          "OHC Sub"
+        ]
+      },
+      {
+        "key": "o_out",
+        "name": "Công ty Tuyết Mai Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "HOSPITALITY",
+        "aliases": [
+          "OHC Other"
+        ]
+      },
+      {
+        "key": "r",
+        "name": "Tập đoàn Hạc Vi Hư Cấu",
+        "parentKey": null,
+        "industryCode": "MANUFACTURING",
+        "aliases": [
+          "RHC Group"
+        ]
+      },
+      {
+        "key": "r_sub",
+        "name": "Công ty Hạc Vi Hư Cấu Chi nhánh Hư Ảnh",
+        "parentKey": "r",
+        "industryCode": "MANUFACTURING",
+        "aliases": [
+          "RHC Sub"
+        ]
+      },
+      {
+        "key": "r_out",
+        "name": "Công ty Hạc Vi Hư Cấu Ngoại Vân",
+        "parentKey": null,
+        "industryCode": "MANUFACTURING",
+        "aliases": [
+          "RHC Other"
+        ]
+      }
+    ],
+    "titles": [
+      {
+        "key": "sd",
+        "name": "Giám đốc kinh doanh FMCG",
+        "aliases": [
+          "Sales Director FMCG",
+          "GĐKD FMCG"
+        ],
+        "functionCodes": [
+          "SALES"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "se",
+        "name": "Giám đốc bán hàng toàn quốc",
+        "aliases": [
+          "National Sales Director"
+        ],
+        "functionCodes": [
+          "SALES"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "sm",
+        "name": "Trưởng phòng kinh doanh",
+        "aliases": [
+          "Sales Manager"
+        ],
+        "functionCodes": [
+          "SALES"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "sh",
+        "name": "Trưởng khối bán hàng",
+        "aliases": [
+          "Head of Sales"
+        ],
+        "functionCodes": [
+          "SALES"
+        ],
+        "seniorityCode": "HEAD",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "fd",
+        "name": "Giám đốc tài chính",
+        "aliases": [
+          "Chief Financial Officer",
+          "CFO"
+        ],
+        "functionCodes": [
+          "FINANCE_ACCOUNTING"
+        ],
+        "seniorityCode": "EXECUTIVE",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "fe",
+        "name": "Phó tổng giám đốc tài chính",
+        "aliases": [
+          "Finance Deputy CEO"
+        ],
+        "functionCodes": [
+          "FINANCE_ACCOUNTING"
+        ],
+        "seniorityCode": "EXECUTIVE",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "fh",
+        "name": "Trưởng khối kiểm soát tài chính",
+        "aliases": [
+          "Financial Controller"
+        ],
+        "functionCodes": [
+          "FINANCE_ACCOUNTING"
+        ],
+        "seniorityCode": "HEAD",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "fm",
+        "name": "Trưởng phòng kế toán",
+        "aliases": [
+          "Accounting Manager"
+        ],
+        "functionCodes": [
+          "FINANCE_ACCOUNTING"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "pd",
+        "name": "Giám đốc nhà máy",
+        "aliases": [
+          "Plant Director",
+          "GĐNM"
+        ],
+        "functionCodes": [
+          "PRODUCTION"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "pe",
+        "name": "Giám đốc sản xuất",
+        "aliases": [
+          "Production Director"
+        ],
+        "functionCodes": [
+          "PRODUCTION"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "pm",
+        "name": "Trưởng phòng sản xuất",
+        "aliases": [
+          "Production Manager"
+        ],
+        "functionCodes": [
+          "PRODUCTION"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "ph",
+        "name": "Trưởng khối sản xuất",
+        "aliases": [
+          "Head of Production"
+        ],
+        "functionCodes": [
+          "PRODUCTION"
+        ],
+        "seniorityCode": "HEAD",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "md",
+        "name": "Trưởng khối tiếp thị",
+        "aliases": [
+          "Head of Marketing",
+          "HoM"
+        ],
+        "functionCodes": [
+          "MARKETING"
+        ],
+        "seniorityCode": "HEAD",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "me",
+        "name": "Trưởng khối thương hiệu",
+        "aliases": [
+          "Head of Brand"
+        ],
+        "functionCodes": [
+          "MARKETING"
+        ],
+        "seniorityCode": "HEAD",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "mm",
+        "name": "Trưởng phòng marketing",
+        "aliases": [
+          "Marketing Manager"
+        ],
+        "functionCodes": [
+          "MARKETING"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "mx",
+        "name": "Giám đốc marketing",
+        "aliases": [
+          "Marketing Director"
+        ],
+        "functionCodes": [
+          "MARKETING"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "ld",
+        "name": "Giám đốc chuỗi cung ứng",
+        "aliases": [
+          "Supply Chain Director",
+          "SCD"
+        ],
+        "functionCodes": [
+          "SUPPLY_CHAIN"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "le",
+        "name": "Giám đốc logistics",
+        "aliases": [
+          "Logistics Director"
+        ],
+        "functionCodes": [
+          "SUPPLY_CHAIN"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "lm",
+        "name": "Trưởng phòng vận tải",
+        "aliases": [
+          "Transport Manager"
+        ],
+        "functionCodes": [
+          "SUPPLY_CHAIN"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "td",
+        "name": "Giám đốc công nghệ",
+        "aliases": [
+          "Chief Technology Officer",
+          "CTO"
+        ],
+        "functionCodes": [
+          "IT"
+        ],
+        "seniorityCode": "EXECUTIVE",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "te",
+        "name": "Phó tổng giám đốc công nghệ",
+        "aliases": [
+          "Technology Deputy CEO"
+        ],
+        "functionCodes": [
+          "IT"
+        ],
+        "seniorityCode": "EXECUTIVE",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "tm",
+        "name": "Trưởng phòng công nghệ thông tin",
+        "aliases": [
+          "IT Manager"
+        ],
+        "functionCodes": [
+          "IT"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "th",
+        "name": "Trưởng khối nền tảng",
+        "aliases": [
+          "Head of Platform"
+        ],
+        "functionCodes": [
+          "IT"
+        ],
+        "seniorityCode": "HEAD",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "hd",
+        "name": "Giám đốc nhân sự",
+        "aliases": [
+          "Human Resources Director",
+          "HRD"
+        ],
+        "functionCodes": [
+          "HR"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "he",
+        "name": "Giám đốc phát triển nhân tài",
+        "aliases": [
+          "Talent Director"
+        ],
+        "functionCodes": [
+          "HR"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "hm",
+        "name": "Trưởng phòng nhân sự",
+        "aliases": [
+          "HR Manager"
+        ],
+        "functionCodes": [
+          "HR"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "bd",
+        "name": "Giám đốc phát triển kinh doanh",
+        "aliases": [
+          "Business Development Director",
+          "BDD"
+        ],
+        "functionCodes": [
+          "STRATEGY_BD"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "be",
+        "name": "Giám đốc quan hệ đối tác",
+        "aliases": [
+          "Partnerships Director"
+        ],
+        "functionCodes": [
+          "STRATEGY_BD"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "bm",
+        "name": "Trưởng phòng đối tác",
+        "aliases": [
+          "Partnerships Manager"
+        ],
+        "functionCodes": [
+          "STRATEGY_BD"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "od",
+        "name": "Tổng giám đốc vận hành",
+        "aliases": [
+          "Chief Operating Officer",
+          "COO"
+        ],
+        "functionCodes": [
+          "GENERAL_MANAGEMENT"
+        ],
+        "seniorityCode": "EXECUTIVE",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "oe",
+        "name": "Phó tổng giám đốc vận hành",
+        "aliases": [
+          "Operations Deputy CEO"
+        ],
+        "functionCodes": [
+          "GENERAL_MANAGEMENT"
+        ],
+        "seniorityCode": "EXECUTIVE",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "om",
+        "name": "Trưởng phòng vận hành",
+        "aliases": [
+          "Operations Manager"
+        ],
+        "functionCodes": [
+          "GENERAL_MANAGEMENT"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "oh",
+        "name": "Trưởng khối vận hành",
+        "aliases": [
+          "Head of Operations"
+        ],
+        "functionCodes": [
+          "GENERAL_MANAGEMENT"
+        ],
+        "seniorityCode": "HEAD",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "rd",
+        "name": "Giám đốc nghiên cứu phát triển",
+        "aliases": [
+          "Research and Development Director",
+          "R&D Director"
+        ],
+        "functionCodes": [
+          "ENGINEERING"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "re",
+        "name": "Giám đốc kỹ thuật cải tiến",
+        "aliases": [
+          "Engineering Improvement Director"
+        ],
+        "functionCodes": [
+          "ENGINEERING"
+        ],
+        "seniorityCode": "DIRECTOR",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "rm",
+        "name": "Trưởng phòng kỹ thuật",
+        "aliases": [
+          "Engineering Manager"
+        ],
+        "functionCodes": [
+          "ENGINEERING"
+        ],
+        "seniorityCode": "MANAGER",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "fs",
+        "name": "Chuyên viên tài chính",
+        "aliases": [
+          "Financial Analyst"
+        ],
+        "functionCodes": [
+          "FINANCE_ACCOUNTING"
+        ],
+        "seniorityCode": "STAFF",
+        "scopeCode": "COMPANY"
+      }
+    ],
+    "products": [
+      {
+        "key": "sp",
+        "name": "Bột giặt Lụa Mây ảo",
+        "domainCode": "FMCG"
+      },
+      {
+        "key": "sa",
+        "name": "Nước rửa Lựu Vũ ảo",
+        "domainCode": "FMCG"
+      },
+      {
+        "key": "fp",
+        "name": "Nước quả Mận Sao ảo",
+        "domainCode": "FOOD_BEVERAGE"
+      },
+      {
+        "key": "fa",
+        "name": "Ngũ cốc Mận Vũ ảo",
+        "domainCode": "FOOD_BEVERAGE"
+      },
+      {
+        "key": "pp",
+        "name": "Tấm cách âm Trúc Sương ảo",
+        "domainCode": "MANUFACTURING"
+      },
+      {
+        "key": "pa",
+        "name": "Tấm ghép Ngọc Vân ảo",
+        "domainCode": "MANUFACTURING"
+      },
+      {
+        "key": "mp",
+        "name": "Dầu gội Đào Mây ảo",
+        "domainCode": "FMCG"
+      },
+      {
+        "key": "ma",
+        "name": "Sàn mua sắm Đào Tinh ảo",
+        "domainCode": "ECOMMERCE_RETAIL"
+      },
+      {
+        "key": "lp",
+        "name": "Dịch vụ Kho Quế Sao ảo",
+        "domainCode": "LOGISTICS"
+      },
+      {
+        "key": "la",
+        "name": "Tuyến vận chuyển Quế Mây ảo",
+        "domainCode": "LOGISTICS"
+      },
+      {
+        "key": "tp",
+        "name": "Nền tảng Liễu Vân ảo",
+        "domainCode": "ERP"
+      },
+      {
+        "key": "ta",
+        "name": "Bộ tiếp thị Liễu Tinh ảo",
+        "domainCode": "CRM_MARKETING"
+      },
+      {
+        "key": "hp",
+        "name": "Bộ dịch vụ Du Sao ảo",
+        "domainCode": "HRM"
+      },
+      {
+        "key": "ha",
+        "name": "Bộ lương Du Mây ảo",
+        "domainCode": "HRM"
+      },
+      {
+        "key": "bp",
+        "name": "Máy đo Trà Vân ảo",
+        "domainCode": "PHARMA_MEDICAL"
+      },
+      {
+        "key": "ba",
+        "name": "Bộ thiết bị Trà Mây ảo",
+        "domainCode": "PHARMA_MEDICAL"
+      },
+      {
+        "key": "op",
+        "name": "Khu nghỉ Mai Vũ ảo",
+        "domainCode": "TRAVEL_HOSPITALITY"
+      },
+      {
+        "key": "oa",
+        "name": "Tuyến nghỉ dưỡng Mai Lam ảo",
+        "domainCode": "TRAVEL_HOSPITALITY"
+      },
+      {
+        "key": "rp",
+        "name": "Vật liệu Vi Tinh ảo",
+        "domainCode": "MANUFACTURING"
+      },
+      {
+        "key": "ra",
+        "name": "Pin Hạc Vân ảo",
+        "domainCode": "ENERGY"
+      },
+      {
+        "key": "un",
+        "name": "Dòng thử nghiệm Sắc Không ảo",
+        "domainCode": null
+      }
+    ],
+    "domains": [
+      {
+        "code": "FMCG",
+        "label": "Hàng tiêu dùng nhanh"
+      },
+      {
+        "code": "FOOD_BEVERAGE",
+        "label": "Thực phẩm và đồ uống"
+      },
+      {
+        "code": "MANUFACTURING",
+        "label": "Sản xuất công nghiệp"
+      },
+      {
+        "code": "LOGISTICS",
+        "label": "Logistics và vận tải"
+      },
+      {
+        "code": "ERP",
+        "label": "ERP / Quản trị doanh nghiệp"
+      },
+      {
+        "code": "CRM_MARKETING",
+        "label": "CRM và marketing"
+      },
+      {
+        "code": "HRM",
+        "label": "Quản trị nhân sự"
+      },
+      {
+        "code": "PHARMA_MEDICAL",
+        "label": "Dược phẩm và thiết bị y tế"
+      },
+      {
+        "code": "TRAVEL_HOSPITALITY",
+        "label": "Du lịch và khách sạn"
+      },
+      {
+        "code": "ENERGY",
+        "label": "Năng lượng"
+      },
+      {
+        "code": "ECOMMERCE_RETAIL",
+        "label": "Thương mại điện tử và bán lẻ"
+      }
+    ]
+  },
+  "profiles": [
+    {
+      "profileKey": "p01",
+      "fullName": "Hư Vân Ánh",
+      "email": "sq-p01@example.test",
+      "province": "Hồ Chí Minh",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1978-01-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 140,
+      "summary": "Từ quản lý đại lý lên điều hành toàn quốc, đã dẫn đội ngũ bán hàng hai miền và chịu trách nhiệm lợi nhuận.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s_out",
+          "products": [
+            "sa"
+          ],
+          "startDate": "2000-01-01",
+          "endDate": "2007-12-31"
+        },
+        {
+          "titleKey": "sh",
+          "companyKey": "s_sub",
+          "products": [],
+          "startDate": "2008-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s",
+          "products": [
+            "sp",
+            "sa"
+          ],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p02",
+      "fullName": "Hư Lựu Ánh",
+      "email": "sq-p02@example.test",
+      "province": "Hồ Chí Minh",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1980-02-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 125,
+      "summary": "Chuyên mở kênh phân phối tỉnh, phụ trách chính sách thương mại và huấn luyện giám đốc vùng.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "2002-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "se",
+          "companyKey": "s",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p03",
+      "fullName": "Hư Trúc Ánh",
+      "email": "sq-p03@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1976-03-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 110,
+      "summary": "Chuyển từ phát triển đối tác sang lãnh đạo kinh doanh công ty con, quy mô nhỏ hơn trụ sở.",
+      "experiences": [
+        {
+          "titleKey": "bm",
+          "companyKey": "b",
+          "products": [],
+          "startDate": "1998-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s_sub",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p04",
+      "fullName": "Hư Quế Ánh",
+      "email": "sq-p04@example.test",
+      "province": "Hồ Chí Minh",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": null
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 120,
+      "summary": "Xây lại hệ thống bán hàng truyền thống sau tái cơ cấu, hồ sơ chủ động bỏ trống ngày sinh.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "2001-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p05",
+      "fullName": "Hư Liễu Ánh",
+      "email": "sq-p05@example.test",
+      "province": "Bà Rịa - Vũng Tàu",
+      "basic": {
+        "gender": null,
+        "dateOfBirth": "1979-05-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 135,
+      "summary": "Từng quản lý kênh trọng điểm trước khi nhận doanh số toàn quốc, chưa cung cấp giới tính.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s_out",
+          "products": [],
+          "startDate": "2001-01-01",
+          "endDate": "2008-12-31"
+        },
+        {
+          "titleKey": "sh",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "2009-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p06",
+      "fullName": "Hư Du Ánh",
+      "email": "sq-p06@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1981-06-15"
+      },
+      "languages": [],
+      "salaryMillionVndPerMonth": 115,
+      "summary": "Phụ trách bán sỉ rồi nhận toàn bộ kênh phân phối, cần xác minh năng lực ngoại ngữ.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "2003-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p07",
+      "fullName": "Hư Trà Ánh",
+      "email": "sq-p07@example.test",
+      "province": "Hồ Chí Minh",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1983-07-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 105,
+      "summary": "Lãnh đạo mảng chất tẩy rửa gia dụng, kinh nghiệm tập trung vào dòng hàng phụ trợ.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "2005-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s",
+          "products": [
+            "sa"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p08",
+      "fullName": "Hư Mai Ánh",
+      "email": "sq-p08@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1977-08-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 130,
+      "summary": "Phát triển mạng lưới đại lý ở một doanh nghiệp độc lập, chưa từng nhận nhiệm vụ tại tập đoàn mục tiêu.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s_out",
+          "products": [],
+          "startDate": "1999-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s_out",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p09",
+      "fullName": "Hư Hạc Ánh",
+      "email": "sq-p09@example.test",
+      "province": "Hồ Chí Minh",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1974-09-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 150,
+      "summary": "Đi lên từ quản lý thương mại sang logistics tại tập đoàn rồi mới làm giám đốc bán hàng ở doanh nghiệp ngoài.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "1996-01-01",
+          "endDate": "2005-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "s",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2006-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s_out",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p10",
+      "fullName": "Hư Lam Ánh",
+      "email": "sq-p10@example.test",
+      "province": "Hồ Chí Minh",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1982-10-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 128,
+      "summary": "Từng dẫn marketing ở doanh nghiệp khác trước khi chuyển sang bán hàng dòng chăm sóc gia đình.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "2004-01-01",
+          "endDate": "2010-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2011-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s",
+          "products": [
+            "sa"
+          ],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p11",
+      "fullName": "Hư Ngọc Ánh",
+      "email": "sq-p11@example.test",
+      "province": "Hồ Chí Minh",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1980-11-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 145,
+      "summary": "Đã thương mại hóa hàng tiêu dùng khi làm tiếp thị, sau đó chuyển sang kinh doanh giải pháp quản trị.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "2002-01-01",
+          "endDate": "2009-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2010-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p12",
+      "fullName": "Hư Sương Ánh",
+      "email": "sq-p12@example.test",
+      "province": "Hồ Chí Minh",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1988-12-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 65,
+      "summary": "Mới được giao trưởng khối bán hàng sau giai đoạn quản lý khách hàng lớn, chưa đạt cấp giám đốc.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s",
+          "products": [
+            "sp"
+          ],
+          "startDate": "2010-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "sh",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p13",
+      "fullName": "Hư Vân Cầm",
+      "email": "sq-p13@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1972-01-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 190,
+      "summary": "Đi từ kế toán trưởng qua kiểm soát tài chính tới điều hành vốn, có kinh nghiệm tái cấu trúc nợ.",
+      "experiences": [
+        {
+          "titleKey": "fm",
+          "companyKey": "f",
+          "products": [
+            "fa"
+          ],
+          "startDate": "1994-01-01",
+          "endDate": "2003-12-31"
+        },
+        {
+          "titleKey": "fh",
+          "companyKey": "f",
+          "products": [],
+          "startDate": "2004-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "fd",
+          "companyKey": "f",
+          "products": [
+            "fp"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p14",
+      "fullName": "Hư Lựu Cầm",
+      "email": "sq-p14@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1976-02-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 185,
+      "summary": "Phó tổng giám đốc phụ trách ngân sách và đầu tư, trực tiếp báo cáo hội đồng quản trị.",
+      "experiences": [
+        {
+          "titleKey": "fm",
+          "companyKey": "f",
+          "products": [],
+          "startDate": "1998-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "fe",
+          "companyKey": "f",
+          "products": [
+            "fp"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p15",
+      "fullName": "Hư Trúc Cầm",
+      "email": "sq-p15@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1978-03-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 155,
+      "summary": "Làm tài chính tại nhà máy rồi được giao vốn và dòng tiền của một công ty con thực phẩm.",
+      "experiences": [
+        {
+          "titleKey": "fm",
+          "companyKey": "f_out",
+          "products": [],
+          "startDate": "2000-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "fd",
+          "companyKey": "f_sub",
+          "products": [
+            "fp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p16",
+      "fullName": "Hư Quế Cầm",
+      "email": "sq-p16@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1985-04-15"
+      },
+      "languages": [
+        "fr"
+      ],
+      "salaryMillionVndPerMonth": 175,
+      "summary": "Từ quản lý kế toán lên giám đốc tài chính của mảng ngũ cốc, chưa tham gia mảng nước quả.",
+      "experiences": [
+        {
+          "titleKey": "fm",
+          "companyKey": "f",
+          "products": [],
+          "startDate": "2007-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "fd",
+          "companyKey": "f",
+          "products": [
+            "fa"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p17",
+      "fullName": "Hư Liễu Cầm",
+      "email": "sq-p17@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": null,
+        "dateOfBirth": "1974-05-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 180,
+      "summary": "Điều hành tài chính doanh nghiệp đồ uống, quản lý hạn mức tín dụng nhưng chưa khai giới tính.",
+      "experiences": [
+        {
+          "titleKey": "fm",
+          "companyKey": "f",
+          "products": [],
+          "startDate": "1996-01-01",
+          "endDate": "2010-12-31"
+        },
+        {
+          "titleKey": "fd",
+          "companyKey": "f",
+          "products": [
+            "fp"
+          ],
+          "startDate": "2011-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p18",
+      "fullName": "Hư Du Cầm",
+      "email": "sq-p18@example.test",
+      "province": "Đà Nẵng",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1971-06-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 195,
+      "summary": "CFO tại một nhà sản xuất độc lập, chịu trách nhiệm báo cáo hợp nhất và kiểm soát chi phí.",
+      "experiences": [
+        {
+          "titleKey": "fm",
+          "companyKey": "f_out",
+          "products": [],
+          "startDate": "1993-01-01",
+          "endDate": "2008-12-31"
+        },
+        {
+          "titleKey": "fd",
+          "companyKey": "f_out",
+          "products": [
+            "fp"
+          ],
+          "startDate": "2009-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p19",
+      "fullName": "Hư Trà Cầm",
+      "email": "sq-p19@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1987-07-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 85,
+      "summary": "Kiểm soát tài chính cấp khối sau thời gian làm kế toán mảng đồ uống, chưa giữ vai trò điều hành.",
+      "experiences": [
+        {
+          "titleKey": "fm",
+          "companyKey": "f",
+          "products": [
+            "fp"
+          ],
+          "startDate": "2009-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "fh",
+          "companyKey": "f",
+          "products": [],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p20",
+      "fullName": "Hư Mai Cầm",
+      "email": "sq-p20@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1973-08-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 188,
+      "summary": "Từng quản lý dòng hàng và chuỗi cung ứng trong tập đoàn, sau đó làm CFO tại doanh nghiệp ngoài.",
+      "experiences": [
+        {
+          "titleKey": "fm",
+          "companyKey": "f",
+          "products": [],
+          "startDate": "1995-01-01",
+          "endDate": "2004-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "f",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2005-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "fd",
+          "companyKey": "f_out",
+          "products": [
+            "fp"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p21",
+      "fullName": "Hư Hạc Cầm",
+      "email": "sq-p21@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1979-09-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 178,
+      "summary": "Sau nhiệm vụ tiếp thị đồ uống, chuyển sang quản trị tài chính cho một chương trình phần mềm doanh nghiệp.",
+      "experiences": [
+        {
+          "titleKey": "fm",
+          "companyKey": "f",
+          "products": [],
+          "startDate": "2001-01-01",
+          "endDate": "2008-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "fp"
+          ],
+          "startDate": "2009-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "fd",
+          "companyKey": "f",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p22",
+      "fullName": "Hư Lam Cầm",
+      "email": "sq-p22@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1990-10-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 55,
+      "summary": "Từ chuyên viên tài chính lên quản lý kế toán rồi chuyển sang trưởng phòng nhân sự, mạnh về chính sách lương nhưng chưa điều hành tài chính.",
+      "experiences": [
+        {
+          "titleKey": "fs",
+          "companyKey": "f",
+          "products": [],
+          "startDate": "2012-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "fm",
+          "companyKey": "f",
+          "products": [
+            "un"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2020-12-31"
+        },
+        {
+          "titleKey": "hm",
+          "companyKey": "f",
+          "products": [],
+          "startDate": "2021-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p23",
+      "fullName": "Hư Ngọc Cầm",
+      "email": "sq-p23@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1975-11-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 160,
+      "summary": "Thăng tiến từ quản lý sản xuất tới giám đốc nhà máy, đã tổ chức ba ca và cải tiến định mức năng lượng.",
+      "experiences": [
+        {
+          "titleKey": "pm",
+          "companyKey": "p_out",
+          "products": [
+            "pa"
+          ],
+          "startDate": "1997-01-01",
+          "endDate": "2003-12-31"
+        },
+        {
+          "titleKey": "ph",
+          "companyKey": "p",
+          "products": [],
+          "startDate": "2004-01-01",
+          "endDate": "2010-12-31"
+        },
+        {
+          "titleKey": "pe",
+          "companyKey": "p_sub",
+          "products": [],
+          "startDate": "2011-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "pd",
+          "companyKey": "p",
+          "products": [
+            "pp"
+          ],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p24",
+      "fullName": "Hư Sương Cầm",
+      "email": "sq-p24@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1977-12-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 150,
+      "summary": "Giám đốc sản xuất phụ trách nhiều phân xưởng, có kinh nghiệm đưa dây chuyền cách âm vào vận hành.",
+      "experiences": [
+        {
+          "titleKey": "pm",
+          "companyKey": "p",
+          "products": [],
+          "startDate": "1999-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "pe",
+          "companyKey": "p",
+          "products": [
+            "pp"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p25",
+      "fullName": "Hư Vân Diệp",
+      "email": "sq-p25@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1980-01-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 138,
+      "summary": "Xuất phát từ kỹ thuật rồi tiếp quản nhà máy công ty con, mạnh về bảo trì và chất lượng.",
+      "experiences": [
+        {
+          "titleKey": "rm",
+          "companyKey": "r",
+          "products": [],
+          "startDate": "2002-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "pd",
+          "companyKey": "p_sub",
+          "products": [
+            "pp"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p26",
+      "fullName": "Hư Lựu Diệp",
+      "email": "sq-p26@example.test",
+      "province": "Bà Rịa - Vũng Tàu",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1982-02-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 142,
+      "summary": "Điều hành nhà máy tấm ghép sau khi làm trưởng phòng sản xuất, không có kinh nghiệm dòng cách âm.",
+      "experiences": [
+        {
+          "titleKey": "pm",
+          "companyKey": "p",
+          "products": [],
+          "startDate": "2004-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "pd",
+          "companyKey": "p",
+          "products": [
+            "pa"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p27",
+      "fullName": "Hư Trúc Diệp",
+      "email": "sq-p27@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": null
+      },
+      "languages": [],
+      "salaryMillionVndPerMonth": 148,
+      "summary": "Đã nhận nhiệm vụ giám đốc nhà máy vật liệu, ngày sinh và ngôn ngữ còn thiếu trong hồ sơ.",
+      "experiences": [
+        {
+          "titleKey": "pm",
+          "companyKey": "p",
+          "products": [],
+          "startDate": "2001-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "pd",
+          "companyKey": "p",
+          "products": [
+            "pp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p28",
+      "fullName": "Hư Quế Diệp",
+      "email": "sq-p28@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1974-04-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 165,
+      "summary": "Đứng đầu nhà máy ở doanh nghiệp cạnh tranh, có kinh nghiệm tăng công suất nhưng chưa làm tại tập đoàn.",
+      "experiences": [
+        {
+          "titleKey": "pm",
+          "companyKey": "p_out",
+          "products": [],
+          "startDate": "1996-01-01",
+          "endDate": "2010-12-31"
+        },
+        {
+          "titleKey": "pd",
+          "companyKey": "p_out",
+          "products": [
+            "pp"
+          ],
+          "startDate": "2011-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p29",
+      "fullName": "Hư Liễu Diệp",
+      "email": "sq-p29@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1986-05-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 80,
+      "summary": "Trưởng khối sản xuất mới được bổ nhiệm từ trưởng phòng, phạm vi thấp hơn giám đốc nhà máy.",
+      "experiences": [
+        {
+          "titleKey": "pm",
+          "companyKey": "p",
+          "products": [
+            "pp"
+          ],
+          "startDate": "2008-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "ph",
+          "companyKey": "p",
+          "products": [],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p30",
+      "fullName": "Hư Du Diệp",
+      "email": "sq-p30@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1976-06-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 158,
+      "summary": "Từ sản xuất chuyển sang chuỗi cung ứng của tập đoàn rồi mới nhận nhà máy tại một đơn vị độc lập.",
+      "experiences": [
+        {
+          "titleKey": "pm",
+          "companyKey": "p",
+          "products": [],
+          "startDate": "1998-01-01",
+          "endDate": "2006-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "p",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2007-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "pd",
+          "companyKey": "p_out",
+          "products": [
+            "pp"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p31",
+      "fullName": "Hư Trà Diệp",
+      "email": "sq-p31@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1979-07-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 152,
+      "summary": "Có giai đoạn tiếp thị vật liệu cách âm, sau đó quản lý nhà máy một dòng tấm ghép khác.",
+      "experiences": [
+        {
+          "titleKey": "pm",
+          "companyKey": "p",
+          "products": [],
+          "startDate": "2001-01-01",
+          "endDate": "2008-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "pp"
+          ],
+          "startDate": "2009-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "pd",
+          "companyKey": "p",
+          "products": [
+            "pa"
+          ],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p32",
+      "fullName": "Hư Mai Diệp",
+      "email": "sq-p32@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1981-08-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 146,
+      "summary": "Đi từ kỹ thuật phát triển vật liệu sang điều hành nhà máy cho một mảng dịch vụ kho vận.",
+      "experiences": [
+        {
+          "titleKey": "pm",
+          "companyKey": "p",
+          "products": [],
+          "startDate": "2003-01-01",
+          "endDate": "2009-12-31"
+        },
+        {
+          "titleKey": "rd",
+          "companyKey": "r",
+          "products": [
+            "pp"
+          ],
+          "startDate": "2010-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "pd",
+          "companyKey": "p",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p33",
+      "fullName": "Hư Hạc Diệp",
+      "email": "sq-p33@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1982-09-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 120,
+      "summary": "Từ quản lý chiến dịch số lên trưởng khối tiếp thị, phụ trách định vị thương hiệu chăm sóc tóc.",
+      "experiences": [
+        {
+          "titleKey": "mm",
+          "companyKey": "m_out",
+          "products": [
+            "ma"
+          ],
+          "startDate": "2004-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p34",
+      "fullName": "Hư Lam Diệp",
+      "email": "sq-p34@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1980-10-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 112,
+      "summary": "Trưởng khối thương hiệu có nền tảng marketing tiêu dùng, nổi bật ở quản trị danh mục và nghiên cứu người mua.",
+      "experiences": [
+        {
+          "titleKey": "mm",
+          "companyKey": "m",
+          "products": [],
+          "startDate": "2002-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "me",
+          "companyKey": "m",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p35",
+      "fullName": "Hư Ngọc Diệp",
+      "email": "sq-p35@example.test",
+      "province": "Bình Phước",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1979-11-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 102,
+      "summary": "Chuyển từ bán hàng sang điều hành marketing công ty con, ngân sách và độ phủ nhỏ hơn tập đoàn.",
+      "experiences": [
+        {
+          "titleKey": "sm",
+          "companyKey": "s",
+          "products": [],
+          "startDate": "2001-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m_sub",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p36",
+      "fullName": "Hư Sương Diệp",
+      "email": "sq-p36@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1984-12-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 118,
+      "summary": "Lãnh đạo tiếp thị thương mại điện tử sau nhiều năm quản lý hiệu suất quảng cáo, chưa phụ trách hàng tiêu dùng.",
+      "experiences": [
+        {
+          "titleKey": "mm",
+          "companyKey": "m",
+          "products": [],
+          "startDate": "2006-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "ma"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p37",
+      "fullName": "Hư Vân Uyển",
+      "email": "sq-p37@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1984-01-15"
+      },
+      "languages": [],
+      "salaryMillionVndPerMonth": 108,
+      "summary": "Đi lên từ marketing ngành chăm sóc tóc tới trưởng khối, hồ sơ chưa có mục ngôn ngữ.",
+      "experiences": [
+        {
+          "titleKey": "mm",
+          "companyKey": "m",
+          "products": [],
+          "startDate": "2006-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p38",
+      "fullName": "Hư Lựu Uyển",
+      "email": "sq-p38@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1978-02-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 125,
+      "summary": "Phụ trách tiếp thị tại một công ty riêng, đã mở kênh salon và bán lẻ ngoài khu vực cần tuyển.",
+      "experiences": [
+        {
+          "titleKey": "mm",
+          "companyKey": "m_out",
+          "products": [],
+          "startDate": "2000-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m_out",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p39",
+      "fullName": "Hư Trúc Uyển",
+      "email": "sq-p39@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1981-03-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 140,
+      "summary": "Đã làm quản lý nhãn hàng trước khi được bổ nhiệm giám đốc marketing, cấp bậc khác vị trí trưởng khối.",
+      "experiences": [
+        {
+          "titleKey": "mm",
+          "companyKey": "m",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2003-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "mx",
+          "companyKey": "m",
+          "products": [],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p40",
+      "fullName": "Hư Quế Uyển",
+      "email": "sq-p40@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1977-04-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 130,
+      "summary": "Từng quản lý chuỗi cung ứng trong tập đoàn trước khi chuyển sang trưởng khối tiếp thị ở công ty ngoài.",
+      "experiences": [
+        {
+          "titleKey": "mm",
+          "companyKey": "m",
+          "products": [],
+          "startDate": "1999-01-01",
+          "endDate": "2007-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "m",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2008-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m_out",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p41",
+      "fullName": "Hư Liễu Uyển",
+      "email": "sq-p41@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1980-05-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 116,
+      "summary": "Kinh nghiệm hàng chăm sóc tóc nằm ở bán hàng, còn vai trò trưởng khối tiếp thị gắn với sàn thương mại.",
+      "experiences": [
+        {
+          "titleKey": "mm",
+          "companyKey": "m",
+          "products": [],
+          "startDate": "2002-01-01",
+          "endDate": "2009-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2010-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "ma"
+          ],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p42",
+      "fullName": "Hư Du Uyển",
+      "email": "sq-p42@example.test",
+      "province": "Đồng Nai",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1983-06-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 114,
+      "summary": "Từng làm tài chính cho hàng tiêu dùng rồi chuyển sang trưởng khối tiếp thị dịch vụ logistics.",
+      "experiences": [
+        {
+          "titleKey": "mm",
+          "companyKey": "m",
+          "products": [],
+          "startDate": "2005-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "fd",
+          "companyKey": "f",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2018-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2019-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p43",
+      "fullName": "Hư Trà Uyển",
+      "email": "sq-p43@example.test",
+      "province": "Hải Phòng",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1977-07-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 145,
+      "summary": "Từ quản lý vận tải lên lãnh đạo chuỗi cung ứng, đã hợp nhất kho và cải thiện vòng quay tồn.",
+      "experiences": [
+        {
+          "titleKey": "lm",
+          "companyKey": "l_out",
+          "products": [
+            "la"
+          ],
+          "startDate": "1999-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "l",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p44",
+      "fullName": "Hư Mai Uyển",
+      "email": "sq-p44@example.test",
+      "province": "Hải Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1979-08-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 138,
+      "summary": "Giám đốc logistics có trách nhiệm tương đương chuỗi cung ứng, chuyên hợp đồng kho thuê và điều phối.",
+      "experiences": [
+        {
+          "titleKey": "lm",
+          "companyKey": "l",
+          "products": [],
+          "startDate": "2001-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "le",
+          "companyKey": "l",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p45",
+      "fullName": "Hư Hạc Uyển",
+      "email": "sq-p45@example.test",
+      "province": "Hải Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1982-09-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 125,
+      "summary": "Quản lý chuỗi cung ứng của công ty con, tập trung mạng lưới kho vệ tinh và hàng trả về.",
+      "experiences": [
+        {
+          "titleKey": "lm",
+          "companyKey": "l",
+          "products": [],
+          "startDate": "2004-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "l_sub",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p46",
+      "fullName": "Hư Lam Uyển",
+      "email": "sq-p46@example.test",
+      "province": "Hải Phòng",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1981-10-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 132,
+      "summary": "Lãnh đạo vận tải liên tỉnh sau giai đoạn quản lý đội xe, chưa nhận mảng kho thuê.",
+      "experiences": [
+        {
+          "titleKey": "lm",
+          "companyKey": "l",
+          "products": [],
+          "startDate": "2003-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "l",
+          "products": [
+            "la"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p47",
+      "fullName": "Hư Ngọc Uyển",
+      "email": "sq-p47@example.test",
+      "province": "Hải Dương",
+      "basic": {
+        "gender": null,
+        "dateOfBirth": null
+      },
+      "languages": [],
+      "salaryMillionVndPerMonth": 128,
+      "summary": "Đã được giao chuỗi cung ứng mảng kho, cần xác minh tuổi, giới tính và ngoại ngữ trước giới thiệu.",
+      "experiences": [
+        {
+          "titleKey": "lm",
+          "companyKey": "l",
+          "products": [],
+          "startDate": "2001-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "l",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p48",
+      "fullName": "Hư Sương Uyển",
+      "email": "sq-p48@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1975-12-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 150,
+      "summary": "Điều hành chuỗi cung ứng ở doanh nghiệp ngoài, có cùng dòng dịch vụ nhưng khác hệ sinh thái tuyển dụng.",
+      "experiences": [
+        {
+          "titleKey": "lm",
+          "companyKey": "l_out",
+          "products": [],
+          "startDate": "1997-01-01",
+          "endDate": "2010-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "l_out",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2011-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p49",
+      "fullName": "Hư Vân Phù",
+      "email": "sq-p49@example.test",
+      "province": "Hải Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1976-01-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 142,
+      "summary": "Từng làm tiếp thị tại tập đoàn kho vận, sau đó mới giữ chức giám đốc chuỗi cung ứng ở đơn vị khác.",
+      "experiences": [
+        {
+          "titleKey": "lm",
+          "companyKey": "l",
+          "products": [],
+          "startDate": "1998-01-01",
+          "endDate": "2006-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "l",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2007-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "l_out",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p50",
+      "fullName": "Hư Lựu Phù",
+      "email": "sq-p50@example.test",
+      "province": "Hải Phòng",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1980-02-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 136,
+      "summary": "Có kinh nghiệm bán dịch vụ kho trước khi điều hành chuỗi cung ứng cho một mảng triển khai phần mềm.",
+      "experiences": [
+        {
+          "titleKey": "lm",
+          "companyKey": "l",
+          "products": [],
+          "startDate": "2002-01-01",
+          "endDate": "2009-12-31"
+        },
+        {
+          "titleKey": "sd",
+          "companyKey": "s",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2010-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "l",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p51",
+      "fullName": "Hư Trúc Phù",
+      "email": "sq-p51@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1979-03-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 198,
+      "summary": "Từ quản lý CNTT qua trưởng khối nền tảng tới CTO, chịu trách nhiệm kiến trúc và ngân sách triển khai.",
+      "experiences": [
+        {
+          "titleKey": "tm",
+          "companyKey": "t_out",
+          "products": [
+            "ta"
+          ],
+          "startDate": "2001-01-01",
+          "endDate": "2008-12-31"
+        },
+        {
+          "titleKey": "th",
+          "companyKey": "t",
+          "products": [],
+          "startDate": "2009-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "td",
+          "companyKey": "t",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p52",
+      "fullName": "Hư Quế Phù",
+      "email": "sq-p52@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1975-04-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 192,
+      "summary": "Phó tổng giám đốc công nghệ trực tiếp quản lý sản phẩm doanh nghiệp, có phạm vi tương đương CTO.",
+      "experiences": [
+        {
+          "titleKey": "tm",
+          "companyKey": "t",
+          "products": [],
+          "startDate": "1997-01-01",
+          "endDate": "2010-12-31"
+        },
+        {
+          "titleKey": "te",
+          "companyKey": "t",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2011-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p53",
+      "fullName": "Hư Liễu Phù",
+      "email": "sq-p53@example.test",
+      "province": "Bắc Ninh",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1981-05-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 172,
+      "summary": "Lãnh đạo công nghệ công ty con sau nhiều năm quản lý hạ tầng, phụ trách triển khai hệ thống doanh nghiệp.",
+      "experiences": [
+        {
+          "titleKey": "tm",
+          "companyKey": "t",
+          "products": [],
+          "startDate": "2003-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "td",
+          "companyKey": "t_sub",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p54",
+      "fullName": "Hư Du Phù",
+      "email": "sq-p54@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1983-06-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 182,
+      "summary": "CTO đi lên từ quản trị ứng dụng, kinh nghiệm sản phẩm tập trung vào công cụ marketing khách hàng.",
+      "experiences": [
+        {
+          "titleKey": "tm",
+          "companyKey": "t",
+          "products": [],
+          "startDate": "2005-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "td",
+          "companyKey": "t",
+          "products": [
+            "ta"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p55",
+      "fullName": "Hư Trà Phù",
+      "email": "sq-p55@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1981-07-15"
+      },
+      "languages": [],
+      "salaryMillionVndPerMonth": 185,
+      "summary": "CTO có nền tảng triển khai phần mềm quản trị, chưa có thông tin ngôn ngữ được xác nhận.",
+      "experiences": [
+        {
+          "titleKey": "tm",
+          "companyKey": "t",
+          "products": [],
+          "startDate": "2003-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "td",
+          "companyKey": "t",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p56",
+      "fullName": "Hư Mai Phù",
+      "email": "sq-p56@example.test",
+      "province": "Đà Nẵng",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1977-08-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 195,
+      "summary": "Lãnh đạo công nghệ của nhà cung cấp độc lập, đã triển khai hệ thống cho nhiều đơn vị sản xuất.",
+      "experiences": [
+        {
+          "titleKey": "tm",
+          "companyKey": "t_out",
+          "products": [],
+          "startDate": "1999-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "td",
+          "companyKey": "t_out",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p57",
+      "fullName": "Hư Hạc Phù",
+      "email": "sq-p57@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1976-09-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 196,
+      "summary": "Từng điều hành logistics tại tập đoàn công nghệ rồi mới giữ vị trí CTO ở một nhà cung cấp bên ngoài.",
+      "experiences": [
+        {
+          "titleKey": "tm",
+          "companyKey": "t",
+          "products": [],
+          "startDate": "1998-01-01",
+          "endDate": "2006-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "t",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2007-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "td",
+          "companyKey": "t_out",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p58",
+      "fullName": "Hư Lam Phù",
+      "email": "sq-p58@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1980-10-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 188,
+      "summary": "Tiếp thị nền tảng quản trị trước khi đảm nhận CTO cho một dòng giải pháp quản lý khách hàng.",
+      "experiences": [
+        {
+          "titleKey": "tm",
+          "companyKey": "t",
+          "products": [],
+          "startDate": "2002-01-01",
+          "endDate": "2009-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2010-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "td",
+          "companyKey": "t",
+          "products": [
+            "ta"
+          ],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p59",
+      "fullName": "Hư Ngọc Phù",
+      "email": "sq-p59@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1980-11-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 132,
+      "summary": "Từ trưởng phòng nhân sự lên giám đốc nhân sự, có kinh nghiệm chuẩn hóa dịch vụ nhân sự thuê ngoài.",
+      "experiences": [
+        {
+          "titleKey": "hm",
+          "companyKey": "h_out",
+          "products": [
+            "ha"
+          ],
+          "startDate": "2002-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "hd",
+          "companyKey": "h",
+          "products": [
+            "hp"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p60",
+      "fullName": "Hư Sương Phù",
+      "email": "sq-p60@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1978-12-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 128,
+      "summary": "Giám đốc phát triển nhân tài quản lý đào tạo và kế nhiệm, chấp nhận được khi mở rộng phạm vi nhân sự.",
+      "experiences": [
+        {
+          "titleKey": "hm",
+          "companyKey": "h",
+          "products": [],
+          "startDate": "2000-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "he",
+          "companyKey": "h",
+          "products": [
+            "hp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p61",
+      "fullName": "Hư Vân Lộc",
+      "email": "sq-p61@example.test",
+      "province": "Bắc Ninh",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1982-01-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 112,
+      "summary": "Lãnh đạo nhân sự công ty con, quy mô lao động nhỏ và có kinh nghiệm cung cấp dịch vụ tuyển dụng.",
+      "experiences": [
+        {
+          "titleKey": "hm",
+          "companyKey": "h",
+          "products": [],
+          "startDate": "2004-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "hd",
+          "companyKey": "h_sub",
+          "products": [
+            "hp"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p62",
+      "fullName": "Hư Lựu Lộc",
+      "email": "sq-p62@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1984-02-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 118,
+      "summary": "Từ nhân sự tổng hợp lên giám đốc nhân sự mảng tính lương, chưa phụ trách bộ dịch vụ tuyển dụng.",
+      "experiences": [
+        {
+          "titleKey": "hm",
+          "companyKey": "h",
+          "products": [],
+          "startDate": "2006-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "hd",
+          "companyKey": "h",
+          "products": [
+            "ha"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p63",
+      "fullName": "Hư Trúc Lộc",
+      "email": "sq-p63@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1977-03-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 135,
+      "summary": "Đã làm tiếp thị trong tập đoàn trước khi nhận giám đốc nhân sự tại đơn vị độc lập.",
+      "experiences": [
+        {
+          "titleKey": "hm",
+          "companyKey": "h",
+          "products": [],
+          "startDate": "1999-01-01",
+          "endDate": "2007-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "h",
+          "products": [
+            "mp"
+          ],
+          "startDate": "2008-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "hd",
+          "companyKey": "h_out",
+          "products": [
+            "hp"
+          ],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p64",
+      "fullName": "Hư Quế Lộc",
+      "email": "sq-p64@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1981-04-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 126,
+      "summary": "Từng điều hành công nghệ cho dịch vụ nhân sự, sau đó chuyển sang giám đốc nhân sự của dự án ERP.",
+      "experiences": [
+        {
+          "titleKey": "hm",
+          "companyKey": "h",
+          "products": [],
+          "startDate": "2003-01-01",
+          "endDate": "2009-12-31"
+        },
+        {
+          "titleKey": "td",
+          "companyKey": "t",
+          "products": [
+            "hp"
+          ],
+          "startDate": "2010-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "hd",
+          "companyKey": "h",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p65",
+      "fullName": "Hư Liễu Lộc",
+      "email": "sq-p65@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1977-05-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 155,
+      "summary": "Từ quản lý đối tác lên giám đốc phát triển kinh doanh, đã mở kênh phân phối thiết bị đo.",
+      "experiences": [
+        {
+          "titleKey": "bm",
+          "companyKey": "b_out",
+          "products": [
+            "ba"
+          ],
+          "startDate": "1999-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "bd",
+          "companyKey": "b",
+          "products": [
+            "bp"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p66",
+      "fullName": "Hư Du Lộc",
+      "email": "sq-p66@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1980-06-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 145,
+      "summary": "Giám đốc quan hệ đối tác có trách nhiệm doanh thu và hợp đồng phân phối, phù hợp vai trò tương đương.",
+      "experiences": [
+        {
+          "titleKey": "bm",
+          "companyKey": "b",
+          "products": [],
+          "startDate": "2002-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "be",
+          "companyKey": "b",
+          "products": [
+            "bp"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p67",
+      "fullName": "Hư Trà Lộc",
+      "email": "sq-p67@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1984-07-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 128,
+      "summary": "Phát triển kinh doanh công ty con, kinh nghiệm trọng tâm là đàm phán với đại lý thiết bị y tế.",
+      "experiences": [
+        {
+          "titleKey": "bm",
+          "companyKey": "b",
+          "products": [],
+          "startDate": "2006-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "bd",
+          "companyKey": "b_sub",
+          "products": [
+            "bp"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p68",
+      "fullName": "Hư Mai Lộc",
+      "email": "sq-p68@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1975-08-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 152,
+      "summary": "Đi lên từ trưởng phòng đối tác tới lãnh đạo kinh doanh bộ thiết bị phụ trợ cùng lĩnh vực y tế.",
+      "experiences": [
+        {
+          "titleKey": "bm",
+          "companyKey": "b",
+          "products": [],
+          "startDate": "1997-01-01",
+          "endDate": "2010-12-31"
+        },
+        {
+          "titleKey": "bd",
+          "companyKey": "b",
+          "products": [
+            "ba"
+          ],
+          "startDate": "2011-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p69",
+      "fullName": "Hư Hạc Lộc",
+      "email": "sq-p69@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1976-09-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 158,
+      "summary": "Từng điều hành chuỗi cung ứng ở tập đoàn rồi làm phát triển kinh doanh thiết bị đo tại doanh nghiệp ngoài.",
+      "experiences": [
+        {
+          "titleKey": "bm",
+          "companyKey": "b",
+          "products": [],
+          "startDate": "1998-01-01",
+          "endDate": "2006-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "b",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2007-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "bd",
+          "companyKey": "b_out",
+          "products": [
+            "bp"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p70",
+      "fullName": "Hư Lam Lộc",
+      "email": "sq-p70@example.test",
+      "province": "Hà Nội",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1979-10-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 148,
+      "summary": "Kinh nghiệm thiết bị y tế nằm ở tiếp thị, vai trò phát triển kinh doanh sau đó thuộc phần mềm quản trị.",
+      "experiences": [
+        {
+          "titleKey": "bm",
+          "companyKey": "b",
+          "products": [],
+          "startDate": "2001-01-01",
+          "endDate": "2008-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "bp"
+          ],
+          "startDate": "2009-01-01",
+          "endDate": "2016-12-31"
+        },
+        {
+          "titleKey": "bd",
+          "companyKey": "b",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2017-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p71",
+      "fullName": "Hư Ngọc Lộc",
+      "email": "sq-p71@example.test",
+      "province": "Khánh Hòa",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1970-11-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 199,
+      "summary": "Từ quản lý vận hành lên trưởng khối rồi COO, từng chuẩn hóa chất lượng dịch vụ toàn chuỗi nghỉ dưỡng.",
+      "experiences": [
+        {
+          "titleKey": "om",
+          "companyKey": "o_out",
+          "products": [
+            "oa"
+          ],
+          "startDate": "1993-01-01",
+          "endDate": "2003-12-31"
+        },
+        {
+          "titleKey": "oh",
+          "companyKey": "o",
+          "products": [],
+          "startDate": "2004-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "od",
+          "companyKey": "o",
+          "products": [
+            "op"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p72",
+      "fullName": "Hư Sương Lộc",
+      "email": "sq-p72@example.test",
+      "province": "Ninh Thuận",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1976-12-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 186,
+      "summary": "Phó tổng giám đốc phụ trách vận hành nhiều khu nghỉ, có quyền ngân sách và nhân sự tương đương COO.",
+      "experiences": [
+        {
+          "titleKey": "om",
+          "companyKey": "o",
+          "products": [],
+          "startDate": "1998-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "oe",
+          "companyKey": "o",
+          "products": [
+            "op"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p73",
+      "fullName": "Hư Vân Vũ",
+      "email": "sq-p73@example.test",
+      "province": "Khánh Hòa",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1980-01-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 168,
+      "summary": "Điều hành công ty con sau thời gian quản lý vận hành, phạm vi nhỏ hơn chuỗi cấp tập đoàn.",
+      "experiences": [
+        {
+          "titleKey": "om",
+          "companyKey": "o",
+          "products": [],
+          "startDate": "2002-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "od",
+          "companyKey": "o_sub",
+          "products": [
+            "op"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p74",
+      "fullName": "Hư Lựu Vũ",
+      "email": "sq-p74@example.test",
+      "province": "Khánh Hòa",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1974-02-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 188,
+      "summary": "COO của mảng tuyến du lịch nghỉ dưỡng, chưa trực tiếp vận hành khu nghỉ cần tuyển.",
+      "experiences": [
+        {
+          "titleKey": "om",
+          "companyKey": "o",
+          "products": [],
+          "startDate": "1996-01-01",
+          "endDate": "2010-12-31"
+        },
+        {
+          "titleKey": "od",
+          "companyKey": "o",
+          "products": [
+            "oa"
+          ],
+          "startDate": "2011-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p75",
+      "fullName": "Hư Trúc Vũ",
+      "email": "sq-p75@example.test",
+      "province": "Khánh Hòa",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1972-03-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 194,
+      "summary": "Điều hành khu nghỉ tại doanh nghiệp độc lập, quen mô hình hợp đồng quản lý nhưng khác tập đoàn.",
+      "experiences": [
+        {
+          "titleKey": "om",
+          "companyKey": "o_out",
+          "products": [
+            "oa"
+          ],
+          "startDate": "1994-01-01",
+          "endDate": "2009-12-31"
+        },
+        {
+          "titleKey": "od",
+          "companyKey": "o_out",
+          "products": [
+            "op"
+          ],
+          "startDate": "2010-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p76",
+      "fullName": "Hư Quế Vũ",
+      "email": "sq-p76@example.test",
+      "province": "Khánh Hòa",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1971-04-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 197,
+      "summary": "Từ logistics trong tập đoàn chuyển sang COO ở chuỗi bên ngoài, kinh nghiệm đúng sản phẩm nằm ngoài công ty.",
+      "experiences": [
+        {
+          "titleKey": "om",
+          "companyKey": "o",
+          "products": [],
+          "startDate": "1993-01-01",
+          "endDate": "2003-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "o",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2004-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "od",
+          "companyKey": "o_out",
+          "products": [
+            "op"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p77",
+      "fullName": "Hư Liễu Vũ",
+      "email": "sq-p77@example.test",
+      "province": "Khánh Hòa",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1975-05-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 190,
+      "summary": "Có giai đoạn tiếp thị khu nghỉ trước khi làm COO cho một đơn vị triển khai nền tảng quản trị.",
+      "experiences": [
+        {
+          "titleKey": "om",
+          "companyKey": "o",
+          "products": [],
+          "startDate": "1997-01-01",
+          "endDate": "2005-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "op"
+          ],
+          "startDate": "2006-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "od",
+          "companyKey": "o",
+          "products": [
+            "tp"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p78",
+      "fullName": "Hư Du Vũ",
+      "email": "sq-p78@example.test",
+      "province": "Bà Rịa - Vũng Tàu",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1980-06-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 152,
+      "summary": "Từ quản lý kỹ thuật lên giám đốc R&D vật liệu mới, có kinh nghiệm đưa mẫu thử vào sản xuất hàng loạt.",
+      "experiences": [
+        {
+          "titleKey": "rm",
+          "companyKey": "r_out",
+          "products": [
+            "ra"
+          ],
+          "startDate": "2002-01-01",
+          "endDate": "2013-12-31"
+        },
+        {
+          "titleKey": "rd",
+          "companyKey": "r",
+          "products": [
+            "rp"
+          ],
+          "startDate": "2014-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p79",
+      "fullName": "Hư Trà Vũ",
+      "email": "sq-p79@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1978-07-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 148,
+      "summary": "Giám đốc kỹ thuật cải tiến phụ trách thiết kế và thương mại hóa vật liệu, phù hợp nhóm nghề tương đương.",
+      "experiences": [
+        {
+          "titleKey": "rm",
+          "companyKey": "r",
+          "products": [],
+          "startDate": "2000-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "re",
+          "companyKey": "r",
+          "products": [
+            "rp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p80",
+      "fullName": "Hư Mai Vũ",
+      "email": "sq-p80@example.test",
+      "province": "Bà Rịa - Vũng Tàu",
+      "basic": {
+        "gender": null,
+        "dateOfBirth": "1982-08-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 138,
+      "summary": "Điều hành nghiên cứu tại công ty con vật liệu, đã xây phòng thí nghiệm nhưng chưa khai giới tính.",
+      "experiences": [
+        {
+          "titleKey": "rm",
+          "companyKey": "r",
+          "products": [],
+          "startDate": "2004-01-01",
+          "endDate": "2014-12-31"
+        },
+        {
+          "titleKey": "rd",
+          "companyKey": "r_sub",
+          "products": [
+            "rp"
+          ],
+          "startDate": "2015-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p81",
+      "fullName": "Hư Hạc Vũ",
+      "email": "sq-p81@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1977-09-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 155,
+      "summary": "Giám đốc R&D sau nhiều năm quản lý kỹ thuật, chuyên tích trữ năng lượng thay vì vật liệu công nghiệp.",
+      "experiences": [
+        {
+          "titleKey": "rm",
+          "companyKey": "r",
+          "products": [],
+          "startDate": "1999-01-01",
+          "endDate": "2011-12-31"
+        },
+        {
+          "titleKey": "rd",
+          "companyKey": "r",
+          "products": [
+            "ra"
+          ],
+          "startDate": "2012-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p82",
+      "fullName": "Hư Lam Vũ",
+      "email": "sq-p82@example.test",
+      "province": "Hồ Chí Minh",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1979-10-15"
+      },
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "salaryMillionVndPerMonth": 158,
+      "summary": "Nghiên cứu vật liệu ở một doanh nghiệp độc lập, đã quản lý nhóm kỹ sư ứng dụng và thử nghiệm.",
+      "experiences": [
+        {
+          "titleKey": "rm",
+          "companyKey": "r_out",
+          "products": [
+            "ra"
+          ],
+          "startDate": "2001-01-01",
+          "endDate": "2012-12-31"
+        },
+        {
+          "titleKey": "rd",
+          "companyKey": "r_out",
+          "products": [
+            "rp"
+          ],
+          "startDate": "2013-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p83",
+      "fullName": "Hư Ngọc Vũ",
+      "email": "sq-p83@example.test",
+      "province": "Bình Dương",
+      "basic": {
+        "gender": "MALE",
+        "dateOfBirth": "1976-11-15"
+      },
+      "languages": [
+        "en"
+      ],
+      "salaryMillionVndPerMonth": 160,
+      "summary": "Từng điều hành chuỗi cung ứng của tập đoàn rồi mới nhận R&D tại đơn vị ngoài hệ thống.",
+      "experiences": [
+        {
+          "titleKey": "rm",
+          "companyKey": "r",
+          "products": [],
+          "startDate": "1998-01-01",
+          "endDate": "2006-12-31"
+        },
+        {
+          "titleKey": "ld",
+          "companyKey": "r",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2007-01-01",
+          "endDate": "2015-12-31"
+        },
+        {
+          "titleKey": "rd",
+          "companyKey": "r_out",
+          "products": [
+            "rp"
+          ],
+          "startDate": "2016-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "profileKey": "p84",
+      "fullName": "Hư Sương Vũ",
+      "email": "sq-p84@example.test",
+      "province": "Bà Rịa - Vũng Tàu",
+      "basic": {
+        "gender": "FEMALE",
+        "dateOfBirth": "1981-12-15"
+      },
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "salaryMillionVndPerMonth": 150,
+      "summary": "Kinh nghiệm vật liệu thuộc giai đoạn tiếp thị, còn R&D hiện phụ trách quy trình dịch vụ kho.",
+      "experiences": [
+        {
+          "titleKey": "rm",
+          "companyKey": "r",
+          "products": [],
+          "startDate": "2003-01-01",
+          "endDate": "2009-12-31"
+        },
+        {
+          "titleKey": "md",
+          "companyKey": "m",
+          "products": [
+            "rp"
+          ],
+          "startDate": "2010-01-01",
+          "endDate": "2017-12-31"
+        },
+        {
+          "titleKey": "rd",
+          "companyKey": "r",
+          "products": [
+            "lp"
+          ],
+          "startDate": "2018-01-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    }
+  ]
+}
