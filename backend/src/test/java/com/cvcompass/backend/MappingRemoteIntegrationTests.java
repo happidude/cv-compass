@@ -101,7 +101,7 @@ class MappingRemoteIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT current_database()", String.class))
                 .isEqualTo(DATABASE.databaseName());
         jdbc.execute(
-                "TRUNCATE \"CANDIDATE\".\"PROPOSALS\",\"CANDIDATE\".\"PUBLICATIONS\",\"CANDIDATE\".\"EXPERIENCES\",\"MAPPING\".\"RESULTS\",\"MAPPING\".\"ATTEMPTS\",\"MAPPING\".\"JOBS\"");
+                "TRUNCATE \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\",\"CANDIDATE\".\"SKILLS\",\"CANDIDATE\".\"EDUCATIONS\",\"CANDIDATE\".\"LANGUAGES\",\"CANDIDATE\".\"CERTIFICATES\",\"CANDIDATE\".\"PROPOSALS\",\"CANDIDATE\".\"PUBLICATIONS\",\"CANDIDATE\".\"EXPERIENCES\",\"MAPPING\".\"RESULTS\",\"MAPPING\".\"ATTEMPTS\",\"MAPPING\".\"JOBS\"");
         properties.setEnabled(true);
     }
 

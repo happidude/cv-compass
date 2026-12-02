@@ -54,6 +54,7 @@ class CatalogImportIntegrationTests {
                         jdbc.queryForList(
                                 "SELECT \"KIND\",count(*) AS count FROM \"CATALOG\".\"TAXONOMY_CODES\" WHERE \"ACTIVE\" GROUP BY \"KIND\" ORDER BY \"KIND\""))
                 .containsExactly(
+                        Map.of("KIND", "DOMAIN", "count", 27L),
                         Map.of("KIND", "FUNCTION", "count", 20L),
                         Map.of("KIND", "INDUSTRY", "count", 16L),
                         Map.of("KIND", "SCOPE", "count", 3L),
@@ -77,9 +78,9 @@ class CatalogImportIntegrationTests {
         assertThat(taxonomyRows()).containsExactlyElementsOf(before);
         assertThat(
                         jdbc.queryForList(
-                                "SELECT DISTINCT \"TAXONOMY_VERSION\" FROM \"CATALOG\".\"TAXONOMY_CODES\"",
+                                "SELECT DISTINCT \"TAXONOMY_VERSION\" FROM \"CATALOG\".\"TAXONOMY_CODES\" ORDER BY 1",
                                 String.class))
-                .containsExactly("cv-taxonomy/0");
+                .containsExactly("cv-taxonomy/0", "domain-v0");
     }
 
     @Test

@@ -3,9 +3,25 @@ package com.cvcompass.backend.catalog;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.text.Normalizer;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 class FoldTests {
+    @Test
+    void delegatesToSharedTextNormalizationForSyntheticValues() {
+        for (String value :
+                Arrays.asList(
+                        null,
+                        "",
+                        " \t\n",
+                        "Đám Mây Tổng Hợp",
+                        "\u00a0ĐỎ\u2003XANH",
+                        Normalizer.normalize("Kỹ Năng Mẫu", Normalizer.Form.NFD),
+                        "Cloud / AI 😀")) {
+            assertThat(Fold.fold(value)).isEqualTo(com.cvcompass.backend.text.Fold.fold(value));
+        }
+    }
+
     @Test
     void foldsVietnameseComposedAndDecomposedTextAndWhitespace() {
         assertThat(Fold.fold("Đặng Thị Ánh")).isEqualTo("dang thi anh");

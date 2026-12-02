@@ -31,6 +31,11 @@
 | [CATALOG.ALIASES](CATALOG.ALIASES.md) | 15 | Ánh xạ cách viết bí danh tới mục danh mục và hàng đợi chuẩn hóa; ENTRY_ID để trống khi bí danh đang chờ chuẩn hóa. | BASE TABLE |
 | [SEARCH.CANDIDATE_INDEX](SEARCH.CANDIDATE_INDEX.md) | 14 | Bản chỉ mục tìm kiếm tổng hợp theo ứng viên. | BASE TABLE |
 | [MAPPING.REMAP_RUNS](MAPPING.REMAP_RUNS.md) | 14 | Lượt chạy lại mapping theo phạm vi và cấu hình được chốt khi tạo. | BASE TABLE |
+| [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) | 18 | Sản phẩm gắn với từng vị trí kinh nghiệm của ứng viên. | BASE TABLE |
+| [CANDIDATE.SKILLS](CANDIDATE.SKILLS.md) | 12 | Kỹ năng của ứng viên theo từng tài liệu nguồn. | BASE TABLE |
+| [CANDIDATE.EDUCATIONS](CANDIDATE.EDUCATIONS.md) | 20 | Học vấn của ứng viên, giữ nguyên văn và độ chính xác ngày. | BASE TABLE |
+| [CANDIDATE.LANGUAGES](CANDIDATE.LANGUAGES.md) | 15 | Ngoại ngữ của ứng viên theo từng tài liệu nguồn. | BASE TABLE |
+| [CANDIDATE.CERTIFICATES](CANDIDATE.CERTIFICATES.md) | 14 | Chứng chỉ của ứng viên theo từng tài liệu nguồn. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -116,6 +121,23 @@ erDiagram
 "CATALOG.ALIASES" }o--|| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;ENTRY_ID#quot;, #quot;KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;) ON DELETE CASCADE"
 "SEARCH.CANDIDATE_INDEX" |o--|| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;) ON DELETE CASCADE"
 "MAPPING.REMAP_RUNS" }o--|| "MAPPING.CONFIGS" : "FOREIGN KEY (#quot;CONFIG_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;CONFIGS#quot;(#quot;ID#quot;)"
+"CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.EXPERIENCE_PRODUCTS" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.EXPERIENCE_PRODUCTS" }o--|| "CANDIDATE.EXPERIENCES" : "FOREIGN KEY (#quot;EXPERIENCE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;EXPERIENCES#quot;(#quot;ID#quot;)"
+"CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "CATALOG.TAXONOMY_CODES" : "FOREIGN KEY (#quot;DOMAIN_KIND#quot;, #quot;DOMAIN_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;TAXONOMY_CODES#quot;(#quot;KIND#quot;, #quot;CODE#quot;)"
+"CANDIDATE.SKILLS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.SKILLS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.SKILLS" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.EDUCATIONS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.EDUCATIONS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.EDUCATIONS" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.LANGUAGES" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.LANGUAGES" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.LANGUAGES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.CERTIFICATES" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.CERTIFICATES" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.CERTIFICATES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
 
 "public.event_publication" {
   uuid id
@@ -483,6 +505,95 @@ erDiagram
   timestamp_with_time_zone CREATED_AT
   timestamp_with_time_zone UPDATED_AT
   timestamp_with_time_zone FINISHED_AT
+}
+"CANDIDATE.EXPERIENCE_PRODUCTS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  uuid EXPERIENCE_ID FK
+  text NAME_RAW
+  text NAME_FOLDED
+  text CLIENT_RAW
+  text CLIENT_FOLDED
+  varchar_16_ DOMAIN_KIND FK
+  varchar_64_ DOMAIN_CODE FK
+  varchar_40_ DOMAIN_OTHER_LABEL
+}
+"CANDIDATE.SKILLS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text NAME_RAW
+  text NAME_FOLDED
+}
+"CANDIDATE.EDUCATIONS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text SCHOOL_RAW
+  text SCHOOL_FOLDED
+  text DEGREE_RAW
+  varchar_16_ DEGREE_LEVEL
+  text MAJOR_RAW
+  text MAJOR_FOLDED
+  date START_DATE
+  varchar_5_ START_PRECISION
+  date END_DATE
+  varchar_5_ END_PRECISION
+}
+"CANDIDATE.LANGUAGES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text LANGUAGE_RAW
+  text LANGUAGE_FOLDED
+  character_2_ LANGUAGE_CODE
+  text LEVEL_RAW
+  text LANGUAGE_KEY
+}
+"CANDIDATE.CERTIFICATES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text NAME_RAW
+  text NAME_FOLDED
+  text ISSUER_RAW
+  smallint YEAR
 }
 ```
 
