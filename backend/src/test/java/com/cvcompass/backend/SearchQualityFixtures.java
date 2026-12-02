@@ -1,11 +1,26 @@
 package com.cvcompass.backend;
 
+import com.cvcompass.backend.catalog.api.CatalogText;
 import java.io.IOException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import tools.jackson.databind.ObjectMapper;
 
 final class SearchQualityFixtures {
+    static final Set<String> INDUSTRY_DOMAINS =
+            Set.of(
+                    "FMCG",
+                    "FOOD_BEVERAGE",
+                    "LOGISTICS",
+                    "AGRICULTURE",
+                    "MANUFACTURING",
+                    "CONSTRUCTION_REAL_ESTATE");
+
     private SearchQualityFixtures() {}
 
     record Dataset(
@@ -52,6 +67,8 @@ final class SearchQualityFixtures {
     record Experience(
             String titleKey,
             String companyKey,
+            String titleRaw,
+            String companyRaw,
             List<String> products,
             String startDate,
             String endDate) {}
@@ -89,6 +106,7 @@ final class SearchQualityFixtures {
             String text,
             Criteria criteria,
             Map<String, Integer> relevant,
+            Map<String, String> excluded,
             List<String> crossTraps,
             String judgment) {}
 
@@ -109,13 +127,10 @@ final class SearchQualityFixtures {
     }
 
     static boolean titleMatches(Catalog catalog, Criteria criteria, Experience experience) {
-        var actual =
-                catalog.titles().stream()
-                        .filter(t -> t.key().equals(experience.titleKey()))
-                        .findFirst()
-                        .orElseThrow();
-        return criteria.titles().isEmpty()
-                || catalog.titles().stream()
+        if (criteria.titles().isEmpty()) return true;
+        var actual = title(catalog, experience);
+        return actual != null
+                && catalog.titles().stream()
                         .filter(t -> criteria.titles().contains(t.key()))
                         .anyMatch(
                                 t ->
@@ -127,12 +142,48 @@ final class SearchQualityFixtures {
                                                                                 ::contains)));
     }
 
+    static Title title(Catalog catalog, Experience experience) {
+        return catalog.titles().stream()
+                .filter(
+                        t ->
+                                experience.titleKey() != null
+                                        ? t.key().equals(experience.titleKey())
+                                        : rawMatches(experience.titleRaw(), t.name(), t.aliases()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    static Company company(Catalog catalog, Experience experience) {
+        return catalog.companies().stream()
+                .filter(
+                        c ->
+                                experience.companyKey() != null
+                                        ? c.key().equals(experience.companyKey())
+                                        : rawMatches(
+                                                experience.companyRaw(), c.name(), c.aliases()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static boolean rawMatches(String raw, String name, List<String> aliases) {
+        if (raw == null || raw.isBlank()) return false;
+        String folded = CatalogText.fold(raw);
+        return folded.equals(CatalogText.fold(name))
+                || aliases.stream().anyMatch(alias -> folded.equals(CatalogText.fold(alias)));
+    }
+
+    static boolean exactTitleMatches(Catalog catalog, Criteria criteria, Experience experience) {
+        var actual = title(catalog, experience);
+        return actual != null && criteria.titles().contains(actual.key());
+    }
+
     static boolean companyMatches(Catalog catalog, Criteria criteria, Experience experience) {
         return criteria.companies().isEmpty()
                 || criteria.companies().stream()
                         .anyMatch(
                                 c -> {
-                                    String key = experience.companyKey();
+                                    var actual = company(catalog, experience);
+                                    String key = actual == null ? null : actual.key();
                                     while (key != null) {
                                         if (key.equals(c.companyKey())) return true;
                                         if (!c.includeGroup()) return false;
@@ -154,7 +205,11 @@ final class SearchQualityFixtures {
     }
 
     static boolean domainMatches(Catalog catalog, Criteria criteria, Experience experience) {
+        var actualCompany = company(catalog, experience);
         return criteria.domains().isEmpty()
+                || (actualCompany != null
+                        && INDUSTRY_DOMAINS.contains(actualCompany.industryCode())
+                        && criteria.domains().contains(actualCompany.industryCode()))
                 || catalog.products().stream()
                         .filter(product -> experience.products().contains(product.key()))
                         .anyMatch(
@@ -162,5 +217,58 @@ final class SearchQualityFixtures {
                                         product.domainCode() != null
                                                 && criteria.domains()
                                                         .contains(product.domainCode()));
+    }
+
+    static Question question(List<Question> questions, String id) {
+        return questions.stream().filter(q -> q.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    // Every engine uses these same ten load orders, independent of its ranking implementation.
+    static <T> List<T> permutation(List<T> values, long seed) {
+        var result = new ArrayList<>(values);
+        Collections.shuffle(result, new Random(seed));
+        return List.copyOf(result);
+    }
+
+    static boolean filtersAllow(Criteria criteria, Profile profile) {
+        if (!criteria.provinces().isEmpty()
+                && profile.province() != null
+                && !criteria.provinces().contains(profile.province())) return false;
+        if (criteria.gender() != null
+                && profile.basic().gender() != null
+                && !criteria.gender().equals(profile.basic().gender())) return false;
+        if (criteria.birthYear() != null && profile.basic().dateOfBirth() != null) {
+            int year = LocalDate.parse(profile.basic().dateOfBirth()).getYear();
+            if (year < criteria.birthYear().from() || year > criteria.birthYear().to())
+                return false;
+        }
+        return profile.languages().isEmpty()
+                || profile.languages().containsAll(criteria.languages());
+    }
+
+    static boolean positionMatches(Catalog catalog, Criteria criteria, Experience experience) {
+        return titleMatches(catalog, criteria, experience)
+                && companyMatches(catalog, criteria, experience)
+                && productMatches(criteria, experience)
+                && domainMatches(catalog, criteria, experience);
+    }
+
+    static Set<String> crossTraps(Dataset dataset, Question question) {
+        var criteria = question.criteria();
+        return dataset.profiles().stream()
+                .filter(p -> !question.relevant().containsKey(p.profileKey()))
+                .filter(p -> structuralCrossTrap(dataset.catalog(), criteria, p))
+                .map(Profile::profileKey)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    static boolean structuralCrossTrap(Catalog catalog, Criteria criteria, Profile profile) {
+        var positions = profile.experiences();
+        return filtersAllow(criteria, profile)
+                && positions.stream().anyMatch(e -> titleMatches(catalog, criteria, e))
+                && positions.stream().anyMatch(e -> companyMatches(catalog, criteria, e))
+                && positions.stream().anyMatch(e -> productMatches(criteria, e))
+                && positions.stream().anyMatch(e -> domainMatches(catalog, criteria, e))
+                && positions.stream().noneMatch(e -> positionMatches(catalog, criteria, e));
     }
 }

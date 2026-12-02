@@ -9,20 +9,48 @@ import tools.jackson.databind.ObjectMapper;
 
 class SearchQualityD4aQueryTests {
     @Test
+    void onlyTheSixIdenticalDomainCodesAreSentAsIndustry() throws Exception {
+        var catalog = SearchQualityFixtures.dataset(new ObjectMapper()).catalog();
+        for (String code : SearchQualityFixtures.INDUSTRY_DOMAINS) {
+            var domainOnly = criteria(List.of(), List.of(), List.of(), List.of(code));
+            assertThat(SearchQualityD4aQuery.from(catalog, Map.of(), domainOnly))
+                    .isEqualTo("industry=" + code + "&limit=30");
+            var withTitle = criteria(List.of("sd", "bd"), List.of(), List.of(), List.of(code));
+            assertThat(
+                            java.net.URLDecoder.decode(
+                                    SearchQualityD4aQuery.from(catalog, Map.of(), withTitle),
+                                    java.nio.charset.StandardCharsets.UTF_8))
+                    .isEqualTo("title=Giám đốc kinh doanh FMCG&industry=" + code + "&limit=30");
+        }
+        for (String code : List.of("OTHER", "ERP", "PHARMA_MEDICAL")) {
+            assertThat(
+                            SearchQualityD4aQuery.from(
+                                    catalog,
+                                    Map.of(),
+                                    criteria(List.of("sd"), List.of(), List.of(), List.of(code))))
+                    .doesNotContain("industry=", "q=");
+        }
+    }
+
+    @Test
     void structuredFiltersDoNotSendProductsAsAnAdditionalAndCondition() throws Exception {
         var json = new ObjectMapper();
         var catalog = SearchQualityFixtures.dataset(json).catalog();
         var questions = SearchQualityFixtures.questions(json);
         String query =
                 SearchQualityD4aQuery.from(
-                        catalog, Map.of("s", 101L), questions.get(20).criteria());
+                        catalog,
+                        Map.of("s", 101L),
+                        SearchQualityFixtures.question(questions, "SQ21").criteria());
         assertThat(query)
                 .startsWith("title=")
                 .contains("&companyId=101", "&limit=30")
                 .doesNotContain("q=");
         assertThat(query.split("&province=", -1).length - 1).isEqualTo(3);
-        assertThat(questions.get(20).criteria().d4aSupported()).isFalse();
-        assertThat(questions.getFirst().criteria().d4aSupported()).isTrue();
+        assertThat(SearchQualityFixtures.question(questions, "SQ21").criteria().d4aSupported())
+                .isFalse();
+        assertThat(SearchQualityFixtures.question(questions, "SQ01").criteria().d4aSupported())
+                .isTrue();
     }
 
     @Test

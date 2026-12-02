@@ -32,16 +32,18 @@
       "p10": 2,
       "p11": 2,
       "p02": 1,
-      "p03": 1
+      "p03": 1,
+      "p12": 1
     },
     "crossTraps": [
       "p09"
     ],
-    "judgment": "Ưu tiên người đã chịu doanh số toàn quốc trong hệ thống, chấp nhận giám đốc bán hàng tương đương và phạm vi công ty con."
+    "judgment": "Ưu tiên người đã chịu doanh số toàn quốc trong hệ thống, chấp nhận giám đốc bán hàng tương đương và phạm vi công ty con. p12: Trưởng khối bán hàng đủ gần giám đốc doanh số để gọi xác minh. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ02",
-    "text": "CFO - FHC Group - toàn quốc, gồm công ty con.",
+    "text": "CFO - Synthetic S0b f Fictional Organization - toàn quốc, gồm công ty con.",
     "criteria": {
       "titles": [
         "fd"
@@ -66,12 +68,15 @@
       "p21": 2,
       "p14": 1,
       "p15": 1,
-      "p42": 2
+      "p42": 2,
+      "p19": 1
     },
     "crossTraps": [
-      "p20"
+      "p20",
+      "p22"
     ],
-    "judgment": "Cần quyền điều hành vốn ở cấp công ty; trưởng khối kiểm soát chưa đủ, còn phó tổng tài chính và CFO công ty con có thể giới thiệu."
+    "judgment": "Cần quyền điều hành vốn ở cấp công ty; trưởng khối kiểm soát cần xác minh phạm vi vốn, còn phó tổng tài chính và CFO công ty con có thể giới thiệu. p19: Trưởng khối tài chính có phạm vi gần CFO, chấp nhận bước lên vai trò.",
+    "excluded": {}
   },
   {
     "id": "SQ03",
@@ -102,12 +107,14 @@
       "p26": 2,
       "p27": 2,
       "p31": 2,
-      "p25": 1
+      "p25": 1,
+      "p29": 1
     },
     "crossTraps": [
       "p30"
     ],
-    "judgment": "Chọn người đã thực sự điều hành nhà máy trong địa bàn tỉnh cũ của TP Hồ Chí Minh, chưa mở sang Đồng Nai."
+    "judgment": "Chọn người đã thực sự điều hành nhà máy trong địa bàn tỉnh cũ của TP Hồ Chí Minh, chưa mở sang Đồng Nai. p29: Trưởng khối sản xuất đáng gọi cho giám đốc nhà máy. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ04",
@@ -138,12 +145,15 @@
       "p37": 2,
       "p41": 2,
       "p42": 2,
-      "p34": 1
+      "p34": 1,
+      "p39": 1
     },
     "crossTraps": [
+      "p32",
       "p40"
     ],
-    "judgment": "Khách chỉ nhận kinh nghiệm tại pháp nhân mẹ, coi trưởng khối thương hiệu cùng cấp là phương án dự phòng."
+    "judgment": "Khách chỉ nhận kinh nghiệm tại pháp nhân mẹ, coi trưởng khối thương hiệu cùng cấp là phương án dự phòng. p39: Giám đốc marketing đủ gần Head of Marketing dù taxonomy khác cấp. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ05",
@@ -173,14 +183,15 @@
       "p44": 1
     },
     "crossTraps": [
-      "p49",
-      "p45"
+      "p45",
+      "p49"
     ],
-    "judgment": "Phải từng giữ quyền chuỗi cung ứng ở công ty mẹ, giám đốc logistics được cân nhắc nhưng kinh nghiệm tiếp thị không thay thế."
+    "judgment": "Phải từng giữ quyền chuỗi cung ứng ở công ty mẹ, giám đốc logistics được cân nhắc nhưng kinh nghiệm tiếp thị không thay thế.",
+    "excluded": {}
   },
   {
     "id": "SQ06",
-    "text": "CTO - THC Group - Hà Nội - gồm công ty con.",
+    "text": "CTO - Synthetic S0b t Fictional Organization - Hà Nội - gồm công ty con.",
     "criteria": {
       "titles": [
         "td"
@@ -211,7 +222,8 @@
     "crossTraps": [
       "p57"
     ],
-    "judgment": "Cần người điều hành công nghệ tại Hà Nội, phó tổng công nghệ cùng quyền hạn là lựa chọn tương đương."
+    "judgment": "Cần người điều hành công nghệ tại Hà Nội, phó tổng công nghệ cùng quyền hạn là lựa chọn tương đương. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ07",
@@ -242,10 +254,13 @@
       "p09": 2,
       "p10": 2,
       "p11": 2,
-      "p02": 1
+      "p02": 1,
+      "p12": 1,
+      "p08": 1
     },
     "crossTraps": [],
-    "judgment": "Với tìm kiếm địa bàn rộng, người từng bán hàng đúng cấp ở công ty ngoài vẫn đáng giới thiệu dù có công việc khác trong hệ thống."
+    "judgment": "Với tìm kiếm địa bàn rộng, người từng bán hàng đúng cấp ở công ty ngoài vẫn đáng giới thiệu dù có công việc khác trong hệ thống. p12: Trưởng khối bán hàng đủ gần giám đốc doanh số để gọi xác minh. Không hạ nhãn vì công ty con. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ08",
@@ -270,10 +285,14 @@
       "p17": 2,
       "p20": 2,
       "p21": 2,
-      "p14": 1
+      "p14": 1,
+      "p19": 1,
+      "p22": 2,
+      "p18": 1
     },
     "crossTraps": [],
-    "judgment": "Đây là danh sách CFO tại địa bàn, không yêu cầu sản phẩm nên kinh nghiệm phần mềm hay thực phẩm đều phù hợp."
+    "judgment": "Đây là danh sách CFO tại địa bàn, không yêu cầu sản phẩm nên kinh nghiệm phần mềm hay thực phẩm đều phù hợp. p19: Trưởng khối tài chính có phạm vi gần CFO, chấp nhận bước lên vai trò. Không hạ nhãn vì công ty con. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ09",
@@ -296,12 +315,14 @@
       "p23": 2,
       "p25": 2,
       "p27": 2,
-      "p28": 2,
       "p30": 2,
-      "p31": 2
+      "p31": 2,
+      "p29": 1,
+      "p28": 1
     },
     "crossTraps": [],
-    "judgment": "Khách muốn người ở đúng tỉnh cũ, chấp nhận cả nhà máy độc lập và công ty con nhưng chưa nhận trưởng khối sản xuất."
+    "judgment": "Khách muốn người ở đúng tỉnh cũ, chấp nhận cả nhà máy độc lập và công ty con và cân nhắc trưởng khối sản xuất đủ phạm vi. p29: Trưởng khối sản xuất đáng gọi cho giám đốc nhà máy. Không hạ nhãn vì công ty con. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ10",
@@ -329,10 +350,14 @@
       "p40": 2,
       "p41": 2,
       "p42": 2,
-      "p34": 1
+      "p34": 1,
+      "p39": 1,
+      "p32": 2,
+      "p38": 1
     },
     "crossTraps": [],
-    "judgment": "Chỉ xét phạm vi trưởng khối tiếp thị tại địa bàn, giám đốc marketing khác cấp không mặc nhiên là kết quả tương đương."
+    "judgment": "p32 có vai trò Head of Marketing tại Đồng Nai nên nhãn 2 dù công ty ngoài; p39 là giám đốc marketing đáng gọi ở nhãn 1; p38 chưa khai tỉnh nên nhãn 1. Không hạ nhãn vì công ty con.",
+    "excluded": {}
   },
   {
     "id": "SQ11",
@@ -353,20 +378,24 @@
       "languages": []
     },
     "relevant": {
-      "p01": 2,
-      "p04": 2,
-      "p05": 2,
-      "p06": 2,
-      "p08": 2,
       "p09": 2,
-      "p02": 1,
-      "p03": 1
+      "p04": 1,
+      "p05": 1,
+      "p06": 1,
+      "p08": 1,
+      "p03": 2,
+      "p02": 2,
+      "p12": 1,
+      "p01": 2
     },
     "crossTraps": [
       "p10",
       "p11"
     ],
-    "judgment": "Cần kinh nghiệm thương mại đúng dòng bột giặt trong cùng nhiệm vụ, không ghép kinh nghiệm tiếp thị cũ sang vai trò bán hàng mới."
+    "judgment": "Cần kinh nghiệm thương mại đúng dòng bột giặt trong cùng nhiệm vụ, không ghép kinh nghiệm tiếp thị cũ sang vai trò bán hàng mới. p12: Trưởng khối bán hàng đủ gần giám đốc doanh số để gọi xác minh. Không hạ nhãn vì công ty con.",
+    "excluded": {
+      "p07": "Hồ sơ tập trung dòng chất tẩy rửa phụ trợ, không phải bột giặt cần tuyển."
+    }
   },
   {
     "id": "SQ12",
@@ -386,18 +415,22 @@
       "languages": []
     },
     "relevant": {
-      "p13": 2,
-      "p16": 2,
-      "p17": 2,
-      "p18": 2,
       "p20": 2,
-      "p14": 1,
-      "p15": 1
+      "p14": 2,
+      "p15": 1,
+      "p16": 1,
+      "p17": 1,
+      "p18": 1,
+      "p19": 1,
+      "p21": 1,
+      "p42": 1,
+      "p13": 2
     },
     "crossTraps": [
-      "p21"
+      "p22"
     ],
-    "judgment": "Với tiêu chí lĩnh vực rộng, CFO ngũ cốc cũng phù hợp, còn đồ uống ở giai đoạn làm tiếp thị không chứng minh tài chính ngành này."
+    "judgment": "CFO ngành thực phẩm có thể phụ trách đồ uống hoặc ngũ cốc. p13/p14/p20 có bằng chứng phù hợp nhất; p19 là trưởng khối tài chính đáng gọi để xác minh phạm vi vốn. p21/p42 có vai trò tài chính tại công ty ngành thực phẩm nhưng sản phẩm domain khác nên nhãn 1; p22 mới là bẫy chéo.",
+    "excluded": {}
   },
   {
     "id": "SQ13",
@@ -417,18 +450,21 @@
       "languages": []
     },
     "relevant": {
-      "p23": 2,
-      "p27": 2,
-      "p28": 2,
       "p30": 2,
       "p24": 1,
-      "p25": 1
+      "p27": 1,
+      "p28": 1,
+      "p25": 1,
+      "p29": 1,
+      "p23": 2
     },
     "crossTraps": [
-      "p31",
-      "p32"
+      "p31"
     ],
-    "judgment": "Chấp nhận giám đốc sản xuất cùng cấp và nhà máy ngoài hệ thống khi sản phẩm đúng ngay tại nhiệm vụ điều hành."
+    "judgment": "Chấp nhận giám đốc sản xuất cùng cấp và nhà máy ngoài hệ thống khi sản phẩm đúng ngay tại nhiệm vụ điều hành. p29: Trưởng khối sản xuất đáng gọi cho giám đốc nhà máy. Không hạ nhãn vì công ty con.",
+    "excluded": {
+      "p26": "Hồ sơ nêu rõ không có kinh nghiệm dòng cách âm."
+    }
   },
   {
     "id": "SQ14",
@@ -448,22 +484,33 @@
       "languages": []
     },
     "relevant": {
-      "p33": 2,
-      "p37": 2,
-      "p38": 2,
       "p40": 2,
-      "p34": 1,
-      "p35": 1,
+      "p34": 2,
       "p10": 2,
       "p11": 2,
       "p49": 2,
-      "p63": 2
+      "p63": 2,
+      "p35": 1,
+      "p37": 1,
+      "p38": 1,
+      "p39": 1,
+      "p21": 1,
+      "p31": 1,
+      "p41": 1,
+      "p42": 1,
+      "p58": 1,
+      "p70": 1,
+      "p77": 1,
+      "p84": 1,
+      "p33": 2
     },
     "crossTraps": [
-      "p41",
-      "p42"
+      "p32"
     ],
-    "judgment": "Cần marketing hàng tiêu dùng ở cấp trưởng khối, không lấy kinh nghiệm bán hàng hoặc tài chính ngành này bù cho marketing ngành khác."
+    "judgment": "p33/p34/p40 có trách nhiệm marketing hàng tiêu dùng phù hợp; p39 là giám đốc marketing đáng gọi ở nhãn 1 dù khác cấp. p21/p31/p41/p42/p58/p70/p77/p84 khớp ngành FMCG ngay ở vai trò marketing nhưng sản phẩm domain khác nên nhãn 1. p32 là bẫy chéo thật. Không hạ nhãn vì công ty con. p36 bị loại vì summary phủ định kinh nghiệm hàng tiêu dùng.",
+    "excluded": {
+      "p36": "Summary nêu rõ chưa phụ trách hàng tiêu dùng; lời phủ định cụ thể mạnh hơn mã ngành công ty."
+    }
   },
   {
     "id": "SQ15",
@@ -486,16 +533,20 @@
       "languages": []
     },
     "relevant": {
-      "p43": 2,
-      "p47": 2,
       "p49": 2,
-      "p44": 1,
-      "p45": 1
+      "p43": 1,
+      "p47": 1,
+      "p45": 2,
+      "p44": 2,
+      "p48": 1
     },
     "crossTraps": [
       "p50"
     ],
-    "judgment": "Tập trung địa bàn Hải Phòng mới và kinh nghiệm điều hành kho, chấp nhận giám đốc logistics hoặc công ty con nhưng không ghép nhiệm vụ bán hàng cũ."
+    "judgment": "Tập trung địa bàn Hải Phòng mới và kinh nghiệm điều hành kho, chấp nhận giám đốc logistics hoặc công ty con nhưng không ghép nhiệm vụ bán hàng cũ. Không hạ nhãn vì công ty con. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {
+      "p46": "Hồ sơ nêu rõ chưa nhận mảng kho thuê."
+    }
   },
   {
     "id": "SQ16",
@@ -515,18 +566,21 @@
       "languages": []
     },
     "relevant": {
-      "p51": 2,
-      "p55": 2,
-      "p56": 2,
       "p57": 2,
-      "p52": 1,
-      "p53": 1
+      "p55": 1,
+      "p56": 1,
+      "p53": 1,
+      "p52": 2,
+      "p51": 2
     },
     "crossTraps": [
       "p58",
       "p64"
     ],
-    "judgment": "Cần quyền công nghệ đối với hệ thống ERP, kinh nghiệm tiếp thị ERP trước khi làm CTO dòng CRM chưa đáp ứng."
+    "judgment": "Cần quyền công nghệ đối với hệ thống ERP, kinh nghiệm tiếp thị ERP trước khi làm CTO dòng CRM chưa đáp ứng. Không hạ nhãn vì công ty con.",
+    "excluded": {
+      "p54": "Sản phẩm của CTO là công cụ marketing khách hàng, không phải ERP."
+    }
   },
   {
     "id": "SQ17",
@@ -546,15 +600,17 @@
       "languages": []
     },
     "relevant": {
-      "p59": 2,
       "p63": 2,
-      "p60": 1,
-      "p61": 1
+      "p61": 1,
+      "p60": 2,
+      "p62": 1,
+      "p59": 2
     },
     "crossTraps": [
       "p64"
     ],
-    "judgment": "Chấp nhận lãnh đạo phát triển nhân tài cùng cấp khi đã phụ trách bộ dịch vụ, không ghép sản phẩm của thời làm công nghệ."
+    "judgment": "Chấp nhận lãnh đạo phát triển nhân tài cùng cấp khi đã phụ trách bộ dịch vụ, không ghép sản phẩm của thời làm công nghệ. p62: Head of People có thể bước lên giám đốc nhân sự. Không hạ nhãn vì công ty con.",
+    "excluded": {}
   },
   {
     "id": "SQ18",
@@ -574,16 +630,17 @@
       "languages": []
     },
     "relevant": {
-      "p65": 2,
-      "p68": 2,
       "p69": 2,
-      "p66": 1,
-      "p67": 1
+      "p67": 1,
+      "p66": 2,
+      "p68": 1,
+      "p65": 2
     },
     "crossTraps": [
       "p70"
     ],
-    "judgment": "Mở cả thiết bị phụ trợ cùng lĩnh vực nhưng yêu cầu domain xuất hiện tại vai trò phát triển kinh doanh hoặc đối tác tương đương."
+    "judgment": "Mở cả thiết bị phụ trợ cùng lĩnh vực nhưng yêu cầu domain xuất hiện tại vai trò phát triển kinh doanh hoặc đối tác tương đương. p68: Head of Business Development đáng gọi cho giám đốc phát triển kinh doanh. Không hạ nhãn vì công ty con.",
+    "excluded": {}
   },
   {
     "id": "SQ19",
@@ -601,20 +658,17 @@
       "languages": []
     },
     "relevant": {
-      "p01": 2,
-      "p04": 2,
-      "p05": 2,
-      "p06": 2,
-      "p08": 2,
       "p09": 2,
       "p10": 2,
       "p11": 2,
-      "p02": 1,
-      "p03": 1,
-      "p12": 1
+      "p02": 2,
+      "p12": 1,
+      "p03": 2,
+      "p01": 2
     },
     "crossTraps": [],
-    "judgment": "Khi chỉ hỏi sản phẩm, kinh nghiệm tiếp thị cũng có ích; hồ sơ trưởng khối mới và phạm vi công ty con nên xếp phương án phụ."
+    "judgment": "Khi chỉ hỏi sản phẩm, kinh nghiệm tiếp thị cũng có ích; hồ sơ công ty con đúng sản phẩm được nhãn 2, trưởng khối mới cần xác minh độ sâu kinh nghiệm. p12: Trưởng khối bán hàng đủ gần giám đốc doanh số để gọi xác minh. Không hạ nhãn vì công ty con.",
+    "excluded": {}
   },
   {
     "id": "SQ20",
@@ -635,16 +689,16 @@
     },
     "relevant": {
       "p21": 2,
-      "p51": 2,
-      "p55": 2,
       "p57": 2,
       "p64": 2,
       "p70": 2,
-      "p52": 1,
-      "p58": 1
+      "p58": 1,
+      "p52": 2,
+      "p51": 2
     },
     "crossTraps": [],
-    "judgment": "Danh sách thăm dò ERP bao gồm tài chính, nhân sự và thương mại, nhưng tiếp thị đơn thuần cần xác minh độ sâu triển khai."
+    "judgment": "Danh sách thăm dò ERP bao gồm tài chính, nhân sự và thương mại, nhưng tiếp thị đơn thuần cần xác minh độ sâu triển khai. Không hạ nhãn vì công ty con. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ21",
@@ -673,19 +727,23 @@
       "languages": []
     },
     "relevant": {
-      "p01": 2,
-      "p04": 2,
-      "p05": 2,
-      "p06": 2,
-      "p02": 1,
-      "p03": 1
+      "p03": 1,
+      "p04": 1,
+      "p05": 1,
+      "p06": 1,
+      "p12": 1,
+      "p02": 2,
+      "p01": 2
     },
     "crossTraps": [
       "p09",
       "p10",
       "p11"
     ],
-    "judgment": "Đây là shortlist bán đúng sản phẩm trong hệ thống tại địa bàn; mỗi tiêu chí phải gắn với cùng nhiệm vụ kinh doanh."
+    "judgment": "Đây là shortlist bán đúng sản phẩm trong hệ thống tại địa bàn; mỗi tiêu chí phải gắn với cùng nhiệm vụ kinh doanh. p12: Trưởng khối bán hàng đủ gần giám đốc doanh số để gọi xác minh. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {
+      "p07": "Hồ sơ tập trung dòng chất tẩy rửa phụ trợ, không phải bột giặt cần tuyển."
+    }
   },
   {
     "id": "SQ22",
@@ -712,15 +770,19 @@
       "languages": []
     },
     "relevant": {
-      "p13": 2,
-      "p17": 2,
-      "p14": 1
+      "p17": 1,
+      "p19": 1,
+      "p14": 2,
+      "p13": 2
     },
     "crossTraps": [
       "p20",
       "p21"
     ],
-    "judgment": "Ưu tiên tài chính cấp điều hành mảng nước quả, chưa nhận CFO ngũ cốc hoặc người chỉ tiếp thị nước quả ở công ty khác."
+    "judgment": "Ưu tiên tài chính cấp điều hành mảng nước quả, chưa nhận CFO ngũ cốc hoặc người chỉ tiếp thị nước quả ở công ty khác. p19: Trưởng khối tài chính có phạm vi gần CFO, chấp nhận bước lên vai trò. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {
+      "p16": "Hồ sơ nêu rõ chỉ làm ngũ cốc, chưa tham gia nước quả."
+    }
   },
   {
     "id": "SQ23",
@@ -750,16 +812,19 @@
       "languages": []
     },
     "relevant": {
-      "p23": 2,
-      "p27": 2,
-      "p25": 1
+      "p25": 1,
+      "p27": 1,
+      "p29": 1,
+      "p23": 2
     },
     "crossTraps": [
       "p30",
-      "p31",
-      "p32"
+      "p31"
     ],
-    "judgment": "Mở vai trò R&D nhưng vẫn phải đúng sản phẩm và đúng công ty trong một vị trí, không ghép R&D ở tập đoàn vật liệu khác."
+    "judgment": "Mở vai trò R&D nhưng vẫn phải đúng sản phẩm và đúng công ty trong một vị trí, không ghép R&D ở tập đoàn vật liệu khác. p29: Trưởng khối sản xuất đáng gọi cho giám đốc nhà máy. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {
+      "p26": "Hồ sơ nêu rõ không có kinh nghiệm dòng cách âm."
+    }
   },
   {
     "id": "SQ24",
@@ -787,17 +852,22 @@
       "languages": []
     },
     "relevant": {
-      "p33": 2,
-      "p37": 2,
-      "p34": 1,
-      "p35": 1
+      "p35": 1,
+      "p37": 1,
+      "p39": 1,
+      "p34": 2,
+      "p33": 2
     },
     "crossTraps": [
+      "p32",
       "p40",
       "p41",
       "p42"
     ],
-    "judgment": "Cần người đã điều hành tiếp thị đúng dòng chăm sóc tóc trong hệ thống, trưởng khối thương hiệu là lựa chọn tương đương có chủ đích."
+    "judgment": "Cần người đã điều hành tiếp thị đúng dòng chăm sóc tóc trong hệ thống, trưởng khối thương hiệu là lựa chọn tương đương có chủ đích. p39: Giám đốc marketing đủ gần Head of Marketing dù taxonomy khác cấp. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {
+      "p36": "Hồ sơ nêu rõ chỉ làm thương mại điện tử, chưa phụ trách hàng tiêu dùng/chăm sóc tóc."
+    }
   },
   {
     "id": "SQ25",
@@ -825,16 +895,19 @@
       "languages": []
     },
     "relevant": {
-      "p43": 2,
-      "p47": 2,
-      "p44": 1,
-      "p45": 1
+      "p43": 1,
+      "p45": 1,
+      "p47": 1,
+      "p44": 2
     },
     "crossTraps": [
       "p49",
       "p50"
     ],
-    "judgment": "Địa chỉ Hải Dương cũ vẫn phù hợp địa bàn Hải Phòng mới, nhưng kinh nghiệm bán kho và điều hành phần mềm phải tách biệt."
+    "judgment": "Địa chỉ Hải Dương cũ vẫn phù hợp địa bàn Hải Phòng mới, nhưng kinh nghiệm bán kho và điều hành phần mềm phải tách biệt. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {
+      "p46": "Hồ sơ nêu rõ chưa nhận mảng kho thuê."
+    }
   },
   {
     "id": "SQ26",
@@ -861,16 +934,19 @@
       "languages": []
     },
     "relevant": {
-      "p51": 2,
-      "p55": 2,
-      "p52": 1
+      "p55": 1,
+      "p52": 2,
+      "p51": 2
     },
     "crossTraps": [
       "p57",
       "p58",
       "p64"
     ],
-    "judgment": "Chỉ chọn người chịu trách nhiệm công nghệ đúng nền tảng ở tập đoàn, phó tổng công nghệ được nhận ở mức tương đương."
+    "judgment": "Chỉ chọn người chịu trách nhiệm công nghệ đúng nền tảng ở tập đoàn, phó tổng công nghệ được nhận ở mức tương đương. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {
+      "p54": "Sản phẩm của CTO là công cụ marketing khách hàng, không phải nền tảng ERP."
+    }
   },
   {
     "id": "SQ27",
@@ -897,14 +973,16 @@
       "languages": []
     },
     "relevant": {
-      "p59": 2,
-      "p60": 1
+      "p62": 1,
+      "p60": 2,
+      "p59": 2
     },
     "crossTraps": [
       "p63",
       "p64"
     ],
-    "judgment": "Hai hồ sơ sát yêu cầu tại Hà Nội là nhân sự và phát triển nhân tài, còn hai hồ sơ khác ghép nhầm công ty hoặc sản phẩm."
+    "judgment": "Các hồ sơ sát yêu cầu tại Hà Nội gồm nhân sự, phát triển nhân tài và Head of People, còn hai hồ sơ khác ghép nhầm công ty hoặc sản phẩm. p62: Head of People có thể bước lên giám đốc nhân sự. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ28",
@@ -931,15 +1009,17 @@
       "languages": []
     },
     "relevant": {
-      "p65": 2,
-      "p66": 1,
-      "p67": 1
+      "p67": 1,
+      "p68": 1,
+      "p66": 2,
+      "p65": 2
     },
     "crossTraps": [
       "p69",
       "p70"
     ],
-    "judgment": "Cần phát triển kênh cho đúng máy đo trong hệ thống, đối tác cùng cấp và công ty con là lựa chọn phụ."
+    "judgment": "Cần phát triển kênh cho đúng máy đo trong hệ thống, đối tác cùng cấp và công ty con là lựa chọn phụ. p68: Head of Business Development đáng gọi cho giám đốc phát triển kinh doanh. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ29",
@@ -975,7 +1055,8 @@
       "p76",
       "p77"
     ],
-    "judgment": "Ưu tiên người vận hành trực tiếp khu nghỉ, chấp nhận phó tổng vận hành hoặc công ty con nhưng không ghép thời kỳ tiếp thị."
+    "judgment": "p71 điều hành trực tiếp khu nghỉ nên nhãn 2; p72 có quyền ngân sách và nhân sự tương đương nên cân nhắc ở nhãn 1; p73 có phạm vi công ty con nhỏ hơn yêu cầu tập đoàn nên nhãn 1. p74 chỉ vận hành tuyến du lịch, p76/p77 ghép tiêu chí khác vị trí.",
+    "excluded": {}
   },
   {
     "id": "SQ30",
@@ -1004,15 +1085,17 @@
       "languages": []
     },
     "relevant": {
-      "p78": 2,
-      "p79": 1,
-      "p80": 1
+      "p78": 1,
+      "p80": 1,
+      "p79": 2
     },
     "crossTraps": [
+      "p81",
       "p83",
       "p84"
     ],
-    "judgment": "Nhóm phù hợp đã nghiên cứu hoặc cải tiến chính vật liệu này trong hệ thống, không thay bằng sản phẩm của vị trí tiếp thị cũ."
+    "judgment": "Nhóm phù hợp đã nghiên cứu hoặc cải tiến chính vật liệu này trong hệ thống, không thay bằng sản phẩm của vị trí tiếp thị cũ. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ31",
@@ -1047,18 +1130,17 @@
       ]
     },
     "relevant": {
-      "p01": 2,
-      "p02": 1,
       "p04": 1,
       "p05": 1,
-      "p06": 1
+      "p06": 1,
+      "p02": 2,
+      "p01": 2
     },
     "crossTraps": [
-      "p09",
-      "p10",
-      "p11"
+      "p10"
     ],
-    "judgment": "Một hồ sơ đủ toàn bộ dữ liệu, giám đốc bán hàng tương đương và ba hồ sơ thiếu dữ liệu cần xác minh vẫn đáng giữ ở mức phụ."
+    "judgment": "p01/p02 phụ trách đúng sản phẩm tại công ty mục tiêu và đủ bộ lọc nên nhãn 2; p04 thiếu năm sinh, p05 thiếu giới tính, p06 thiếu ngôn ngữ cần xác minh nên nhãn 1. Không ghép bột giặt từ vị trí marketing của p10.",
+    "excluded": {}
   },
   {
     "id": "SQ32",
@@ -1091,15 +1173,16 @@
       ]
     },
     "relevant": {
-      "p13": 2,
-      "p14": 1,
-      "p17": 1
+      "p17": 1,
+      "p14": 2,
+      "p13": 2
     },
     "crossTraps": [
       "p20",
       "p21"
     ],
-    "judgment": "CFO điều hành vốn sát nhất, phó tổng tài chính cùng cấp và hồ sơ chưa khai giới tính được giữ để phỏng vấn xác minh."
+    "judgment": "p13/p14 có quyền điều hành tài chính đúng mảng nước quả và đủ bộ lọc nên nhãn 2; p17 chưa khai giới tính nên cần xác minh ở nhãn 1.",
+    "excluded": {}
   },
   {
     "id": "SQ33",
@@ -1133,16 +1216,16 @@
       ]
     },
     "relevant": {
-      "p23": 2,
       "p25": 1,
-      "p27": 1
+      "p27": 1,
+      "p23": 2
     },
     "crossTraps": [
       "p30",
-      "p31",
-      "p32"
+      "p31"
     ],
-    "judgment": "Kinh nghiệm nhà máy đúng dòng là bắt buộc, còn người ở công ty con và hồ sơ thiếu năm sinh/ngôn ngữ được xem xét có điều kiện."
+    "judgment": "p23 điều hành nhà máy đúng sản phẩm và đủ bộ lọc nên nhãn 2; p25 cần xác minh dòng sản phẩm và phạm vi công ty con, p27 thiếu năm sinh/ngôn ngữ nên nhãn 1.",
+    "excluded": {}
   },
   {
     "id": "SQ34",
@@ -1173,16 +1256,17 @@
       ]
     },
     "relevant": {
-      "p33": 2,
       "p35": 1,
-      "p37": 1
+      "p37": 1,
+      "p41": 1,
+      "p33": 2
     },
     "crossTraps": [
-      "p40",
-      "p41",
-      "p42"
+      "p32",
+      "p40"
     ],
-    "judgment": "Ưu tiên trưởng khối đủ hai ngoại ngữ, công ty con và mục ngôn ngữ bỏ trống là phương án phụ; biết chỉ có tiếng Anh thì chưa đáp ứng."
+    "judgment": "p33 có sản phẩm chăm sóc tóc cùng vai trò và đủ hai ngoại ngữ nên nhãn 2; p35 có phạm vi công ty con, p37 chưa khai ngôn ngữ nên nhãn 1. p41 có ngành FMCG tại vai trò marketing nhưng sản phẩm thương mại điện tử nên nhãn 1; p32/p40 ghép tiêu chí khác vị trí.",
+    "excluded": {}
   },
   {
     "id": "SQ35",
@@ -1215,15 +1299,15 @@
       ]
     },
     "relevant": {
-      "p43": 2,
-      "p44": 1,
-      "p47": 1
+      "p43": 1,
+      "p47": 1,
+      "p44": 2
     },
     "crossTraps": [
-      "p49",
-      "p50"
+      "p49"
     ],
-    "judgment": "Giám đốc logistics cùng cấp phù hợp, hồ sơ chưa khai dữ liệu cá nhân cần xác minh, còn năm sinh đã biết ngoài khoảng thì loại."
+    "judgment": "Giám đốc logistics cùng cấp phù hợp, hồ sơ chưa khai dữ liệu cá nhân cần xác minh, còn năm sinh đã biết ngoài khoảng thì loại. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ36",
@@ -1255,15 +1339,15 @@
       ]
     },
     "relevant": {
-      "p51": 2,
-      "p55": 1
+      "p55": 1,
+      "p51": 2
     },
     "crossTraps": [
-      "p57",
       "p58",
       "p64"
     ],
-    "judgment": "CTO nữ đã triển khai ERP phù hợp nhất, người thiếu mục ngoại ngữ còn cân nhắc, còn hồ sơ nam đã biết thì không đáp ứng brief này."
+    "judgment": "p51 là CTO nữ trực tiếp phụ trách ERP và đủ bộ lọc nên nhãn 2; p55 cần xác minh sản phẩm và ngôn ngữ nên nhãn 1. Hồ sơ nam đã biết không đáp ứng brief.",
+    "excluded": {}
   },
   {
     "id": "SQ37",
@@ -1293,15 +1377,16 @@
       ]
     },
     "relevant": {
-      "p59": 2,
-      "p60": 1,
-      "p61": 1
+      "p61": 1,
+      "p60": 2,
+      "p59": 2
     },
     "crossTraps": [
       "p63",
       "p64"
     ],
-    "judgment": "Giám đốc nhân sự trực tiếp là ưu tiên, giám đốc phát triển nhân tài cùng cấp và giám đốc công ty con có thể vào vòng trao đổi."
+    "judgment": "Giám đốc nhân sự trực tiếp là ưu tiên, giám đốc phát triển nhân tài cùng cấp và giám đốc công ty con có thể vào vòng trao đổi.",
+    "excluded": {}
   },
   {
     "id": "SQ38",
@@ -1334,15 +1419,16 @@
       ]
     },
     "relevant": {
-      "p65": 2,
-      "p68": 2,
-      "p66": 1
+      "p68": 1,
+      "p66": 2,
+      "p65": 2
     },
     "crossTraps": [
       "p69",
       "p70"
     ],
-    "judgment": "Khách mở cả thiết bị phụ trợ cùng domain, ưu tiên kinh nghiệm trực tiếp và cân nhắc giám đốc đối tác, không nới tuổi đã biết."
+    "judgment": "Khách mở cả thiết bị phụ trợ cùng domain, ưu tiên kinh nghiệm trực tiếp và cân nhắc giám đốc đối tác, không nới tuổi đã biết. p68: Head of Business Development đáng gọi cho giám đốc phát triển kinh doanh. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   },
   {
     "id": "SQ39",
@@ -1382,7 +1468,8 @@
       "p76",
       "p77"
     ],
-    "judgment": "COO trực tiếp và phó tổng vận hành cùng cấp đáp ứng tuổi/ngôn ngữ, giám đốc công ty con đã biết sai tuổi và giới tính không phù hợp."
+    "judgment": "p71 điều hành trực tiếp khu nghỉ và đáp ứng bộ lọc nên nhãn 2; p72 đủ tuổi, ngôn ngữ và có quyền điều hành tương đương nên nhãn 1. p73 sinh năm 1980 và là nữ nên trái cả khoảng năm sinh lẫn giới tính đã chọn; p74 chỉ vận hành tuyến du lịch.",
+    "excluded": {}
   },
   {
     "id": "SQ40",
@@ -1416,14 +1503,15 @@
       ]
     },
     "relevant": {
-      "p78": 2,
-      "p79": 1,
-      "p80": 1
+      "p78": 1,
+      "p79": 2,
+      "p80": 1,
+      "p84": 1
     },
     "crossTraps": [
-      "p83",
-      "p84"
+      "p81"
     ],
-    "judgment": "R&D vật liệu trực tiếp là ưu tiên, kỹ thuật cải tiến cùng cấp và hồ sơ công ty con chưa khai giới tính là lựa chọn cần xác minh."
+    "judgment": "R&D vật liệu trực tiếp là ưu tiên, kỹ thuật cải tiến cùng cấp và hồ sơ công ty con chưa khai giới tính là lựa chọn cần xác minh. p84 có ngành sản xuất tại vai trò R&D nên nhãn 1; p81 mới là bẫy domain, p83 sai giới tính đã biết. Chưa khai tỉnh chỉ được nhãn 1 khi phần còn lại phù hợp.",
+    "excluded": {}
   }
 ]

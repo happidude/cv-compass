@@ -10,7 +10,7 @@
         "parentKey": null,
         "industryCode": "FMCG",
         "aliases": [
-          "SHC Group"
+          "Synthetic S0b s Fictional Organization"
         ]
       },
       {
@@ -19,7 +19,7 @@
         "parentKey": "s",
         "industryCode": "FMCG",
         "aliases": [
-          "SHC Sub"
+          "Synthetic S0b s_sub Fictional Organization"
         ]
       },
       {
@@ -28,7 +28,7 @@
         "parentKey": null,
         "industryCode": "FMCG",
         "aliases": [
-          "SHC Other"
+          "Synthetic S0b s_out Fictional Organization"
         ]
       },
       {
@@ -37,7 +37,7 @@
         "parentKey": null,
         "industryCode": "FOOD_BEVERAGE",
         "aliases": [
-          "FHC Group"
+          "Synthetic S0b f Fictional Organization"
         ]
       },
       {
@@ -46,7 +46,7 @@
         "parentKey": "f",
         "industryCode": "FOOD_BEVERAGE",
         "aliases": [
-          "FHC Sub"
+          "Synthetic S0b f_sub Fictional Organization"
         ]
       },
       {
@@ -55,7 +55,7 @@
         "parentKey": null,
         "industryCode": "FOOD_BEVERAGE",
         "aliases": [
-          "FHC Other"
+          "Synthetic S0b f_out Fictional Organization"
         ]
       },
       {
@@ -64,7 +64,7 @@
         "parentKey": null,
         "industryCode": "MANUFACTURING",
         "aliases": [
-          "PHC Group"
+          "Synthetic S0b p Fictional Organization"
         ]
       },
       {
@@ -73,7 +73,7 @@
         "parentKey": "p",
         "industryCode": "MANUFACTURING",
         "aliases": [
-          "PHC Sub"
+          "Synthetic S0b p_sub Fictional Organization"
         ]
       },
       {
@@ -82,7 +82,7 @@
         "parentKey": null,
         "industryCode": "MANUFACTURING",
         "aliases": [
-          "PHC Other"
+          "Synthetic S0b p_out Fictional Organization"
         ]
       },
       {
@@ -91,7 +91,7 @@
         "parentKey": null,
         "industryCode": "FMCG",
         "aliases": [
-          "MHC Group"
+          "Synthetic S0b m Fictional Organization"
         ]
       },
       {
@@ -100,7 +100,7 @@
         "parentKey": "m",
         "industryCode": "FMCG",
         "aliases": [
-          "MHC Sub"
+          "Synthetic S0b m_sub Fictional Organization"
         ]
       },
       {
@@ -109,7 +109,7 @@
         "parentKey": null,
         "industryCode": "FMCG",
         "aliases": [
-          "MHC Other"
+          "Synthetic S0b m_out Fictional Organization"
         ]
       },
       {
@@ -118,7 +118,7 @@
         "parentKey": null,
         "industryCode": "LOGISTICS",
         "aliases": [
-          "LHC Group"
+          "Synthetic S0b l Fictional Organization"
         ]
       },
       {
@@ -127,7 +127,7 @@
         "parentKey": "l",
         "industryCode": "LOGISTICS",
         "aliases": [
-          "LHC Sub"
+          "Synthetic S0b l_sub Fictional Organization"
         ]
       },
       {
@@ -136,7 +136,7 @@
         "parentKey": null,
         "industryCode": "LOGISTICS",
         "aliases": [
-          "LHC Other"
+          "Synthetic S0b l_out Fictional Organization"
         ]
       },
       {
@@ -145,7 +145,7 @@
         "parentKey": null,
         "industryCode": "ECOMMERCE_TECH",
         "aliases": [
-          "THC Group"
+          "Synthetic S0b t Fictional Organization"
         ]
       },
       {
@@ -154,7 +154,7 @@
         "parentKey": "t",
         "industryCode": "ECOMMERCE_TECH",
         "aliases": [
-          "THC Sub"
+          "Synthetic S0b t_sub Fictional Organization"
         ]
       },
       {
@@ -163,7 +163,7 @@
         "parentKey": null,
         "industryCode": "ECOMMERCE_TECH",
         "aliases": [
-          "THC Other"
+          "Synthetic S0b t_out Fictional Organization"
         ]
       },
       {
@@ -172,7 +172,7 @@
         "parentKey": null,
         "industryCode": "PROFESSIONAL_SERVICES",
         "aliases": [
-          "HHC Group"
+          "Synthetic S0b h Fictional Organization"
         ]
       },
       {
@@ -181,7 +181,7 @@
         "parentKey": "h",
         "industryCode": "PROFESSIONAL_SERVICES",
         "aliases": [
-          "HHC Sub"
+          "Synthetic S0b h_sub Fictional Organization"
         ]
       },
       {
@@ -190,7 +190,7 @@
         "parentKey": null,
         "industryCode": "PROFESSIONAL_SERVICES",
         "aliases": [
-          "HHC Other"
+          "Synthetic S0b h_out Fictional Organization"
         ]
       },
       {
@@ -199,7 +199,7 @@
         "parentKey": null,
         "industryCode": "HEALTHCARE_PHARMA",
         "aliases": [
-          "BHC Group"
+          "Synthetic S0b b Fictional Organization"
         ]
       },
       {
@@ -208,7 +208,7 @@
         "parentKey": "b",
         "industryCode": "HEALTHCARE_PHARMA",
         "aliases": [
-          "BHC Sub"
+          "Synthetic S0b b_sub Fictional Organization"
         ]
       },
       {
@@ -217,7 +217,7 @@
         "parentKey": null,
         "industryCode": "HEALTHCARE_PHARMA",
         "aliases": [
-          "BHC Other"
+          "Synthetic S0b b_out Fictional Organization"
         ]
       },
       {
@@ -226,7 +226,7 @@
         "parentKey": null,
         "industryCode": "HOSPITALITY",
         "aliases": [
-          "OHC Group"
+          "Synthetic S0b o Fictional Organization"
         ]
       },
       {
@@ -235,7 +235,7 @@
         "parentKey": "o",
         "industryCode": "HOSPITALITY",
         "aliases": [
-          "OHC Sub"
+          "Synthetic S0b o_sub Fictional Organization"
         ]
       },
       {
@@ -244,7 +244,7 @@
         "parentKey": null,
         "industryCode": "HOSPITALITY",
         "aliases": [
-          "OHC Other"
+          "Synthetic S0b o_out Fictional Organization"
         ]
       },
       {
@@ -253,7 +253,7 @@
         "parentKey": null,
         "industryCode": "MANUFACTURING",
         "aliases": [
-          "RHC Group"
+          "Synthetic S0b r Fictional Organization"
         ]
       },
       {
@@ -262,7 +262,7 @@
         "parentKey": "r",
         "industryCode": "MANUFACTURING",
         "aliases": [
-          "RHC Sub"
+          "Synthetic S0b r_sub Fictional Organization"
         ]
       },
       {
@@ -271,7 +271,7 @@
         "parentKey": null,
         "industryCode": "MANUFACTURING",
         "aliases": [
-          "RHC Other"
+          "Synthetic S0b r_out Fictional Organization"
         ]
       }
     ],
@@ -729,6 +729,30 @@
         ],
         "seniorityCode": "STAFF",
         "scopeCode": "COMPANY"
+      },
+      {
+        "key": "hh",
+        "name": "Trưởng khối nhân sự",
+        "aliases": [
+          "Head of People"
+        ],
+        "functionCodes": [
+          "HR"
+        ],
+        "seniorityCode": "HEAD",
+        "scopeCode": "COMPANY"
+      },
+      {
+        "key": "bh",
+        "name": "Trưởng khối phát triển kinh doanh",
+        "aliases": [
+          "Head of Business Development"
+        ],
+        "functionCodes": [
+          "STRATEGY_BD"
+        ],
+        "seniorityCode": "HEAD",
+        "scopeCode": "COMPANY"
       }
     ],
     "products": [
@@ -903,13 +927,14 @@
       "summary": "Từ quản lý đại lý lên điều hành toàn quốc, đã dẫn đội ngũ bán hàng hai miền và chịu trách nhiệm lợi nhuận.",
       "experiences": [
         {
-          "titleKey": "sm",
+          "titleKey": null,
           "companyKey": "s_out",
           "products": [
             "sa"
           ],
           "startDate": "2000-01-01",
-          "endDate": "2007-12-31"
+          "endDate": "2007-12-31",
+          "titleRaw": "Trưởng phòng kinh doanh"
         },
         {
           "titleKey": "sh",
@@ -919,14 +944,14 @@
           "endDate": "2016-12-31"
         },
         {
-          "titleKey": "sd",
+          "titleKey": null,
           "companyKey": "s",
           "products": [
-            "sp",
-            "sa"
+            "sp"
           ],
           "startDate": "2017-01-01",
-          "endDate": "2025-12-31"
+          "endDate": "2025-12-31",
+          "titleRaw": "Sales Director FMCG"
         }
       ]
     },
@@ -948,10 +973,11 @@
       "experiences": [
         {
           "titleKey": "sm",
-          "companyKey": "s",
+          "companyKey": null,
           "products": [],
           "startDate": "2002-01-01",
-          "endDate": "2013-12-31"
+          "endDate": "2013-12-31",
+          "companyRaw": "Tập đoàn Mây Lựu Hư Cấu"
         },
         {
           "titleKey": "se",
@@ -981,11 +1007,12 @@
       "summary": "Chuyển từ phát triển đối tác sang lãnh đạo kinh doanh công ty con, quy mô nhỏ hơn trụ sở.",
       "experiences": [
         {
-          "titleKey": "bm",
+          "titleKey": null,
           "companyKey": "b",
           "products": [],
           "startDate": "1998-01-01",
-          "endDate": "2011-12-31"
+          "endDate": "2011-12-31",
+          "titleRaw": "Trưởng phòng đối tác"
         },
         {
           "titleKey": "sd",
@@ -1016,17 +1043,16 @@
       "experiences": [
         {
           "titleKey": "sm",
-          "companyKey": "s",
+          "companyKey": null,
           "products": [],
           "startDate": "2001-01-01",
-          "endDate": "2012-12-31"
+          "endDate": "2012-12-31",
+          "companyRaw": "Tập đoàn Mây Lựu Hư Cấu"
         },
         {
           "titleKey": "sd",
           "companyKey": "s",
-          "products": [
-            "sp"
-          ],
+          "products": [],
           "startDate": "2013-01-01",
           "endDate": "2025-12-31"
         }
@@ -1049,11 +1075,12 @@
       "summary": "Từng quản lý kênh trọng điểm trước khi nhận doanh số toàn quốc, chưa cung cấp giới tính.",
       "experiences": [
         {
-          "titleKey": "sm",
+          "titleKey": null,
           "companyKey": "s_out",
           "products": [],
           "startDate": "2001-01-01",
-          "endDate": "2008-12-31"
+          "endDate": "2008-12-31",
+          "titleRaw": "Trưởng phòng kinh doanh"
         },
         {
           "titleKey": "sh",
@@ -1065,9 +1092,7 @@
         {
           "titleKey": "sd",
           "companyKey": "s",
-          "products": [
-            "sp"
-          ],
+          "products": [],
           "startDate": "2017-01-01",
           "endDate": "2025-12-31"
         }
@@ -1088,17 +1113,16 @@
       "experiences": [
         {
           "titleKey": "sm",
-          "companyKey": "s",
+          "companyKey": null,
           "products": [],
           "startDate": "2003-01-01",
-          "endDate": "2013-12-31"
+          "endDate": "2013-12-31",
+          "companyRaw": "Tập đoàn Mây Lựu Hư Cấu"
         },
         {
           "titleKey": "sd",
           "companyKey": "s",
-          "products": [
-            "sp"
-          ],
+          "products": [],
           "startDate": "2014-01-01",
           "endDate": "2025-12-31"
         }
@@ -1120,18 +1144,17 @@
       "summary": "Lãnh đạo mảng chất tẩy rửa gia dụng, kinh nghiệm tập trung vào dòng hàng phụ trợ.",
       "experiences": [
         {
-          "titleKey": "sm",
+          "titleKey": null,
           "companyKey": "s",
           "products": [],
           "startDate": "2005-01-01",
-          "endDate": "2014-12-31"
+          "endDate": "2014-12-31",
+          "titleRaw": "Trưởng phòng kinh doanh"
         },
         {
           "titleKey": "sd",
           "companyKey": "s",
-          "products": [
-            "sa"
-          ],
+          "products": [],
           "startDate": "2015-01-01",
           "endDate": "2025-12-31"
         }
@@ -1141,7 +1164,7 @@
       "profileKey": "p08",
       "fullName": "Hư Mai Ánh",
       "email": "sq-p08@example.test",
-      "province": "Hà Nội",
+      "province": null,
       "basic": {
         "gender": "FEMALE",
         "dateOfBirth": "1977-08-15"
@@ -1155,17 +1178,16 @@
       "experiences": [
         {
           "titleKey": "sm",
-          "companyKey": "s_out",
+          "companyKey": null,
           "products": [],
           "startDate": "1999-01-01",
-          "endDate": "2011-12-31"
+          "endDate": "2011-12-31",
+          "companyRaw": "Công ty Mây Lựu Hư Cấu Ngoại Vân"
         },
         {
           "titleKey": "sd",
           "companyKey": "s_out",
-          "products": [
-            "sp"
-          ],
+          "products": [],
           "startDate": "2012-01-01",
           "endDate": "2025-12-31"
         }
@@ -1248,9 +1270,7 @@
         {
           "titleKey": "sd",
           "companyKey": "s",
-          "products": [
-            "sa"
-          ],
+          "products": [],
           "startDate": "2018-01-01",
           "endDate": "2025-12-31"
         }
@@ -1290,9 +1310,7 @@
         {
           "titleKey": "sd",
           "companyKey": "s",
-          "products": [
-            "tp"
-          ],
+          "products": [],
           "startDate": "2018-01-01",
           "endDate": "2025-12-31"
         }
@@ -1347,13 +1365,14 @@
       "summary": "Đi từ kế toán trưởng qua kiểm soát tài chính tới điều hành vốn, có kinh nghiệm tái cấu trúc nợ.",
       "experiences": [
         {
-          "titleKey": "fm",
+          "titleKey": null,
           "companyKey": "f",
           "products": [
             "fa"
           ],
           "startDate": "1994-01-01",
-          "endDate": "2003-12-31"
+          "endDate": "2003-12-31",
+          "titleRaw": "Trưởng phòng kế toán"
         },
         {
           "titleKey": "fh",
@@ -1363,13 +1382,14 @@
           "endDate": "2014-12-31"
         },
         {
-          "titleKey": "fd",
+          "titleKey": null,
           "companyKey": "f",
           "products": [
             "fp"
           ],
           "startDate": "2015-01-01",
-          "endDate": "2025-12-31"
+          "endDate": "2025-12-31",
+          "titleRaw": "Chief Financial Officer"
         }
       ]
     },
@@ -1391,10 +1411,11 @@
       "experiences": [
         {
           "titleKey": "fm",
-          "companyKey": "f",
+          "companyKey": null,
           "products": [],
           "startDate": "1998-01-01",
-          "endDate": "2011-12-31"
+          "endDate": "2011-12-31",
+          "companyRaw": "Tập đoàn Sương Mận Hư Cấu"
         },
         {
           "titleKey": "fe",
@@ -1423,18 +1444,17 @@
       "summary": "Làm tài chính tại nhà máy rồi được giao vốn và dòng tiền của một công ty con thực phẩm.",
       "experiences": [
         {
-          "titleKey": "fm",
+          "titleKey": null,
           "companyKey": "f_out",
           "products": [],
           "startDate": "2000-01-01",
-          "endDate": "2012-12-31"
+          "endDate": "2012-12-31",
+          "titleRaw": "Trưởng phòng kế toán"
         },
         {
           "titleKey": "fd",
           "companyKey": "f_sub",
-          "products": [
-            "fp"
-          ],
+          "products": [],
           "startDate": "2013-01-01",
           "endDate": "2025-12-31"
         }
@@ -1457,17 +1477,16 @@
       "experiences": [
         {
           "titleKey": "fm",
-          "companyKey": "f",
+          "companyKey": null,
           "products": [],
           "startDate": "2007-01-01",
-          "endDate": "2015-12-31"
+          "endDate": "2015-12-31",
+          "companyRaw": "Tập đoàn Sương Mận Hư Cấu"
         },
         {
           "titleKey": "fd",
           "companyKey": "f",
-          "products": [
-            "fa"
-          ],
+          "products": [],
           "startDate": "2016-01-01",
           "endDate": "2025-12-31"
         }
@@ -1489,18 +1508,17 @@
       "summary": "Điều hành tài chính doanh nghiệp đồ uống, quản lý hạn mức tín dụng nhưng chưa khai giới tính.",
       "experiences": [
         {
-          "titleKey": "fm",
+          "titleKey": null,
           "companyKey": "f",
           "products": [],
           "startDate": "1996-01-01",
-          "endDate": "2010-12-31"
+          "endDate": "2010-12-31",
+          "titleRaw": "Trưởng phòng kế toán"
         },
         {
           "titleKey": "fd",
           "companyKey": "f",
-          "products": [
-            "fp"
-          ],
+          "products": [],
           "startDate": "2011-01-01",
           "endDate": "2025-12-31"
         }
@@ -1510,7 +1528,7 @@
       "profileKey": "p18",
       "fullName": "Hư Du Cầm",
       "email": "sq-p18@example.test",
-      "province": "Đà Nẵng",
+      "province": null,
       "basic": {
         "gender": "MALE",
         "dateOfBirth": "1971-06-15"
@@ -1524,17 +1542,16 @@
       "experiences": [
         {
           "titleKey": "fm",
-          "companyKey": "f_out",
+          "companyKey": null,
           "products": [],
           "startDate": "1993-01-01",
-          "endDate": "2008-12-31"
+          "endDate": "2008-12-31",
+          "companyRaw": "Công ty Sương Mận Hư Cấu Ngoại Vân"
         },
         {
           "titleKey": "fd",
           "companyKey": "f_out",
-          "products": [
-            "fp"
-          ],
+          "products": [],
           "startDate": "2009-01-01",
           "endDate": "2025-12-31"
         }
@@ -1671,7 +1688,7 @@
         "ja"
       ],
       "salaryMillionVndPerMonth": 55,
-      "summary": "Từ chuyên viên tài chính lên quản lý kế toán rồi chuyển sang trưởng phòng nhân sự, mạnh về chính sách lương nhưng chưa điều hành tài chính.",
+      "summary": "Từ chuyên viên tài chính và quản lý kế toán tại doanh nghiệp thực phẩm chuyển sang CFO tại công ty dịch vụ nhân sự; có quyền điều hành vốn nhưng chưa làm CFO ngành thực phẩm.",
       "experiences": [
         {
           "titleKey": "fs",
@@ -1690,9 +1707,11 @@
           "endDate": "2020-12-31"
         },
         {
-          "titleKey": "hm",
-          "companyKey": "f",
-          "products": [],
+          "titleKey": "fd",
+          "companyKey": "h",
+          "products": [
+            "hp"
+          ],
           "startDate": "2021-01-01",
           "endDate": "2025-12-31"
         }
@@ -1714,13 +1733,14 @@
       "summary": "Thăng tiến từ quản lý sản xuất tới giám đốc nhà máy, đã tổ chức ba ca và cải tiến định mức năng lượng.",
       "experiences": [
         {
-          "titleKey": "pm",
+          "titleKey": null,
           "companyKey": "p_out",
           "products": [
             "pa"
           ],
           "startDate": "1997-01-01",
-          "endDate": "2003-12-31"
+          "endDate": "2003-12-31",
+          "titleRaw": "Trưởng phòng sản xuất"
         },
         {
           "titleKey": "ph",
@@ -1737,13 +1757,14 @@
           "endDate": "2017-12-31"
         },
         {
-          "titleKey": "pd",
+          "titleKey": null,
           "companyKey": "p",
           "products": [
             "pp"
           ],
           "startDate": "2018-01-01",
-          "endDate": "2025-12-31"
+          "endDate": "2025-12-31",
+          "titleRaw": "Plant Director"
         }
       ]
     },
@@ -1765,10 +1786,11 @@
       "experiences": [
         {
           "titleKey": "pm",
-          "companyKey": "p",
+          "companyKey": null,
           "products": [],
           "startDate": "1999-01-01",
-          "endDate": "2011-12-31"
+          "endDate": "2011-12-31",
+          "companyRaw": "Tập đoàn Trúc Ngọc Hư Cấu"
         },
         {
           "titleKey": "pe",
@@ -1798,18 +1820,17 @@
       "summary": "Xuất phát từ kỹ thuật rồi tiếp quản nhà máy công ty con, mạnh về bảo trì và chất lượng.",
       "experiences": [
         {
-          "titleKey": "rm",
+          "titleKey": null,
           "companyKey": "r",
           "products": [],
           "startDate": "2002-01-01",
-          "endDate": "2013-12-31"
+          "endDate": "2013-12-31",
+          "titleRaw": "Trưởng phòng kỹ thuật"
         },
         {
           "titleKey": "pd",
           "companyKey": "p_sub",
-          "products": [
-            "pp"
-          ],
+          "products": [],
           "startDate": "2014-01-01",
           "endDate": "2025-12-31"
         }
@@ -1832,17 +1853,16 @@
       "experiences": [
         {
           "titleKey": "pm",
-          "companyKey": "p",
+          "companyKey": null,
           "products": [],
           "startDate": "2004-01-01",
-          "endDate": "2014-12-31"
+          "endDate": "2014-12-31",
+          "companyRaw": "Tập đoàn Trúc Ngọc Hư Cấu"
         },
         {
           "titleKey": "pd",
           "companyKey": "p",
-          "products": [
-            "pa"
-          ],
+          "products": [],
           "startDate": "2015-01-01",
           "endDate": "2025-12-31"
         }
@@ -1862,18 +1882,17 @@
       "summary": "Đã nhận nhiệm vụ giám đốc nhà máy vật liệu, ngày sinh và ngôn ngữ còn thiếu trong hồ sơ.",
       "experiences": [
         {
-          "titleKey": "pm",
+          "titleKey": null,
           "companyKey": "p",
           "products": [],
           "startDate": "2001-01-01",
-          "endDate": "2012-12-31"
+          "endDate": "2012-12-31",
+          "titleRaw": "Trưởng phòng sản xuất"
         },
         {
           "titleKey": "pd",
           "companyKey": "p",
-          "products": [
-            "pp"
-          ],
+          "products": [],
           "startDate": "2013-01-01",
           "endDate": "2025-12-31"
         }
@@ -1883,7 +1902,7 @@
       "profileKey": "p28",
       "fullName": "Hư Quế Diệp",
       "email": "sq-p28@example.test",
-      "province": "Bình Dương",
+      "province": null,
       "basic": {
         "gender": "MALE",
         "dateOfBirth": "1974-04-15"
@@ -1896,17 +1915,16 @@
       "experiences": [
         {
           "titleKey": "pm",
-          "companyKey": "p_out",
+          "companyKey": null,
           "products": [],
           "startDate": "1996-01-01",
-          "endDate": "2010-12-31"
+          "endDate": "2010-12-31",
+          "companyRaw": "Công ty Trúc Ngọc Hư Cấu Ngoại Vân"
         },
         {
           "titleKey": "pd",
           "companyKey": "p_out",
-          "products": [
-            "pp"
-          ],
+          "products": [],
           "startDate": "2011-01-01",
           "endDate": "2025-12-31"
         }
@@ -2021,9 +2039,7 @@
         {
           "titleKey": "pd",
           "companyKey": "p",
-          "products": [
-            "pa"
-          ],
+          "products": [],
           "startDate": "2017-01-01",
           "endDate": "2025-12-31"
         }
@@ -2043,29 +2059,29 @@
         "ja"
       ],
       "salaryMillionVndPerMonth": 146,
-      "summary": "Đi từ kỹ thuật phát triển vật liệu sang điều hành nhà máy cho một mảng dịch vụ kho vận.",
+      "summary": "Từng quản lý sản xuất tại tập đoàn hàng tiêu dùng, sau đó làm R&D dòng chăm sóc tóc và trưởng khối tiếp thị sàn thương mại tại công ty công nghệ; chưa giữ vai trò marketing ở tập đoàn mục tiêu.",
       "experiences": [
         {
           "titleKey": "pm",
-          "companyKey": "p",
+          "companyKey": "m",
           "products": [],
           "startDate": "2003-01-01",
           "endDate": "2009-12-31"
         },
         {
           "titleKey": "rd",
-          "companyKey": "r",
+          "companyKey": "t",
           "products": [
-            "pp"
+            "mp"
           ],
           "startDate": "2010-01-01",
           "endDate": "2017-12-31"
         },
         {
-          "titleKey": "pd",
-          "companyKey": "p",
+          "titleKey": "md",
+          "companyKey": "t",
           "products": [
-            "lp"
+            "ma"
           ],
           "startDate": "2018-01-01",
           "endDate": "2025-12-31"
@@ -2089,22 +2105,24 @@
       "summary": "Từ quản lý chiến dịch số lên trưởng khối tiếp thị, phụ trách định vị thương hiệu chăm sóc tóc.",
       "experiences": [
         {
-          "titleKey": "mm",
+          "titleKey": null,
           "companyKey": "m_out",
           "products": [
             "ma"
           ],
           "startDate": "2004-01-01",
-          "endDate": "2014-12-31"
+          "endDate": "2014-12-31",
+          "titleRaw": "Trưởng phòng marketing"
         },
         {
-          "titleKey": "md",
+          "titleKey": null,
           "companyKey": "m",
           "products": [
             "mp"
           ],
           "startDate": "2015-01-01",
-          "endDate": "2025-12-31"
+          "endDate": "2025-12-31",
+          "titleRaw": "Head of Marketing"
         }
       ]
     },
@@ -2125,10 +2143,11 @@
       "experiences": [
         {
           "titleKey": "mm",
-          "companyKey": "m",
+          "companyKey": null,
           "products": [],
           "startDate": "2002-01-01",
-          "endDate": "2013-12-31"
+          "endDate": "2013-12-31",
+          "companyRaw": "Tập đoàn Lam Đào Hư Cấu"
         },
         {
           "titleKey": "me",
@@ -2158,18 +2177,17 @@
       "summary": "Chuyển từ bán hàng sang điều hành marketing công ty con, ngân sách và độ phủ nhỏ hơn tập đoàn.",
       "experiences": [
         {
-          "titleKey": "sm",
+          "titleKey": null,
           "companyKey": "s",
           "products": [],
           "startDate": "2001-01-01",
-          "endDate": "2012-12-31"
+          "endDate": "2012-12-31",
+          "titleRaw": "Trưởng phòng kinh doanh"
         },
         {
           "titleKey": "md",
           "companyKey": "m_sub",
-          "products": [
-            "mp"
-          ],
+          "products": [],
           "startDate": "2013-01-01",
           "endDate": "2025-12-31"
         }
@@ -2193,17 +2211,16 @@
       "experiences": [
         {
           "titleKey": "mm",
-          "companyKey": "m",
+          "companyKey": null,
           "products": [],
           "startDate": "2006-01-01",
-          "endDate": "2015-12-31"
+          "endDate": "2015-12-31",
+          "companyRaw": "Tập đoàn Lam Đào Hư Cấu"
         },
         {
           "titleKey": "md",
           "companyKey": "m",
-          "products": [
-            "ma"
-          ],
+          "products": [],
           "startDate": "2016-01-01",
           "endDate": "2025-12-31"
         }
@@ -2232,9 +2249,7 @@
         {
           "titleKey": "md",
           "companyKey": "m",
-          "products": [
-            "mp"
-          ],
+          "products": [],
           "startDate": "2016-01-01",
           "endDate": "2025-12-31"
         }
@@ -2244,7 +2259,7 @@
       "profileKey": "p38",
       "fullName": "Hư Lựu Uyển",
       "email": "sq-p38@example.test",
-      "province": "Hà Nội",
+      "province": null,
       "basic": {
         "gender": "FEMALE",
         "dateOfBirth": "1978-02-15"
@@ -2254,7 +2269,7 @@
         "ja"
       ],
       "salaryMillionVndPerMonth": 125,
-      "summary": "Phụ trách tiếp thị tại một công ty riêng, đã mở kênh salon và bán lẻ ngoài khu vực cần tuyển.",
+      "summary": "Phụ trách tiếp thị tại một công ty riêng, đã mở kênh salon và bán lẻ; hồ sơ chưa khai tỉnh cư trú.",
       "experiences": [
         {
           "titleKey": "mm",
@@ -2266,9 +2281,7 @@
         {
           "titleKey": "md",
           "companyKey": "m_out",
-          "products": [
-            "mp"
-          ],
+          "products": [],
           "startDate": "2013-01-01",
           "endDate": "2025-12-31"
         }
@@ -2461,12 +2474,11 @@
         },
         {
           "titleKey": "ld",
-          "companyKey": "l",
-          "products": [
-            "lp"
-          ],
+          "companyKey": null,
+          "products": [],
           "startDate": "2012-01-01",
-          "endDate": "2025-12-31"
+          "endDate": "2025-12-31",
+          "companyRaw": "Tập đoàn Vân Quế Hư Cấu"
         }
       ]
     },
@@ -2563,9 +2575,7 @@
         {
           "titleKey": "ld",
           "companyKey": "l",
-          "products": [
-            "la"
-          ],
+          "products": [],
           "startDate": "2014-01-01",
           "endDate": "2025-12-31"
         }
@@ -2594,9 +2604,7 @@
         {
           "titleKey": "ld",
           "companyKey": "l",
-          "products": [
-            "lp"
-          ],
+          "products": [],
           "startDate": "2013-01-01",
           "endDate": "2025-12-31"
         }
@@ -2606,7 +2614,7 @@
       "profileKey": "p48",
       "fullName": "Hư Sương Uyển",
       "email": "sq-p48@example.test",
-      "province": "Hà Nội",
+      "province": null,
       "basic": {
         "gender": "MALE",
         "dateOfBirth": "1975-12-15"
@@ -2627,9 +2635,7 @@
         {
           "titleKey": "ld",
           "companyKey": "l_out",
-          "products": [
-            "lp"
-          ],
+          "products": [],
           "startDate": "2011-01-01",
           "endDate": "2025-12-31"
         }
@@ -2753,12 +2759,13 @@
         },
         {
           "titleKey": "td",
-          "companyKey": "t",
+          "companyKey": null,
           "products": [
             "tp"
           ],
           "startDate": "2017-01-01",
-          "endDate": "2025-12-31"
+          "endDate": "2025-12-31",
+          "companyRaw": "Tập đoàn Tinh Liễu Hư Cấu"
         }
       ]
     },
@@ -2821,9 +2828,7 @@
         {
           "titleKey": "td",
           "companyKey": "t_sub",
-          "products": [
-            "tp"
-          ],
+          "products": [],
           "startDate": "2014-01-01",
           "endDate": "2025-12-31"
         }
@@ -2854,9 +2859,7 @@
         {
           "titleKey": "td",
           "companyKey": "t",
-          "products": [
-            "ta"
-          ],
+          "products": [],
           "startDate": "2015-01-01",
           "endDate": "2025-12-31"
         }
@@ -2885,9 +2888,7 @@
         {
           "titleKey": "td",
           "companyKey": "t",
-          "products": [
-            "tp"
-          ],
+          "products": [],
           "startDate": "2014-01-01",
           "endDate": "2025-12-31"
         }
@@ -2897,7 +2898,7 @@
       "profileKey": "p56",
       "fullName": "Hư Mai Phù",
       "email": "sq-p56@example.test",
-      "province": "Đà Nẵng",
+      "province": null,
       "basic": {
         "gender": "FEMALE",
         "dateOfBirth": "1977-08-15"
@@ -2919,9 +2920,7 @@
         {
           "titleKey": "td",
           "companyKey": "t_out",
-          "products": [
-            "tp"
-          ],
+          "products": [],
           "startDate": "2012-01-01",
           "endDate": "2025-12-31"
         }
@@ -3037,12 +3036,13 @@
         },
         {
           "titleKey": "hd",
-          "companyKey": "h",
+          "companyKey": null,
           "products": [
             "hp"
           ],
           "startDate": "2014-01-01",
-          "endDate": "2025-12-31"
+          "endDate": "2025-12-31",
+          "companyRaw": "Tập đoàn Bích Du Hư Cấu"
         }
       ]
     },
@@ -3105,9 +3105,7 @@
         {
           "titleKey": "hd",
           "companyKey": "h_sub",
-          "products": [
-            "hp"
-          ],
+          "products": [],
           "startDate": "2015-01-01",
           "endDate": "2025-12-31"
         }
@@ -3126,7 +3124,7 @@
         "en"
       ],
       "salaryMillionVndPerMonth": 118,
-      "summary": "Từ nhân sự tổng hợp lên giám đốc nhân sự mảng tính lương, chưa phụ trách bộ dịch vụ tuyển dụng.",
+      "summary": "Đi từ nhân sự tổng hợp lên Head of People, trực tiếp phụ trách bộ dịch vụ nhân sự thuê ngoài; có thể cân nhắc bước lên giám đốc nhân sự.",
       "experiences": [
         {
           "titleKey": "hm",
@@ -3136,10 +3134,10 @@
           "endDate": "2015-12-31"
         },
         {
-          "titleKey": "hd",
+          "titleKey": "hh",
           "companyKey": "h",
           "products": [
-            "ha"
+            "hp"
           ],
           "startDate": "2016-01-01",
           "endDate": "2025-12-31"
@@ -3258,12 +3256,13 @@
         },
         {
           "titleKey": "bd",
-          "companyKey": "b",
+          "companyKey": null,
           "products": [
             "bp"
           ],
           "startDate": "2012-01-01",
-          "endDate": "2025-12-31"
+          "endDate": "2025-12-31",
+          "companyRaw": "Tập đoàn Lưu Trà Hư Cấu"
         }
       ]
     },
@@ -3326,9 +3325,7 @@
         {
           "titleKey": "bd",
           "companyKey": "b_sub",
-          "products": [
-            "bp"
-          ],
+          "products": [],
           "startDate": "2016-01-01",
           "endDate": "2025-12-31"
         }
@@ -3358,10 +3355,10 @@
           "endDate": "2010-12-31"
         },
         {
-          "titleKey": "bd",
+          "titleKey": "bh",
           "companyKey": "b",
           "products": [
-            "ba"
+            "bp"
           ],
           "startDate": "2011-01-01",
           "endDate": "2025-12-31"
@@ -3588,9 +3585,7 @@
         {
           "titleKey": "od",
           "companyKey": "o",
-          "products": [
-            "oa"
-          ],
+          "products": [],
           "startDate": "2011-01-01",
           "endDate": "2025-12-31"
         }
@@ -3624,9 +3619,7 @@
         {
           "titleKey": "od",
           "companyKey": "o_out",
-          "products": [
-            "op"
-          ],
+          "products": [],
           "startDate": "2010-01-01",
           "endDate": "2025-12-31"
         }
@@ -3743,9 +3736,7 @@
         {
           "titleKey": "rd",
           "companyKey": "r",
-          "products": [
-            "rp"
-          ],
+          "products": [],
           "startDate": "2014-01-01",
           "endDate": "2025-12-31"
         }
@@ -3810,9 +3801,7 @@
         {
           "titleKey": "rd",
           "companyKey": "r_sub",
-          "products": [
-            "rp"
-          ],
+          "products": [],
           "startDate": "2015-01-01",
           "endDate": "2025-12-31"
         }
@@ -3824,7 +3813,7 @@
       "email": "sq-p81@example.test",
       "province": "Bình Dương",
       "basic": {
-        "gender": "MALE",
+        "gender": "FEMALE",
         "dateOfBirth": "1977-09-15"
       },
       "languages": [
@@ -3836,16 +3825,16 @@
         {
           "titleKey": "rm",
           "companyKey": "r",
-          "products": [],
+          "products": [
+            "rp"
+          ],
           "startDate": "1999-01-01",
           "endDate": "2011-12-31"
         },
         {
           "titleKey": "rd",
-          "companyKey": "r",
-          "products": [
-            "ra"
-          ],
+          "companyKey": "t",
+          "products": [],
           "startDate": "2012-01-01",
           "endDate": "2025-12-31"
         }
@@ -3879,9 +3868,7 @@
         {
           "titleKey": "rd",
           "companyKey": "r_out",
-          "products": [
-            "rp"
-          ],
+          "products": [],
           "startDate": "2013-01-01",
           "endDate": "2025-12-31"
         }

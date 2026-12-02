@@ -1,17 +1,12 @@
 package com.cvcompass.backend;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.cvcompass.backend.catalog.api.CatalogText;
 import com.cvcompass.backend.search.service.SearchIndexer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -52,6 +47,27 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
         SearchQualityFixtureTests.validate(dataset, questions);
         var companyIds = loadCompanies(dataset.catalog().companies());
         var titleIds = loadTitles(dataset.catalog().titles());
+        login();
+        SearchQualityEvaluation.measure(
+                "d4a",
+                dataset,
+                questions,
+                profiles -> loadProfiles(dataset, profiles, companyIds, titleIds));
+    }
+
+    private SearchEngineUnderTest loadProfiles(
+            SearchQualityFixtures.Dataset dataset,
+            List<SearchQualityFixtures.Profile> profiles,
+            Map<String, Long> companyIds,
+            Map<String, Long> titleIds)
+            throws Exception {
+        // This connection points exclusively at DATABASE's isolated synthetic schema.
+        jdbc.update("DELETE FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\"");
+        jdbc.update("DELETE FROM \"CANDIDATE\".\"LANGUAGES\"");
+        jdbc.update("DELETE FROM \"CANDIDATE\".\"EXPERIENCES\"");
+        jdbc.update("DELETE FROM \"SEARCH\".\"CANDIDATE_INDEX\"");
+        jdbc.update("DELETE FROM \"CANDIDATE\".\"PROFILES\"");
+        jdbc.update("DELETE FROM \"CANDIDATE\".\"CANDIDATES\"");
         var products =
                 dataset.catalog().products().stream()
                         .collect(
@@ -68,10 +84,11 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
                                 Collectors.toMap(
                                         SearchQualityFixtures.Company::key, Function.identity()));
         Map<Long, String> profileKeys = new HashMap<>();
-        for (var profile : dataset.profiles()) {
+        for (var profile : profiles) {
             long id =
                     jdbc.queryForObject(
-                            "INSERT INTO \"CANDIDATE\".\"CANDIDATES\" DEFAULT VALUES RETURNING \"ID\"",
+                            "INSERT INTO \"CANDIDATE\".\"CANDIDATES\" DEFAULT VALUES RETURNING"
+                                    + " \"ID\"",
                             Long.class);
             profileKeys.put(id, profile.profileKey());
             jdbc.update(
@@ -94,11 +111,21 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
                         UUID.nameUUIDFromBytes(
                                 (profile.profileKey() + ":" + position++)
                                         .getBytes(StandardCharsets.UTF_8));
-                String company = companies.get(experience.companyKey()).name();
-                var title = titles.get(experience.titleKey());
+                var linkedCompany =
+                        experience.companyKey() == null
+                                ? null
+                                : companies.get(experience.companyKey());
+                String company =
+                        linkedCompany == null ? experience.companyRaw() : linkedCompany.name();
+                var title =
+                        experience.titleKey() == null ? null : titles.get(experience.titleKey());
                 // Store raw English aliases on some rows while retaining the catalog link.
                 String rawTitle =
-                        title.aliases().isEmpty() ? title.name() : title.aliases().getFirst();
+                        title == null
+                                ? experience.titleRaw()
+                                : (title.aliases().isEmpty()
+                                        ? title.name()
+                                        : title.aliases().getFirst());
                 String data =
                         json.writeValueAsString(
                                 Map.of(
@@ -122,11 +149,13 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
                         rawTitle,
                         companyIds.get(experience.companyKey()),
                         titleIds.get(experience.titleKey()),
-                        json.writeValueAsString(title.functionCodes()),
-                        title.seniorityCode(),
+                        json.writeValueAsString(title == null ? List.of() : title.functionCodes()),
+                        title == null ? null : title.seniorityCode(),
                         json.writeValueAsString(
-                                List.of(companies.get(experience.companyKey()).industryCode())),
-                        title.scopeCode(),
+                                linkedCompany == null
+                                        ? List.of()
+                                        : List.of(linkedCompany.industryCode())),
+                        title == null ? null : title.scopeCode(),
                         data,
                         LocalDate.parse(experience.startDate()),
                         LocalDate.parse(experience.endDate()));
@@ -160,51 +189,20 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
             }
             indexer.rebuild(id);
         }
-        login();
-        SearchEngineUnderTest engine =
-                question -> {
-                    String query =
-                            SearchQualityD4aQuery.from(
-                                    dataset.catalog(), companyIds, question.criteria());
-                    if (query.isEmpty()) return List.of();
-                    var ranked = new ArrayList<String>();
-                    for (Long id : resultIds(search(query))) {
-                        String key = profileKeys.get(id);
-                        if (key == null)
-                            throw new IllegalStateException("Result outside synthetic fixture");
-                        ranked.add(key);
-                    }
-                    return ranked;
-                };
-        var all = new ArrayList<SearchQualityMetrics.Scores>();
-        var core = new ArrayList<SearchQualityMetrics.Scores>();
-        var csv = new ArrayList<String>();
-        csv.add("id,p10,ndcg10,recall30,crossMatches");
-        for (var question : questions) {
-            var scores =
-                    SearchQualityMetrics.measure(
-                            engine.search(question), question.relevant(), question.crossTraps());
-            assertThat(scores.p10()).as(question.id()).isBetween(0.0, 1.0);
-            assertThat(scores.ndcg10()).as(question.id()).isBetween(0.0, 1.0);
-            assertThat(scores.recall30()).as(question.id()).isBetween(0.0, 1.0);
-            all.add(scores);
-            if (question.criteria().d4aSupported()) core.add(scores);
-            csv.add(
-                    String.format(
-                            Locale.ROOT,
-                            "%s,%.9f,%.9f,%.9f,%d",
-                            question.id(),
-                            scores.p10(),
-                            scores.ndcg10(),
-                            scores.recall30(),
-                            scores.crossMatches()));
-        }
-        assertThat(all).hasSize(questions.size());
-        Path report = Path.of("build/reports/search-quality/d4a.csv");
-        Files.createDirectories(report.getParent());
-        Files.write(report, csv, StandardCharsets.UTF_8);
-        report("core", core);
-        report("all", all);
+
+        return question -> {
+            String query =
+                    SearchQualityD4aQuery.from(dataset.catalog(), companyIds, question.criteria());
+            if (query.isEmpty()) return List.of();
+            var ranked = new ArrayList<String>();
+            for (Long id : resultIds(search(query))) {
+                String key = profileKeys.get(id);
+                if (key == null)
+                    throw new IllegalStateException("Result outside synthetic fixture");
+                ranked.add(key);
+            }
+            return ranked;
+        };
     }
 
     private Map<String, Long> loadCompanies(List<SearchQualityFixtures.Company> companies) {
@@ -214,10 +212,10 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
             long id =
                     jdbc.queryForObject(
                             """
-                    INSERT INTO "CATALOG"."ENTRIES"
-                      ("KIND","NAME","NAME_FOLDED","PARENT_ID","INDUSTRY_CODE","ORIGIN")
-                    VALUES ('COMPANY',?,?,?,?,'USER') RETURNING "ID"
-                    """,
+                            INSERT INTO "CATALOG"."ENTRIES"
+                              ("KIND","NAME","NAME_FOLDED","PARENT_ID","INDUSTRY_CODE","ORIGIN")
+                            VALUES ('COMPANY',?,?,?,?,'USER') RETURNING "ID"
+                            """,
                             Long.class,
                             company.name(),
                             CatalogText.fold(company.name()),
@@ -236,10 +234,10 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
             long id =
                     jdbc.queryForObject(
                             """
-                    INSERT INTO "CATALOG"."ENTRIES"
-                      ("KIND","NAME","NAME_FOLDED","FUNCTION_CODES","SENIORITY_CODE","SCOPE_CODE","ORIGIN")
-                    VALUES ('TITLE',?,?,?::text[],?,?,'USER') RETURNING "ID"
-                    """,
+                            INSERT INTO "CATALOG"."ENTRIES"
+                              ("KIND","NAME","NAME_FOLDED","FUNCTION_CODES","SENIORITY_CODE","SCOPE_CODE","ORIGIN")
+                            VALUES ('TITLE',?,?,?::text[],?,?,'USER') RETURNING "ID"
+                            """,
                             Long.class,
                             title.name(),
                             CatalogText.fold(title.name()),
@@ -251,26 +249,5 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
             for (String name : title.aliases()) alias("TITLE", name, id, "DONE");
         }
         return ids;
-    }
-
-    private void report(String subset, List<SearchQualityMetrics.Scores> scores) {
-        System.out.printf(
-                Locale.ROOT,
-                "SEARCH_QUALITY engine=d4a subset=%s questions=%d p10=%.6f ndcg10=%.6f recall30=%.6f cross=%d%n",
-                subset,
-                scores.size(),
-                scores.stream()
-                        .mapToDouble(SearchQualityMetrics.Scores::p10)
-                        .average()
-                        .orElseThrow(),
-                scores.stream()
-                        .mapToDouble(SearchQualityMetrics.Scores::ndcg10)
-                        .average()
-                        .orElseThrow(),
-                scores.stream()
-                        .mapToDouble(SearchQualityMetrics.Scores::recall30)
-                        .average()
-                        .orElseThrow(),
-                scores.stream().mapToInt(SearchQualityMetrics.Scores::crossMatches).sum());
     }
 }

@@ -28,6 +28,12 @@ final class SearchQualityD4aQuery {
             parameters.add(
                     "companyId=" + companyIds.get(criteria.companies().getFirst().companyKey()));
         }
+        String industry =
+                criteria.domains().stream()
+                        .filter(SearchQualityFixtures.INDUSTRY_DOMAINS::contains)
+                        .findFirst()
+                        .orElse(null);
+        if (industry != null) parameters.add("industry=" + industry);
         // D4a does not index products. Adding q to structured filters would hide valid hits.
         if (criteria.titles().isEmpty() && criteria.companies().isEmpty()) {
             if (!criteria.products().isEmpty()) {
@@ -39,7 +45,7 @@ final class SearchQualityD4aQuery {
                                 .orElseThrow()
                                 .name();
                 parameters.add("q=" + encode(name));
-            } else if (!criteria.domains().isEmpty()) {
+            } else if (!criteria.domains().isEmpty() && industry == null) {
                 String code = criteria.domains().getFirst();
                 String label =
                         catalog.domains().stream()
