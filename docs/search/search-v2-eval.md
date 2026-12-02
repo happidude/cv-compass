@@ -12,7 +12,7 @@ báo trung bình và min–max. Dữ liệu có chủ ý không sạch: khoảng
 của hồ sơ liên quan chưa liên kết danh mục; một số hồ sơ thiếu tỉnh, năm sinh, giới tính, ngôn ngữ.
 
 Quy tắc nhãn chủ dự án đã duyệt (02/12/2026): thiếu tỉnh ở câu lọc tỉnh mà khớp phần còn lại → 1; domain khớp qua
-ngành công ty (6 mã) nhưng sản phẩm khác domain → 1; Giám đốc marketing cho câu Head of Marketing → 1.
+ngành công ty (6 mã) mà không có sản phẩm đúng domain → 1; Giám đốc marketing cho câu Head of Marketing → 1.
 Các nhãn còn lại do agent chấm, chủ dự án chưa duyệt từng nhãn.
 
 - Tập `core` (8 câu): chỉ chức danh, công ty (gồm công ty con), tỉnh, tức phần D4a hỗ trợ đủ.
