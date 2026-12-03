@@ -12,6 +12,7 @@ const apiError = z.object({
   details: z.array(z.unknown()),
 });
 export class RequestError extends Error {
+  fields: string[] = [];
   constructor(
     public kind: ErrorKind,
     public status?: number,
@@ -97,12 +98,25 @@ export function httpError(status: number, text: string) {
   } catch {
     /* Proxy HTML is still an HTTP error. */
   }
-  return new RequestError(
+  const error = new RequestError(
     "http",
     status,
     parsed?.success ? parsed.data.code : undefined,
     parsed?.success ? (parsed.data.correlationId ?? undefined) : undefined,
   );
+  if (parsed?.success) {
+    // Keep field identifiers only; server messages can contain submitted data.
+    error.fields = parsed.data.details.flatMap((detail) => {
+      const field = z
+        .object({
+          field: z.string().regex(/^[A-Za-z][A-Za-z0-9.[\]]{0,119}$/),
+        })
+        .safeParse(detail);
+      return field.success ? [field.data.field] : [];
+    });
+    error.fields = [...new Set(error.fields)];
+  }
+  return error;
 }
 export const errorLabels: Record<string, string> = {
   DOCUMENT_ALREADY_LINKED:
@@ -290,21 +304,29 @@ export async function post<T>(
     controller.abort();
   }, 20000);
   try {
-    const csrf = await cachedPostCsrf();
-    const response = await fetch(
-      new URL(config.apiBase + path, window.location.origin).href,
-      {
-        method: "POST",
-        signal: controller.signal,
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: {
-          "Content-Type": "application/json",
-          [csrf.headerName]: csrf.token,
+    const send = async () => {
+      const csrf = await cachedPostCsrf();
+      return fetch(
+        new URL(config.apiBase + path, window.location.origin).href,
+        {
+          method: "POST",
+          signal: controller.signal,
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: {
+            "Content-Type": "application/json",
+            [csrf.headerName]: csrf.token,
+          },
+          body: JSON.stringify(data),
         },
-        body: JSON.stringify(data),
-      },
-    );
+      );
+    };
+    let response = await send();
+    if (response.status === 403) {
+      resetPostCsrf();
+      await response.body?.cancel();
+      response = await send();
+    }
     const text = await response.text();
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) resetPostCsrf();

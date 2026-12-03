@@ -989,3 +989,43 @@
   border-bottom: 1px solid var(--c-line);
   overflow-wrap: anywhere;
 }
+
+.search-v2__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--sp-4);
+}
+.search-v2__filters fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-md);
+}
+.search-v2__filters legend {
+  font-weight: 600;
+}
+.search-v2__years {
+  display: flex;
+  gap: var(--sp-2);
+}
+.search-v2__years .field {
+  min-width: 0;
+  flex: 1;
+}
+.search-v2__province-options {
+  display: grid;
+  gap: var(--sp-2);
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: var(--sp-2);
+}
+.search-v2__group + .search-v2__group {
+  margin-top: var(--sp-6);
+}
+.search-v2__group h3 {
+  margin-bottom: var(--sp-3);
+}
+.search-v2__reasons {
+  padding-left: var(--sp-4);
+}

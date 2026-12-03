@@ -1,6 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { ExperienceSummary } from "../../src/features/candidates/schema";
 import { m11Pdf } from "../fixtures/m11-pdf";
+import { searchV2BrowserTests } from "./search-v2-scenarios";
+
+searchV2BrowserTests(setup);
 test("document association conflict keeps its own safe message", async ({
   page,
 }) => {

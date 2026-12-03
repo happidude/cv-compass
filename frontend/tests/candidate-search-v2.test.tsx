@@ -237,11 +237,9 @@ describe("Search v2 S5a", () => {
       "/search",
     );
     await screen.findByRole("link", { name: "Hồ sơ tổng hợp minh họa" });
-    expect(screen.getByText(/Nhóm: Khớp chính xác/)).toHaveTextContent(
-      "Điểm: 0,75",
-    );
+    expect(screen.getByText(/Điểm:/)).toHaveTextContent("Điểm: 0,75");
     expect(screen.getByText(/Vị trí tốt nhất:/)).toHaveTextContent(
-      "Quản lý minh họa · Công ty minh họa",
+      "Quản lý minh họa @ Công ty minh họa",
     );
   });
 

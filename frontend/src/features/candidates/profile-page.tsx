@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { RequestError, errorMessage } from "../../shared/http";
@@ -26,11 +26,13 @@ import { useHistory, useProfile, useProposals } from "./queries";
 import { profileRoute } from "./route";
 import { profileSchema } from "./schema";
 import { SourcePane } from "./source-pane";
+import type { SearchV2Row } from "./search-v2-schema";
 
 export function CandidatePage() {
   const { id = "" } = useParams();
+  const location = useLocation();
   return validRouteId(id) ? (
-    <CandidateContent key={id} id={id} />
+    <CandidateContent key={`${id}:${location.key}`} id={id} />
   ) : (
     <Empty>ID ứng viên không hợp lệ.</Empty>
   );
@@ -46,10 +48,13 @@ function ReviewState({ state, origin }: { state: string; origin: string }) {
 }
 
 function CandidateContent({ id }: { id: string }) {
+  const location = useLocation();
+  const searchEvidence: SearchV2Row["matches"][number]["evidence"] | undefined =
+    location.state?.searchEvidence;
   const client = useQueryClient();
   const [document, setDocument] = useState<string>();
-  const [page, setPage] = useState(1);
-  const [quote, setQuote] = useState("");
+  const [page, setPage] = useState<number>();
+  const [quote, setQuote] = useState<string>();
   const [basicEdit, setBasicEdit] = useState(false);
   const [editing, setEditing] = useState<string>();
   const [proposalEditing, setProposalEditing] = useState<string>();
@@ -60,6 +65,20 @@ function CandidateContent({ id }: { id: string }) {
   const query = useProfile(id);
   const proposals = useProposals(id);
   const history = useHistory(id, historyBefore);
+  const requestedExperience = query.data?.experiences.find(
+    (exp) => exp.id === searchEvidence?.experienceId,
+  );
+  const requestedDocument =
+    searchEvidence?.documentId ?? requestedExperience?.documentId;
+  const requestedSpan = requestedExperience?.data.evidence?.[0];
+  useEffect(() => {
+    if (!requestedExperience) return;
+    const target = window.document.getElementById(
+      `experience-${requestedExperience.id}`,
+    );
+    target?.focus();
+    target?.scrollIntoView?.({ block: "center" });
+  }, [requestedExperience]);
   async function act(
     path: string,
     method: string,
@@ -107,7 +126,9 @@ function CandidateContent({ id }: { id: string }) {
     );
   const p = query.data;
   const engineLabel = mappingEngineLabel(p.extensions);
-  const selected = p.documents.find((d) => d.id === document) ?? p.documents[0];
+  const selected =
+    p.documents.find((d) => d.id === (document ?? requestedDocument)) ??
+    p.documents[0];
   return (
     <div className="profile">
       <PageHeader
@@ -245,7 +266,12 @@ function CandidateContent({ id }: { id: string }) {
                 <Empty inline>Chưa có kinh nghiệm hiện hành.</Empty>
               )}
               {p.experiences.map((exp) => (
-                <article className="xp-card" key={exp.id}>
+                <article
+                  className="xp-card"
+                  key={exp.id}
+                  id={`experience-${exp.id}`}
+                  tabIndex={-1}
+                >
                   <div className="xp-card__state">
                     <ReviewState state={exp.state} origin={exp.origin} />
                   </div>
@@ -339,8 +365,8 @@ function CandidateContent({ id }: { id: string }) {
         <SourcePane
           documents={p.documents}
           selectedId={selected?.id}
-          page={page}
-          quote={quote}
+          page={page ?? requestedSpan?.page ?? 1}
+          quote={quote ?? requestedSpan?.text ?? ""}
           saving={saving}
           onSelect={(documentId) => {
             setDocument(documentId);
