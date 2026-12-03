@@ -77,10 +77,12 @@ export function SearchV2Filters({
   options,
   value,
   onChange,
+  onCommit,
 }: {
   options: SearchV2Options;
   value: FilterDraft;
-  onChange: (value: FilterDraft) => void;
+  onChange: (value: FilterDraft, draftingYear?: boolean) => void;
+  onCommit: () => void;
 }) {
   const id = useId();
   const [provinceText, setProvinceText] = useState("");
@@ -142,10 +144,17 @@ export function SearchV2Filters({
                 className="input"
                 inputMode="numeric"
                 value={value[bound]}
+                onBlur={onCommit}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    onCommit();
+                  }
+                }}
                 aria-invalid={!!error}
                 aria-describedby={error ? `${id}-error` : undefined}
                 onChange={(event) =>
-                  onChange({ ...value, [bound]: event.target.value })
+                  onChange({ ...value, [bound]: event.target.value }, true)
                 }
               />
             </label>
@@ -157,22 +166,24 @@ export function SearchV2Filters({
           </p>
         )}
       </fieldset>
-      <fieldset>
-        <legend>Giới tính</legend>
+      <fieldset role="radiogroup" aria-labelledby={`${id}-gender`}>
+        <legend id={`${id}-gender`}>Giới tính</legend>
         {(
           [
             ["MALE", "Nam"],
             ["FEMALE", "Nữ"],
+            ["", "Không lọc"],
           ] as const
         ).map(([code, label]) => (
           <label className="checkbox" key={code}>
             <input
-              type="checkbox"
+              type="radio"
+              name={`${id}-gender`}
               checked={value.gender === code}
               onChange={() =>
                 onChange({
                   ...value,
-                  gender: value.gender === code ? "" : code,
+                  gender: code,
                 })
               }
             />

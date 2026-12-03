@@ -96,7 +96,7 @@ it("searches immediately with multiple filters, rejects invalid years and restor
       },
     }),
   );
-  await user.click(screen.getByLabelText("Nam", { exact: true }));
+  await user.click(screen.getByRole("radio", { name: "Không lọc" }));
   await waitFor(() =>
     expect(requests.at(-1)?.filters as object).not.toHaveProperty("gender"),
   );
@@ -215,4 +215,71 @@ it("renders safe Vietnamese field errors for a 400 response", async () => {
     await screen.findByText(/Tỉnh\/TP: giá trị chưa hợp lệ/),
   ).toBeVisible();
   expect(screen.queryByText(/private/)).toBeNull();
+});
+
+it("replaces partial birth years so Back does not traverse individual keystrokes", async () => {
+  const { user, router } = setup();
+  await user.click(await screen.findByRole("radio", { name: "Nam" }));
+  const beforeTyping = router.state.location.key;
+  await user.type(screen.getByLabelText("Năm sinh từ"), "1990");
+  const committed = router.state.location.key;
+  expect(committed).not.toBe(beforeTyping);
+  await act(() => router.navigate(-1));
+  expect(screen.getByLabelText("Năm sinh từ")).toHaveValue("199");
+  await act(() => router.navigate(-1));
+  expect(screen.getByLabelText("Năm sinh từ")).toHaveValue("");
+  expect(screen.getByRole("radio", { name: "Không lọc" })).toBeChecked();
+});
+it("shows an options refetch error near the filters and retries", async () => {
+  const { user } = setup();
+  await screen.findByRole("radiogroup", { name: "Giới tính" });
+  server.use(
+    http.get("/api/candidates/search/v2/options", () =>
+      HttpResponse.json({ code: "VALIDATION_ERROR" }, { status: 400 }),
+    ),
+  );
+  await act(() =>
+    client.invalidateQueries({ queryKey: ["candidate-search-v2-options"] }),
+  );
+  expect(await screen.findByRole("alert")).toBeVisible();
+  server.use(
+    http.get("/api/candidates/search/v2/options", () =>
+      HttpResponse.json(filterOptions),
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Thử lại" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+it("saves filter changes while an oversized restored free-text chip blocks search", async () => {
+  let searches = 0;
+  server.use(
+    http.post("/api/candidates/search/v2", () => {
+      searches++;
+      return HttpResponse.json(groupedPage);
+    }),
+  );
+  const { user, router } = setup();
+  await screen.findByRole("radiogroup");
+  await act(() =>
+    router.navigate("/search", {
+      state: {
+        searchV2: {
+          filters: emptyFilters,
+          chips: [{ type: "FREE_TEXT", text: "a".repeat(101) }],
+          text: "",
+          person: false,
+          personText: "",
+          equivalent: true,
+          includeGroup: true,
+          request: null,
+          cursors: [null],
+        },
+      },
+    }),
+  );
+  await user.click(screen.getByRole("radio", { name: "Nam" }));
+  expect(screen.getByRole("radio", { name: "Nam" })).toBeChecked();
+  expect(router.state.location.state.searchV2.filters.gender).toBe("MALE");
+  expect(searches).toBe(0);
 });

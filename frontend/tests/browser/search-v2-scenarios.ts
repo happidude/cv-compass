@@ -16,10 +16,24 @@ export function searchV2BrowserTests(setup: (page: Page) => Promise<unknown>) {
       route.fulfill({ json: searchV2Suggestions }),
     );
     await page.route("**/api/candidates/search/v2", (route) => {
-      requests.push(route.request().postDataJSON());
+      const body = route.request().postDataJSON();
+      requests.push(body);
       expect(new URL(route.request().url()).search).toBe("");
       return route.fulfill({
-        json: { ...groupedPage, hasNext: false, nextCursor: null },
+        json: body.cursor
+          ? {
+              ...groupedPage,
+              content: [
+                {
+                  ...groupedPage.content[0],
+                  id: 4,
+                  fullName: "Ứng viên tiếp theo",
+                },
+              ],
+              hasNext: false,
+              nextCursor: null,
+            }
+          : groupedPage,
       });
     });
     await page.goto("/search");
@@ -60,6 +74,15 @@ export function searchV2BrowserTests(setup: (page: Page) => Promise<unknown>) {
       position: { titles: { ids: [11] } },
       filters: { provinces: ["79"] },
     });
+    await page.getByRole("button", { name: "Xem thêm" }).click();
+    await expect(
+      page.getByRole("link", { name: "Ứng viên tiếp theo" }),
+    ).toBeVisible();
+    expect(requests.at(-1)).toMatchObject({
+      cursor: "synthetic-cursor",
+      filters: { provinces: ["79"] },
+    });
+    await expect(page.getByRole("button", { name: "Xem thêm" })).toHaveCount(0);
     await expect(page).toHaveURL(/\/search$/);
     expect(page.url()).not.toContain("minh");
     await page.setViewportSize({ width: 768, height: 900 });

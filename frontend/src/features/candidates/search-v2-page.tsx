@@ -209,6 +209,7 @@ export function SearchV2Page() {
       setMessage(
         "Chữ tự do vượt quá 100 ký tự. Xóa chip và nhập điều kiện ngắn hơn.",
       );
+      save(next);
       return;
     }
     save({ ...next, request: requestFor(next), cursors: [null] });
@@ -506,11 +507,32 @@ export function SearchV2Page() {
               </ul>
             </>
           )}
+          {!state.person && options.error && (
+            <ErrorNotice
+              error={options.error}
+              retry={() => void options.refetch()}
+            />
+          )}
           {!state.person && options.data && (
             <SearchV2Filters
               options={options.data}
               value={state.filters}
-              onChange={(filters) => apply({ ...state, filters })}
+              onChange={(filters, draftingYear) => {
+                const next = { ...state, filters };
+                const changedYear =
+                  filters.from === state.filters.from
+                    ? filters.to
+                    : filters.from;
+                if (
+                  draftingYear &&
+                  (birthYearError(filters) || changedYear === "")
+                )
+                  save(next, true);
+                else apply(next);
+              }}
+              onCommit={() => {
+                if (dirty) apply(state);
+              }}
             />
           )}
           {message && <Notice role="status">{message}</Notice>}

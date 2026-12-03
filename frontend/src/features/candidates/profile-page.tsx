@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
@@ -32,7 +32,10 @@ export function CandidatePage() {
   const { id = "" } = useParams();
   const location = useLocation();
   return validRouteId(id) ? (
-    <CandidateContent key={`${id}:${location.key}`} id={id} />
+    <CandidateContent
+      key={location.state?.searchEvidence ? `${id}:${location.key}` : id}
+      id={id}
+    />
   ) : (
     <Empty>ID ứng viên không hợp lệ.</Empty>
   );
@@ -70,13 +73,21 @@ function CandidateContent({ id }: { id: string }) {
   );
   const requestedDocument =
     searchEvidence?.documentId ?? requestedExperience?.documentId;
-  const requestedSpan = requestedExperience?.data.evidence?.[0];
+  const requestedSpan =
+    searchEvidence?.field === "TITLE"
+      ? requestedExperience?.data.title.evidence?.[0]
+      : searchEvidence?.field === "COMPANY"
+        ? requestedExperience?.data.company.evidence?.[0]
+        : requestedExperience?.data.evidence?.[0];
+  const focusedEvidence = useRef(false);
   useEffect(() => {
-    if (!requestedExperience) return;
+    if (!requestedExperience || focusedEvidence.current) return;
     const target = window.document.getElementById(
       `experience-${requestedExperience.id}`,
     );
-    target?.focus();
+    if (!target) return;
+    focusedEvidence.current = true;
+    target.focus();
     target?.scrollIntoView?.({ block: "center" });
   }, [requestedExperience]);
   async function act(
@@ -129,6 +140,8 @@ function CandidateContent({ id }: { id: string }) {
   const selected =
     p.documents.find((d) => d.id === (document ?? requestedDocument)) ??
     p.documents[0];
+  const sourceSpan =
+    selected?.id === requestedDocument ? requestedSpan : undefined;
   return (
     <div className="profile">
       <PageHeader
@@ -365,8 +378,8 @@ function CandidateContent({ id }: { id: string }) {
         <SourcePane
           documents={p.documents}
           selectedId={selected?.id}
-          page={page ?? requestedSpan?.page ?? 1}
-          quote={quote ?? requestedSpan?.text ?? ""}
+          page={page ?? sourceSpan?.page ?? 1}
+          quote={quote ?? sourceSpan?.text ?? ""}
           saving={saving}
           onSelect={(documentId) => {
             setDocument(documentId);
