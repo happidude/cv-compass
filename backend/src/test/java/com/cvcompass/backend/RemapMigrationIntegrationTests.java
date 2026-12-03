@@ -55,7 +55,7 @@ class RemapMigrationIntegrationTests {
                             String.class,
                             job);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
             flyway.validate();
             assertThat(
                             jdbc.queryForObject(
