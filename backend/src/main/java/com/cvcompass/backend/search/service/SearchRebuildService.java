@@ -2,6 +2,7 @@ package com.cvcompass.backend.search.service;
 
 import com.cvcompass.backend.candidate.catalogapi.CatalogLinks;
 import com.cvcompass.backend.search.config.SearchProperties;
+import com.cvcompass.backend.search.config.SearchV2Properties;
 import com.cvcompass.backend.search.dto.RebuildResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,15 +18,21 @@ public class SearchRebuildService {
     private final SearchIndexer indexer;
     private final SearchProperties properties;
     private final TransactionTemplate candidateTransaction;
+    private final SearchV2Properties v2Properties;
+    private final SuggestionService suggestions;
 
     public SearchRebuildService(
             CatalogLinks candidates,
             SearchIndexer indexer,
             SearchProperties properties,
-            PlatformTransactionManager transactions) {
+            PlatformTransactionManager transactions,
+            SearchV2Properties v2Properties,
+            SuggestionService suggestions) {
         this.candidates = candidates;
         this.indexer = indexer;
         this.properties = properties;
+        this.v2Properties = v2Properties;
+        this.suggestions = suggestions;
         candidateTransaction = new TransactionTemplate(transactions);
         candidateTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -38,7 +45,18 @@ public class SearchRebuildService {
         long failed = 0;
         while (true) {
             var ids = candidates.indexCandidates(after, through, properties.getRebuildBatchSize());
-            if (ids.isEmpty()) return new RebuildResult(rebuilt, failed);
+            if (ids.isEmpty()) {
+                if (v2Properties.isEnabled()) {
+                    try {
+                        suggestions.refresh();
+                    } catch (RuntimeException e) {
+                        LOG.warn(
+                                "Suggestions refresh after search rebuild failed error={}",
+                                e.getClass().getSimpleName());
+                    }
+                }
+                return new RebuildResult(rebuilt, failed);
+            }
             for (long id : ids) {
                 try {
                     candidateTransaction.executeWithoutResult(status -> indexer.rebuild(id));
