@@ -129,3 +129,156 @@ SEARCH_TSV/SEARCH_TEXT, COMPANY_IDS/PARENT_COMPANY_IDS và SEARCH_TEXT tương �
 index FUNCTION_CODES không đủ để chứng minh case công ty. Nếu planner chọn scan, test dùng
 `SET LOCAL enable_seqscan=off` để chứng minh GIN dùng được. Kết quả đo in
 `SEARCH_PERF ...`, không đặt ngưỡng thời gian cố định.
+
+## Search v2 — vị trí làm việc
+
+Hai endpoint `POST /api/candidates/search/v2` và
+`POST /api/candidates/search/v2/suggest` yêu cầu session USER/ADMIN và CSRF như các
+POST hiện có. Cờ `cv.search.v2.enabled` mặc định false; tắt cờ trả **404**.
+Trước khi bật, chạy rebuild chỉ mục theo quy trình hiện có.
+
+### Request tìm kiếm
+
+Ví dụ dưới đây hoàn toàn là dữ liệu tự bịa; ID phải lấy từ danh mục/gợi ý thực tế:
+
+```json
+{
+  "position": {
+    "titles": {"ids": [11], "equivalent": true},
+    "companies": {"ids": [22], "includeGroup": true},
+    "products": {"text": ["Mì minh họa"], "domains": ["FMCG"]},
+    "freeText": []
+  },
+  "filters": {
+    "provinces": ["01"],
+    "birthYear": {"from": 1980, "to": 2000},
+    "gender": "MALE",
+    "languages": ["en"]
+  },
+  "limit": 30,
+  "cursor": null
+}
+```
+
+Các mảng bỏ qua tương đương mảng rỗng; `equivalent` và `includeGroup` mặc định true.
+Phải nhập ít nhất một tiêu chí hoặc bộ lọc. OR trong loại, AND giữa các loại trên
+cùng nhóm vị trí; mỗi phần tử `freeText` đều phải khớp. Sản phẩm và domain là hai
+tiêu chí riêng. Chức danh/công ty dùng ID nguyên dương đúng loại. Domain phải là
+mã ACTIVE khác OTHER; tỉnh là **mã tỉnh hiệu lực**, không phải tên. Giới tính chỉ
+nhận MALE/FEMALE; ngôn ngữ là mã hai chữ thường (tối đa 10 mã, yêu cầu có tất cả).
+Năm sinh nhận một hoặc hai cận, bao gồm hai đầu, từ 1900 đến năm hiện tại.
+Chip chữ được trim, dài 1–100 ký tự; tổng chip mặc định tối đa 10.
+`limit` mặc định 30, tối đa 50 (theo `cv.search.v2.*`).
+
+### Response tìm kiếm
+
+```json
+{
+  "content": [{
+    "id": 123,
+    "fullName": "Hồ sơ tổng hợp minh họa",
+    "group": "UNKNOWN",
+    "score": 0.750000,
+    "bestExperience": {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "companyId": 22,
+      "companyRaw": "Công ty ví dụ",
+      "companyName": "Công ty ví dụ",
+      "parentCompanyName": null,
+      "titleId": 11,
+      "titleRaw": "Quản lý ví dụ",
+      "titleName": "Quản lý ví dụ",
+      "startDate": "2020-01-01",
+      "endDate": "2024-01-01"
+    },
+    "matches": [
+      {"criterion": "TITLE", "kind": "EXACT", "score": 1,
+       "value": 11, "evidence": {"experienceId": "00000000-0000-0000-0000-000000000001", "productId": null, "field": "TITLE", "documentId": null}},
+      {"criterion": "COMPANY", "kind": "DIRECT", "score": 1,
+       "value": 22, "evidence": {"experienceId": "00000000-0000-0000-0000-000000000001", "productId": null, "field": "COMPANY", "documentId": null}},
+      {"criterion": "DOMAIN", "kind": "INDUSTRY", "score": 1,
+       "value": "FMCG", "evidence": {"experienceId": "00000000-0000-0000-0000-000000000001", "productId": null, "field": "COMPANY_INDUSTRY", "documentId": null}}
+    ],
+    "unknown": ["PRODUCT", "BIRTH_YEAR"],
+    "province": {"code": "01", "name": "Hà Nội", "source": "CURRENT_ADDRESS"},
+    "aiSuggested": false
+  }],
+  "nextCursor": null,
+  "hasNext": false
+}
+```
+
+`bestExperience` có thể null khi chỉ lọc và ứng viên không có kinh nghiệm. Tên
+`companyName`, `parentCompanyName`, `titleName` đọc từ catalog; ngày và các trường
+không có dữ liệu trả null. Tỉnh đọc từ địa chỉ hiện tại trong chỉ mục, không suy ra
+từ vị trí làm việc; không biết tỉnh thì `province=null`.
+
+`matches` chỉ chứa tiêu chí vị trí đã nhập và có MATCH: TITLE, COMPANY, PRODUCT,
+DOMAIN, FREE_TEXT. Một lý do cho mỗi loại OR; mỗi chip freeText có lý do riêng.
+Kiểu khớp: TITLE EXACT/ALIAS/EQUIVALENT; COMPANY DIRECT/GROUP; PRODUCT và FREE_TEXT
+EXACT/FUZZY; DOMAIN EXACT (sản phẩm)/INDUSTRY (ngành công ty). ALIAS là tên gốc khớp
+bí danh DONE của đúng chức danh đã liên kết. `value` luôn là ID, mã hoặc chữ HR
+nhập, không phải văn bản CV. Evidence chỉ có tham chiếu experienceId, productId,
+field (TITLE, COMPANY, PRODUCT_NAME, PRODUCT_DOMAIN, COMPANY_INDUSTRY), documentId
+của đúng dòng nguồn nếu có. Không trả đoạn trích; ngoài titleRaw/companyRaw của
+bestExperience, không trả văn bản nội dung CV. Mở bằng chứng qua API chi tiết có
+kiểm tra quyền hiện có.
+
+Thứ tự nhóm: EXACT → EQUIVALENT → UNKNOWN. EQUIVALENT chỉ khi cùng cặp nhóm nghề
+và cấp bậc catalog, bỏ OTHER. UNKNOWN khi và chỉ khi `unknown` không rỗng; trong
+UNKNOWN vẫn ưu tiên chức danh đúng trước tương đương. `unknown` chỉ liệt kê tiêu
+chí đã yêu cầu bị thiếu, theo thứ tự PRODUCT, DOMAIN, PROVINCE, BIRTH_YEAR, GENDER,
+LANGUAGES. Biết khác giá trị thì loại; có sản phẩm nhưng không khớp domain (kể cả
+domain null) thì loại nếu ngành công ty cũng không khớp. Không có sản phẩm xét
+theo cả nhóm vị trí. Truy vấn chỉ sản phẩm/domain không kéo mọi hồ sơ thiếu sản
+phẩm vào UNKNOWN: phải có neo chức danh/công ty/chữ tự do khớp thật.
+
+Điểm là trung bình các tiêu chí vị trí đã nhập (mỗi loại trọng số bằng nhau;
+mỗi chip freeText tính riêng): TITLE 1; COMPANY DIRECT 1, GROUP mặc định 0,7;
+PRODUCT/FREE_TEXT dùng word trigram cao nhất đạt ngưỡng mặc định 0,5; DOMAIN 1.
+UNKNOWN tính 0; bộ lọc không cộng điểm; chỉ lọc thì điểm 0. Domain có thể dùng
+ngành công ty chỉ với FMCG, FOOD_BEVERAGE, LOGISTICS, AGRICULTURE, MANUFACTURING,
+CONSTRUCTION_REAL_ESTATE. Ứng viên lấy nhóm vị trí tốt nhất, không cộng các nhóm.
+`aiSuggested=true` khi bestExperience có liên kết chức danh/công ty và
+NORMALIZATION_ORIGIN=AI và STATE=UNVERIFIED; dòng đã được người duyệt, USER hoặc
+không có tín hiệu AI thì false.
+
+Kết quả sắp theo hạng 1–4 (EXACT, EQUIVALENT, UNKNOWN đúng, UNKNOWN tương đương),
+điểm giảm dần, ID ứng viên giảm dần. Gửi nguyên `nextCursor` làm `cursor` cho
+trang sau và giữ position/filters. Cursor opaque base64url có dấu vân tay truy
+vấn, không ký; đổi tiêu chí dùng cursor cũ trả **400**, không gây 500. Có thể đổi
+limit. `hasNext=false` thì `nextCursor=null`. Đây là keyset, không phải snapshot;
+thay đổi dữ liệu/chỉ mục/cấu hình giữa các trang có thể đổi kết quả.
+
+### Gợi ý (S2)
+
+`POST /api/candidates/search/v2/suggest` nhận:
+
+```json
+{"text": "minh", "kinds": ["TITLE", "COMPANY", "PRODUCT", "DOMAIN"]}
+```
+
+`text` tối đa 100 ký tự; ít hơn 2 ký tự sau fold trả `[]` (ngưỡng cấu hình).
+`kinds` bỏ qua/rỗng chọn cả bốn loại. Prefix trước, trigram bổ sung; mặc định tối
+đa 8 mục. Ví dụ dữ liệu tự bịa:
+
+```json
+[
+  {"kind": "TITLE", "id": 11, "code": null, "label": "Quản lý minh họa", "parentName": null, "candidateCount": 3},
+  {"kind": "DOMAIN", "id": null, "code": "FMCG", "label": "Hàng tiêu dùng", "parentName": null, "candidateCount": 5}
+]
+```
+
+TITLE/COMPANY có id catalog; DOMAIN có code; PRODUCT dùng label làm chip chữ.
+Số ứng viên là số tính sẵn khi refresh gợi ý, có thể chậm hơn dữ liệu nguồn.
+
+### Lỗi v2
+
+| Trường hợp | HTTP / nội dung |
+| --- | --- |
+| Sai kiểu, field lạ, thiếu mọi điều kiện, ID sai/không tồn tại/khác loại, mã không hợp lệ, giới hạn sai | 400 `VALIDATION_ERROR`, `details[].field` chỉ đường dẫn như `position.titles.ids[0]`, `filters.birthYear` hoặc `limit` |
+| Cursor sai định dạng, vượt miền hoặc thuộc truy vấn khác | 400 `VALIDATION_ERROR`, field `cursor` |
+| Gợi ý thiếu/sai text, text quá dài, kinds sai | 400 `VALIDATION_ERROR`, field `text` hoặc `kinds` |
+| Cờ v2 tắt | 404 |
+
+Không đưa câu tìm kiếm hoặc các bộ lọc cá nhân vào URL/log.

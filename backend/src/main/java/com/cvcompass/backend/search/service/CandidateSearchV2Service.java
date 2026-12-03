@@ -5,6 +5,7 @@ import com.cvcompass.backend.search.config.SearchClock;
 import com.cvcompass.backend.search.config.SearchV2Properties;
 import com.cvcompass.backend.search.dto.CandidateSearchV2Page;
 import com.cvcompass.backend.search.dto.CandidateSearchV2Request;
+import com.cvcompass.backend.search.dto.SearchV2Cursor;
 import com.cvcompass.backend.search.exception.SearchFailure;
 import com.cvcompass.backend.search.repository.CandidateSearchV2Repository;
 import java.time.Year;
@@ -34,9 +35,22 @@ public class CandidateSearchV2Service {
     @Transactional(readOnly = true)
     public CandidateSearchV2Page search(CandidateSearchV2Request request) {
         int limit = validate(request);
+        SearchV2Cursor.decode(request);
         var rows = repository.search(request, properties, limit);
+        var page = rows.subList(0, Math.min(rows.size(), limit));
+        String nextCursor = null;
+        if (rows.size() > limit) {
+            var last = page.getLast();
+            nextCursor =
+                    new SearchV2Cursor(
+                                    last.rank(),
+                                    last.result().score(),
+                                    last.result().id(),
+                                    SearchV2Cursor.fingerprint(request))
+                            .encode();
+        }
         return new CandidateSearchV2Page(
-                List.copyOf(rows.subList(0, Math.min(rows.size(), limit))), rows.size() > limit);
+                repository.results(request, properties, page), nextCursor, rows.size() > limit);
     }
 
     private int validate(CandidateSearchV2Request r) {

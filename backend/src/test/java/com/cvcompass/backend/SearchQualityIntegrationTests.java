@@ -2,6 +2,9 @@ package com.cvcompass.backend;
 
 import com.cvcompass.backend.catalog.api.CatalogText;
 import com.cvcompass.backend.search.service.SearchIndexer;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -21,7 +24,12 @@ import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"cv.candidate.publication.enabled=false", "cv.search.nightly-cron=-"})
+        properties = {
+            "cv.candidate.publication.enabled=false",
+            "cv.search.nightly-cron=-",
+            "cv.search.v2.enabled=true",
+            "cv.search.v2.suggestions-refresh-cron=-"
+        })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
     private static final IsolatedPostgresSchema DATABASE = new IsolatedPostgresSchema();
@@ -52,14 +60,20 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
                 "d4a",
                 dataset,
                 questions,
-                profiles -> loadProfiles(dataset, profiles, companyIds, titleIds));
+                profiles -> loadProfiles(dataset, profiles, companyIds, titleIds, false));
+        SearchQualityEvaluation.measure(
+                "v2",
+                dataset,
+                questions,
+                profiles -> loadProfiles(dataset, profiles, companyIds, titleIds, true));
     }
 
     private SearchEngineUnderTest loadProfiles(
             SearchQualityFixtures.Dataset dataset,
             List<SearchQualityFixtures.Profile> profiles,
             Map<String, Long> companyIds,
-            Map<String, Long> titleIds)
+            Map<String, Long> titleIds,
+            boolean v2)
             throws Exception {
         // This connection points exclusively at DATABASE's isolated synthetic schema.
         jdbc.update("DELETE FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\"");
@@ -190,7 +204,45 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
             indexer.rebuild(id);
         }
 
+        var provinceCodes = new HashMap<String, String>();
+        jdbc.query(
+                "SELECT \"ALIAS_FOLDED\",\"PROVINCE_CODE\" FROM \"CATALOG\".\"PROVINCE_ALIASES\"",
+                (org.springframework.jdbc.core.RowCallbackHandler)
+                        rs -> provinceCodes.put(rs.getString(1), rs.getString(2)));
         return question -> {
+            if (v2) {
+                var request =
+                        SearchQualityV2Query.from(
+                                dataset.catalog(),
+                                titleIds,
+                                companyIds,
+                                provinceCodes,
+                                question.criteria());
+                var response =
+                        client.send(
+                                session.request(
+                                                URI.create(
+                                                        "http://localhost:"
+                                                                + port
+                                                                + "/api/candidates/search/v2"))
+                                        .header("Content-Type", "application/json")
+                                        .POST(
+                                                HttpRequest.BodyPublishers.ofString(
+                                                        json.writeValueAsString(request)))
+                                        .build(),
+                                HttpResponse.BodyHandlers.ofString());
+                org.assertj.core.api.Assertions.assertThat(response.statusCode()).isEqualTo(200);
+                return resultIds(json.readTree(response.body())).stream()
+                        .map(
+                                id -> {
+                                    String key = profileKeys.get(id);
+                                    if (key == null)
+                                        throw new IllegalStateException(
+                                                "Result outside synthetic fixture");
+                                    return key;
+                                })
+                        .toList();
+            }
             String query =
                     SearchQualityD4aQuery.from(dataset.catalog(), companyIds, question.criteria());
             if (query.isEmpty()) return List.of();

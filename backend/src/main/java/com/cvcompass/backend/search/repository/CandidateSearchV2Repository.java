@@ -3,8 +3,11 @@ package com.cvcompass.backend.search.repository;
 import com.cvcompass.backend.catalog.api.CatalogText;
 import com.cvcompass.backend.search.config.SearchV2Properties;
 import com.cvcompass.backend.search.dto.CandidateSearchV2Page.BestExperience;
+import com.cvcompass.backend.search.dto.CandidateSearchV2Page.Province;
 import com.cvcompass.backend.search.dto.CandidateSearchV2Page.Result;
 import com.cvcompass.backend.search.dto.CandidateSearchV2Request;
+import com.cvcompass.backend.search.dto.SearchV2Cursor;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -13,12 +16,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class CandidateSearchV2Repository {
     private final NamedParameterJdbcTemplate jdbc;
-    private static final String INDUSTRIES =
-            "('FMCG','FOOD_BEVERAGE','LOGISTICS','AGRICULTURE','MANUFACTURING','CONSTRUCTION_REAL_ESTATE')";
     // Each selected title retains its own seniority/function pair. OTHER never supplies a pair.
     private static final String EQUIVALENT =
             """
@@ -49,7 +52,32 @@ public class CandidateSearchV2Repository {
                 String.class);
     }
 
-    public List<Result> search(
+    public record Hit(Result result, int rank, UUID groupId, boolean singleton) {}
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Result> results(
+            CandidateSearchV2Request request, SearchV2Properties properties, List<Hit> page) {
+        var matches = new SearchV2Evidence(jdbc).matches(request, properties, page);
+        return page.stream()
+                .map(
+                        hit -> {
+                            var result = hit.result();
+                            return new Result(
+                                    result.id(),
+                                    result.fullName(),
+                                    result.group(),
+                                    result.score(),
+                                    result.bestExperience(),
+                                    List.copyOf(matches.getOrDefault(result.id(), List.of())),
+                                    result.unknown(),
+                                    result.province(),
+                                    result.aiSuggested());
+                        })
+                .toList();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Hit> search(
             CandidateSearchV2Request request, SearchV2Properties properties, int limit) {
         // The operator is an index prefilter; explicit per-criterion thresholds remain
         // authoritative.
@@ -69,26 +97,55 @@ public class CandidateSearchV2Repository {
                 (rs, row) -> {
                     UUID experience = rs.getObject("experience_id", UUID.class);
                     int rank = rs.getInt("rank");
-                    return new Result(
-                            rs.getLong("CANDIDATE_ID"),
-                            rs.getString("FULL_NAME"),
-                            rank > 2 ? "UNKNOWN" : rank == 1 ? "EXACT" : "EQUIVALENT",
-                            rs.getBigDecimal("score"),
+                    var unknown = new ArrayList<String>();
+                    var position = request.position();
+                    var filters = request.filters();
+                    if (!position.products().text().isEmpty() && !rs.getBoolean("has_products"))
+                        unknown.add("PRODUCT");
+                    if (!position.products().domains().isEmpty()
+                            && !rs.getBoolean("domain_match")
+                            && !rs.getBoolean("has_products")) unknown.add("DOMAIN");
+                    if (!filters.provinces().isEmpty() && rs.getString("PROVINCE_CODE") == null)
+                        unknown.add("PROVINCE");
+                    if (filters.birthYear() != null && rs.getObject("BIRTH_YEAR") == null)
+                        unknown.add("BIRTH_YEAR");
+                    if (filters.gender() != null && rs.getString("GENDER") == null)
+                        unknown.add("GENDER");
+                    if (!filters.languages().isEmpty() && rs.getArray("LANGUAGE_CODES") == null)
+                        unknown.add("LANGUAGES");
+                    var result =
+                            new Result(
+                                    rs.getLong("CANDIDATE_ID"),
+                                    rs.getString("FULL_NAME"),
+                                    rank > 2 ? "UNKNOWN" : rank == 1 ? "EXACT" : "EQUIVALENT",
+                                    rs.getBigDecimal("score"),
+                                    experience == null
+                                            ? null
+                                            : new BestExperience(
+                                                    experience,
+                                                    rs.getObject("COMPANY_ID", Long.class),
+                                                    rs.getString("COMPANY_RAW"),
+                                                    rs.getString("company_name"),
+                                                    rs.getString("parent_name"),
+                                                    rs.getObject("TITLE_ID", Long.class),
+                                                    rs.getString("TITLE_RAW"),
+                                                    rs.getString("title_name"),
+                                                    rs.getObject("START_DATE", LocalDate.class),
+                                                    rs.getObject("END_DATE", LocalDate.class)),
+                                    List.of(),
+                                    List.copyOf(unknown),
+                                    rs.getString("PROVINCE_CODE") == null
+                                            ? null
+                                            : new Province(
+                                                    rs.getString("PROVINCE_CODE"),
+                                                    rs.getString("province_name"),
+                                                    "CURRENT_ADDRESS"),
+                                    rs.getBoolean("ai_suggested"));
+                    return new Hit(
+                            result,
+                            rank,
                             rs.getObject("group_id", UUID.class),
-                            request.position().titles().ids().isEmpty()
-                                    ? null
-                                    : rs.getInt("title_kind") == 2 ? "EXACT" : "EQUIVALENT",
-                            request.position().companies().ids().isEmpty()
-                                    ? null
-                                    : rs.getInt("company_kind") == 2 ? "DIRECT" : "GROUP",
-                            experience == null
-                                    ? null
-                                    : new BestExperience(
-                                            experience,
-                                            rs.getObject("COMPANY_ID", Long.class),
-                                            rs.getString("COMPANY_RAW"),
-                                            rs.getObject("TITLE_ID", Long.class),
-                                            rs.getString("TITLE_RAW")));
+                            rs.getBoolean("singleton"));
                 });
     }
 
@@ -106,6 +163,15 @@ public class CandidateSearchV2Repository {
                         .addValue("productThreshold", properties.getProductSimilarity())
                         .addValue("freeThreshold", properties.getFreeTextSimilarity())
                         .addValue("limit", limit + 1);
+        var cursor = SearchV2Cursor.decode(request);
+        String after = "";
+        if (cursor != null) {
+            p.addValue("cursorRank", cursor.rank())
+                    .addValue("cursorScore", cursor.score())
+                    .addValue("cursorId", cursor.candidateId());
+            after =
+                    " WHERE (rank,-score,-best.\"CANDIDATE_ID\") > (:cursorRank,-CAST(:cursorScore AS numeric),-CAST(:cursorId AS bigint)) ";
+        }
         String titleExact = "e.\"TITLE_ID\"=ANY(CAST(:titles AS bigint[]))";
         String titleEquivalent =
                 c.titles().equivalent() ? "e.\"TITLE_ID\" IN (" + EQUIVALENT + ")" : "false";
@@ -143,6 +209,7 @@ public class CandidateSearchV2Repository {
                                 + companyGroup
                                 + " THEN :groupScore ELSE 0 END";
         var aggregates = new ArrayList<String>();
+        var rowScores = new ArrayList<String>();
         var scores = new ArrayList<String>();
         var conditions = new ArrayList<String>();
         if (!c.titles().ids().isEmpty()) {
@@ -161,6 +228,10 @@ public class CandidateSearchV2Repository {
                     c.products().text().stream().map(CatalogText::fold).toArray(String[]::new));
             aggregates.add(
                     "max((SELECT max(word_similarity(q,pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd CROSS JOIN unnest(CAST(:products AS text[])) q WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\")) AS product_similarity");
+            rowScores.add(
+                    matchingScore(
+                            "COALESCE((SELECT max(word_similarity(q,pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd CROSS JOIN unnest(CAST(:products AS text[])) q WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\"),0)",
+                            "productThreshold"));
             scores.add(
                     "CASE WHEN product_similarity>=:productThreshold THEN product_similarity ELSE 0 END");
             conditions.add("(product_similarity>=:productThreshold OR NOT has_products)");
@@ -171,13 +242,22 @@ public class CandidateSearchV2Repository {
         if (!c.products().domains().isEmpty()) {
             String domain =
                     "(co.\"INDUSTRY_CODE\" IN "
-                            + INDUSTRIES
+                            + SearchV2Industries.SQL
                             + " AND co.\"INDUSTRY_CODE\"=ANY(CAST(:domains AS text[])) OR EXISTS (SELECT 1 FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\" AND pd.\"DOMAIN_CODE\"=ANY(CAST(:domains AS text[]))))";
             aggregates.add("bool_or(COALESCE(" + domain + ",false)) AS domain_match");
+            rowScores.add("CASE WHEN " + domain + " THEN 1 ELSE 0 END");
             scores.add("CASE WHEN domain_match THEN 1 ELSE 0 END");
             conditions.add("(domain_match OR NOT has_products)");
             unknown.add("(NOT domain_match AND NOT has_products)");
-            if (productSeed == null) productSeed = domain;
+            if (productSeed == null) {
+                p.addValue(
+                        "industryDomains",
+                        c.products().domains().stream()
+                                .filter(SearchV2Industries.CODES::contains)
+                                .toArray(String[]::new));
+                productSeed =
+                        "(e.\"ID\" IN (SELECT \"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" WHERE NOT \"DELETED\" AND \"DOMAIN_CODE\"=ANY(CAST(:domains AS text[]))) OR e.\"COMPANY_ID\" IN (SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"KIND\"='COMPANY' AND \"INDUSTRY_CODE\"=ANY(CAST(:industryDomains AS text[]))))";
+            }
         }
         String freeSeed = null;
         for (int n = 0; n < c.freeText().size(); n++) {
@@ -193,6 +273,16 @@ public class CandidateSearchV2Repository {
                             + ",pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\"))) AS "
                             + param);
             conditions.add(param + ">=:freeThreshold");
+            rowScores.add(
+                    matchingScore(
+                            "COALESCE(GREATEST(word_similarity(:"
+                                    + param
+                                    + ",ix.\"TITLE_FOLDED\"),word_similarity(:"
+                                    + param
+                                    + ",ix.\"COMPANY_FOLDED\"),(SELECT max(word_similarity(:"
+                                    + param
+                                    + ",pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\")),0)",
+                            "freeThreshold"));
             scores.add(param);
             if (freeSeed == null)
                 freeSeed =
@@ -267,6 +357,22 @@ public class CandidateSearchV2Repository {
             filters.add(
                     "COALESCE(ix.\"GROUP_ID\",e.\"ID\")=s.group_id AND (ix.\"EXPERIENCE_ID\" IS NULL)=s.singleton");
         }
+        if (seed == null) {
+            String missing = filterUnknown.isEmpty() ? "false" : String.join(" OR ", filterUnknown);
+            String sql =
+                    "WITH best AS MATERIALIZED (SELECT profile.\"CANDIDATE_ID\",CASE WHEN "
+                            + missing
+                            + " THEN 3 ELSE 1 END AS rank,0.000000::numeric AS score FROM \"CANDIDATE\".\"PROFILES\" profile LEFT JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci USING (\"CANDIDATE_ID\")"
+                            + (filters.isEmpty() ? "" : " WHERE " + String.join(" AND ", filters))
+                            + "), page AS MATERIALIZED (SELECT * FROM best"
+                            + after
+                            + " ORDER BY rank,score DESC,\"CANDIDATE_ID\" DESC LIMIT :limit) SELECT best.*,e.\"ID\" AS experience_id,e.\"ID\" AS group_id,true AS singleton,false AS has_products,false AS domain_match,"
+                            + responseColumns()
+                            + " FROM page best JOIN \"CANDIDATE\".\"PROFILES\" profile USING (\"CANDIDATE_ID\") LEFT JOIN LATERAL (SELECT * FROM \"CANDIDATE\".\"EXPERIENCES\" ex WHERE ex.\"CANDIDATE_ID\"=best.\"CANDIDATE_ID\" AND NOT ex.\"DELETED\" ORDER BY ex.\"END_DATE\" DESC NULLS FIRST,ex.\"START_DATE\" DESC NULLS LAST,ex.\"ID\" LIMIT 1) e ON true "
+                            + responseJoins()
+                            + " ORDER BY rank,score DESC,best.\"CANDIDATE_ID\" DESC";
+            return new PreparedSearch(sql, p);
+        }
         String hasProducts =
                 "bool_or(EXISTS (SELECT 1 FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\")) AS has_products";
         if (!c.anchored() && c.chips() > 0) {
@@ -290,7 +396,7 @@ public class CandidateSearchV2Repository {
                 grouped AS (
                   SELECT profile."CANDIDATE_ID",COALESCE(ix."GROUP_ID",e."ID") AS group_id,
                 """
-                        + "max("
+                        + "(ix.\"EXPERIENCE_ID\" IS NULL) AS singleton,max("
                         + titleKind
                         + ") AS title_kind,max("
                         + companyKind
@@ -301,11 +407,14 @@ public class CandidateSearchV2Repository {
                         + titleKind
                         + " DESC,"
                         + companyScore
+                        + " DESC,"
+                        + (rowScores.isEmpty() ? "0" : "(" + String.join(" + ", rowScores) + ")")
                         + " DESC,e.\"ID\"))[1] AS experience_id,"
                         + "bool_or("
                         + (filterUnknown.isEmpty() ? "false" : String.join(" OR ", filterUnknown))
                         + ") AS filter_unknown,"
                         + hasProducts
+                        + (c.products().domains().isEmpty() ? ",false AS domain_match" : "")
                         + (aggregates.isEmpty() ? "" : "," + String.join(",", aggregates))
                         + " "
                         + from
@@ -323,12 +432,39 @@ public class CandidateSearchV2Repository {
                   SELECT DISTINCT ON ("CANDIDATE_ID") * FROM ranked
                   ORDER BY "CANDIDATE_ID",rank,score DESC,group_id
                 )
-                SELECT best.*,profile."FULL_NAME",e."COMPANY_ID",e."COMPANY_RAW",e."TITLE_ID",e."TITLE_RAW"
+                SELECT best.*,
+                """
+                        + responseColumns()
+                        + """
                 FROM best JOIN "CANDIDATE"."PROFILES" profile USING ("CANDIDATE_ID")
                 LEFT JOIN "CANDIDATE"."EXPERIENCES" e ON e."ID"=best.experience_id
+                """
+                        + responseJoins()
+                        + after
+                        + """
                 ORDER BY rank,score DESC,best."CANDIDATE_ID" DESC LIMIT :limit
                 """;
         return new PreparedSearch(sql, p);
+    }
+
+    private static String responseColumns() {
+        return "profile.\"FULL_NAME\",e.\"COMPANY_ID\",e.\"COMPANY_RAW\",e.\"TITLE_ID\",e.\"TITLE_RAW\",e.\"START_DATE\",e.\"END_DATE\",co.\"NAME\" AS company_name,parent.\"NAME\" AS parent_name,title.\"NAME\" AS title_name,ci.\"PROVINCE_CODE\",ci.\"BIRTH_YEAR\",ci.\"GENDER\",ci.\"LANGUAGE_CODES\",province.\"NAME\" AS province_name,COALESCE(e.\"NORMALIZATION_ORIGIN\"='AI' AND e.\"STATE\"='UNVERIFIED' AND (e.\"TITLE_ID\" IS NOT NULL OR e.\"COMPANY_ID\" IS NOT NULL),false) AS ai_suggested ";
+    }
+
+    private static String matchingScore(String similarity, String threshold) {
+        // A below-threshold similarity contributes no match, including when choosing its source
+        // row.
+        return "CASE WHEN "
+                + similarity
+                + ">=:"
+                + threshold
+                + " THEN "
+                + similarity
+                + " ELSE 0 END";
+    }
+
+    private static String responseJoins() {
+        return " LEFT JOIN \"CATALOG\".\"ENTRIES\" co ON co.\"ID\"=e.\"COMPANY_ID\" LEFT JOIN \"CATALOG\".\"ENTRIES\" parent ON parent.\"ID\"=co.\"PARENT_ID\" LEFT JOIN \"CATALOG\".\"ENTRIES\" title ON title.\"ID\"=e.\"TITLE_ID\" LEFT JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci ON ci.\"CANDIDATE_ID\"=best.\"CANDIDATE_ID\" LEFT JOIN \"CATALOG\".\"PROVINCES\" province ON province.\"CODE\"=ci.\"PROVINCE_CODE\" ";
     }
 
     private static void filter(
