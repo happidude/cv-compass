@@ -652,6 +652,146 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
     }
 
     @Test
+    void unlinkedTitlesMatchOnlySelectedNamesAndDoneAliasesAtExactRank() throws Exception {
+        String name = unique("S6 selected title");
+        String spelling = unique("S6 title alias");
+        String pending = unique("S6 pending title");
+        long selected = title(name);
+        alias("TITLE", spelling, selected, "DONE");
+        alias("TITLE", pending, null, "PENDING");
+        String equivalentName = unique("S6 equivalent title");
+        long equivalent = title(equivalentName);
+        long wrongKind = company(unique("S6 wrong kind"), null, "USER");
+        String companyAlias = unique("S6 company only alias");
+        alias("COMPANY", companyAlias, wrongKind, "DONE");
+        var matching = new java.util.HashMap<Long, UUID>();
+        for (String raw :
+                List.of(
+                        name,
+                        spelling,
+                        spelling + " extra",
+                        pending,
+                        equivalentName,
+                        companyAlias)) {
+            long candidate = profile();
+            UUID row = experience(candidate, null, null);
+            rawNames(row, raw, "unrelated company");
+            indexer.rebuild(candidate);
+            if (raw.equals(name) || raw.equals(spelling)) matching.put(candidate, row);
+        }
+        long linkedElsewhere = profile();
+        UUID linked = experience(linkedElsewhere, null, equivalent);
+        rawNames(linked, spelling, "unrelated company");
+        indexer.rebuild(linkedElsewhere);
+        var page = query(titles(selected), "");
+        assertThat(resultIds(page)).containsExactlyInAnyOrderElementsOf(matching.keySet());
+        for (var entry : matching.entrySet()) {
+            var row = result(page, entry.getKey());
+            assertThat(row.path("group").asString()).isEqualTo("EXACT");
+            assertThat(row.path("score").asDouble()).isEqualTo(1);
+            assertThat(row.path("aiSuggested").asBoolean()).isFalse();
+            var reason = match(row, "TITLE");
+            assertThat(reason.path("kind").asString()).isEqualTo("ALIAS");
+            assertThat(reason.path("score").asDouble()).isEqualTo(1);
+            assertThat(reason.path("value").asLong()).isEqualTo(selected);
+            assertThat(reason.path("evidence").path("field").asString()).isEqualTo("TITLE");
+            assertThat(reason.path("evidence").path("experienceId").asString())
+                    .isEqualTo(entry.getValue().toString());
+        }
+        // Equivalent catalog metadata never supplies aliases for an unlinked title.
+        var withEquivalents =
+                query("\"titles\":{\"ids\":[" + selected + "],\"equivalent\":true}", "");
+        assertThat(resultIds(withEquivalents)).containsAll(matching.keySet());
+        for (var row : withEquivalents.path("content")) {
+            if (row.path("bestExperience").path("titleId").isNull()) {
+                assertThat(matching).containsKey(row.path("id").asLong());
+            }
+        }
+    }
+
+    @Test
+    void unlinkedCompanyNamesAndAliasesKeepDirectAndGroupScoresWithoutIndustryInference()
+            throws Exception {
+        String parentName = unique("S6 parent name");
+        String childName = unique("S6 child name");
+        String parentAlias = unique("S6 parent alias");
+        String childAlias = unique("S6 child alias");
+        long parent = company(parentName, null, "USER");
+        long child = company(childName, parent, "USER");
+        alias("COMPANY", parentAlias, parent, "DONE");
+        alias("COMPANY", childAlias, child, "DONE");
+        jdbc.update(
+                "UPDATE \"CATALOG\".\"ENTRIES\" SET \"INDUSTRY_CODE\"='FMCG' WHERE \"ID\" IN (?,?)",
+                parent,
+                child);
+        var direct = new java.util.ArrayList<Long>();
+        var grouped = new java.util.ArrayList<Long>();
+        for (String raw :
+                List.of(parentName, parentAlias, childName, childAlias, childName + " extra")) {
+            long candidate = profile();
+            UUID row = experience(candidate, null, null);
+            rawNames(row, "unrelated title", raw);
+            product(candidate, row, "synthetic unrelated domain", "LOGISTICS", false);
+            indexer.rebuild(candidate);
+            if (raw.equals(parentName) || raw.equals(parentAlias)) direct.add(candidate);
+            else if (raw.equals(childName) || raw.equals(childAlias)) grouped.add(candidate);
+        }
+        String companies = "\"companies\":{\"ids\":[" + parent + "],\"includeGroup\":true}";
+        var page = query(companies, "");
+        var expected = new java.util.ArrayList<>(direct);
+        expected.addAll(grouped);
+        assertThat(resultIds(page)).containsExactlyInAnyOrderElementsOf(expected);
+        for (long candidate : expected) {
+            var row = result(page, candidate);
+            var reason = match(row, "COMPANY");
+            assertThat(row.path("group").asString()).isEqualTo("EXACT");
+            assertThat(row.path("score").asDouble()).isEqualTo(direct.contains(candidate) ? 1 : .7);
+            assertThat(row.path("aiSuggested").asBoolean()).isFalse();
+            assertThat(reason.path("kind").asString())
+                    .isEqualTo(direct.contains(candidate) ? "ALIAS" : "GROUP");
+            assertThat(reason.path("score").asDouble())
+                    .isEqualTo(direct.contains(candidate) ? 1 : .7);
+            assertThat(reason.path("value").asLong()).isEqualTo(parent);
+            assertThat(reason.path("evidence").path("field").asString()).isEqualTo("COMPANY");
+            assertThat(reason.path("evidence").path("experienceId").asString())
+                    .isEqualTo(row.path("bestExperience").path("id").asString());
+        }
+        assertThat(
+                        resultIds(
+                                query(
+                                        "\"companies\":{\"ids\":["
+                                                + parent
+                                                + "],\"includeGroup\":false}",
+                                        "")))
+                .containsExactlyInAnyOrderElementsOf(direct);
+        assertThat(resultIds(query(companies + ",\"products\":{\"domains\":[\"FMCG\"]}", "")))
+                .doesNotContainAnyElementsOf(expected);
+    }
+
+    @Test
+    void unlinkedAliasesCannotBorrowTitleAndCompanyFromDifferentPositions() throws Exception {
+        String titleAlias = unique("S6 same row title");
+        String companyName = unique("S6 same row company");
+        long selected = title(unique("S6 canonical role"));
+        long company = company(companyName, null, "USER");
+        alias("TITLE", titleAlias, selected, "DONE");
+        long split = profile();
+        rawNames(experience(split, null, null), titleAlias, "unrelated first company");
+        rawNames(experience(split, null, null), "unrelated second title", companyName);
+        long same = profile();
+        UUID experience = experience(same, null, null);
+        rawNames(experience, titleAlias, companyName);
+        rebuild(split, same);
+        var page = query(titles(selected) + ",\"companies\":{\"ids\":[" + company + "]}", "");
+        assertThat(resultIds(page)).containsExactly(same);
+        for (var reason : result(page, same).path("matches")) {
+            assertThat(reason.path("kind").asString()).isEqualTo("ALIAS");
+            assertThat(reason.path("evidence").path("experienceId").asString())
+                    .isEqualTo(experience.toString());
+        }
+    }
+
+    @Test
     void actualPreparedStatementCanUseTitleCompanyAndTrigramIndexes() throws Exception {
         long role = title(unique("S3 explain"));
         long company = company(unique("S3 explain company"), null, "USER");
@@ -676,6 +816,26 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         explain(
                 "{\"position\":{\"products\":{\"domains\":[\"FMCG\"]}}}",
                 "IX_EXPERIENCE_PRODUCTS_DOMAIN");
+        String titleAlias = unique("S6 explain title alias");
+        String companyAlias = unique("S6 explain company alias");
+        alias("TITLE", titleAlias, role, "DONE");
+        alias("COMPANY", companyAlias, company, "DONE");
+        long unlinked = profile();
+        UUID unlinkedRow = experience(unlinked, null, null);
+        rawNames(unlinkedRow, titleAlias, companyAlias);
+        indexer.rebuild(unlinked);
+        explain("{\"position\":{" + titles(role) + "}}", "IX_EXPERIENCE_INDEX_TITLE_TRGM");
+        explain(
+                "{\"position\":{\"companies\":{\"ids\":[" + company + "],\"includeGroup\":false}}}",
+                "IX_EXPERIENCE_INDEX_COMPANY_TRGM");
+        long parent = company(unique("S6 explain parent"), null, "USER");
+        jdbc.update(
+                "UPDATE \"CATALOG\".\"ENTRIES\" SET \"PARENT_ID\"=? WHERE \"ID\"=?",
+                parent,
+                company);
+        explain(
+                "{\"position\":{\"companies\":{\"ids\":[" + parent + "],\"includeGroup\":true}}}",
+                "IX_EXPERIENCE_INDEX_COMPANY_TRGM");
     }
 
     @Test
@@ -1206,6 +1366,14 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
                 "Synthetic role " + title,
                 "Synthetic company " + company);
         return id;
+    }
+
+    private void rawNames(UUID row, String title, String company) {
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"TITLE_RAW\"=?,\"COMPANY_RAW\"=? WHERE \"ID\"=?",
+                title,
+                company,
+                row);
     }
 
     private void product(

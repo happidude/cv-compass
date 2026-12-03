@@ -56,16 +56,19 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
         var companyIds = loadCompanies(dataset.catalog().companies());
         var titleIds = loadTitles(dataset.catalog().titles());
         login();
-        SearchQualityEvaluation.measure(
-                "d4a",
-                dataset,
-                questions,
-                profiles -> loadProfiles(dataset, profiles, companyIds, titleIds, false));
-        SearchQualityEvaluation.measure(
-                "v2",
-                dataset,
-                questions,
-                profiles -> loadProfiles(dataset, profiles, companyIds, titleIds, true));
+        var d4a =
+                SearchQualityEvaluation.measure(
+                        "d4a",
+                        dataset,
+                        questions,
+                        profiles -> loadProfiles(dataset, profiles, companyIds, titleIds, false));
+        var v2 =
+                SearchQualityEvaluation.measure(
+                        "v2",
+                        dataset,
+                        questions,
+                        profiles -> loadProfiles(dataset, profiles, companyIds, titleIds, true));
+        SearchQualityEvaluation.assertV2Wins(d4a, v2, questions);
     }
 
     private SearchEngineUnderTest loadProfiles(

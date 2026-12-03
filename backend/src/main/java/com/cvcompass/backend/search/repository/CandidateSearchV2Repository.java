@@ -157,11 +157,13 @@ public class CandidateSearchV2Repository {
                 new MapSqlParameterSource()
                         .addValue("titles", c.titles().ids().toArray(Long[]::new))
                         .addValue("companies", c.companies().ids().toArray(Long[]::new))
+                        .addValue("includeGroup", c.companies().includeGroup())
                         .addValue("domains", c.products().domains().toArray(String[]::new))
                         .addValue("groupScore", properties.getGroupScore())
                         .addValue("productThreshold", properties.getProductSimilarity())
                         .addValue("freeThreshold", properties.getFreeTextSimilarity())
                         .addValue("limit", limit + 1);
+        SearchV2Aliases.bindNames(jdbc, p);
         var cursor = SearchV2Cursor.decode(request);
         String after = "";
         if (cursor != null) {
@@ -171,7 +173,9 @@ public class CandidateSearchV2Repository {
             after =
                     " WHERE (rank,-score,-best.\"CANDIDATE_ID\") > (:cursorRank,-CAST(:cursorScore AS numeric),-CAST(:cursorId AS bigint)) ";
         }
-        String titleExact = "e.\"TITLE_ID\"=ANY(CAST(:titles AS bigint[]))";
+        String titleAlias =
+                "(e.\"TITLE_ID\" IS NULL AND ix.\"TITLE_FOLDED\"=ANY(CAST(:titleNames AS text[])))";
+        String titleExact = "(e.\"TITLE_ID\"=ANY(CAST(:titles AS bigint[])) OR " + titleAlias + ")";
         String titleEquivalent =
                 c.titles().equivalent() ? "e.\"TITLE_ID\" IN (" + EQUIVALENT + ")" : "false";
         String titleMatch =
@@ -179,16 +183,25 @@ public class CandidateSearchV2Repository {
                         ? "e.\"TITLE_ID\" IN (SELECT unnest(CAST(:titles AS bigint[])) UNION "
                                 + EQUIVALENT
                                 + ")"
-                        : titleExact;
-        String companyExact = "e.\"COMPANY_ID\"=ANY(CAST(:companies AS bigint[]))";
+                        : "e.\"TITLE_ID\"=ANY(CAST(:titles AS bigint[]))";
+        titleMatch = aliasSeed(titleMatch, "TITLE", "titleNames");
+        String companyAlias =
+                "(e.\"COMPANY_ID\" IS NULL AND ix.\"COMPANY_FOLDED\"=ANY(CAST(:companyNames AS text[])))";
+        String companyExact =
+                "(e.\"COMPANY_ID\"=ANY(CAST(:companies AS bigint[])) OR " + companyAlias + ")";
         String companyGroup =
                 c.companies().includeGroup()
-                        ? "e.\"COMPANY_ID\" IN (SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"PARENT_ID\"=ANY(CAST(:companies AS bigint[])))"
+                        ? "(e.\"COMPANY_ID\" IN (SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"PARENT_ID\"=ANY(CAST(:companies AS bigint[]))) OR (e.\"COMPANY_ID\" IS NULL AND ix.\"COMPANY_FOLDED\"=ANY(CAST(:childNames AS text[]))))"
                         : "false";
         String companyMatch =
                 c.companies().includeGroup()
                         ? "e.\"COMPANY_ID\" IN (SELECT unnest(CAST(:companies AS bigint[])) UNION SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"PARENT_ID\"=ANY(CAST(:companies AS bigint[])))"
-                        : companyExact;
+                        : "e.\"COMPANY_ID\"=ANY(CAST(:companies AS bigint[]))";
+        companyMatch = aliasSeed(companyMatch, "COMPANY", "companyNames");
+        if (c.companies().includeGroup()) {
+            companyMatch =
+                    "(" + companyMatch + " OR " + aliasSeed("false", "COMPANY", "childNames") + ")";
+        }
         String companyKind =
                 "CASE WHEN " + companyExact + " THEN 2 WHEN " + companyGroup + " THEN 1 ELSE 0 END";
         String titleKind =
@@ -448,6 +461,21 @@ public class CandidateSearchV2Repository {
 
     private static String responseColumns() {
         return "profile.\"FULL_NAME\",e.\"COMPANY_ID\",e.\"COMPANY_RAW\",e.\"TITLE_ID\",e.\"TITLE_RAW\",e.\"START_DATE\",e.\"END_DATE\",co.\"NAME\" AS company_name,parent.\"NAME\" AS parent_name,title.\"NAME\" AS title_name,ci.\"PROVINCE_CODE\",ci.\"BIRTH_YEAR\",ci.\"GENDER\",ci.\"LANGUAGE_CODES\",province.\"NAME\" AS province_name,COALESCE(e.\"NORMALIZATION_ORIGIN\"='AI' AND e.\"STATE\"='UNVERIFIED' AND (e.\"TITLE_ID\" IS NOT NULL OR e.\"COMPANY_ID\" IS NOT NULL),false) AS ai_suggested ";
+    }
+
+    private static String aliasSeed(String linked, String field, String parameter) {
+        // Seed from the folded-column equality index before expanding the matching group.
+        return "e.\"ID\" IN (SELECT e.\"ID\" FROM \"CANDIDATE\".\"EXPERIENCES\" e WHERE "
+                + linked
+                + " UNION SELECT ae.\"ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" fi"
+                + " JOIN \"CANDIDATE\".\"EXPERIENCES\" ae ON ae.\"ID\"=fi.\"EXPERIENCE_ID\""
+                + " WHERE ae.\""
+                + field
+                + "_ID\" IS NULL AND fi.\""
+                + field
+                + "_FOLDED\"=ANY(CAST(:"
+                + parameter
+                + " AS text[])))";
     }
 
     private static String matchingScore(String similarity, String threshold) {
