@@ -219,3 +219,11 @@ export const searchPageSchema = z.object({
 });
 export type SearchResult = z.infer<typeof searchPageSchema>["content"][number];
 export type SearchOptions = z.infer<typeof searchOptionsSchema>;
+
+export {
+  v2SuggestSchema,
+  v2ParseSchema,
+  v2OptionsSchema,
+  v2SearchSchema,
+  v2PersonSchema,
+} from "./search-v2-schema";

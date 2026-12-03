@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { config } from "./config";
-import { get, RequestError, decode, httpError } from "./http";
+import { get, RequestError, decode, httpError, resetPostCsrf } from "./http";
 
 export const userSchema = z.object({
   username: z.string(),
@@ -13,6 +13,7 @@ export function apiUrl(path: string) {
   return new URL(config.apiBase + path, window.location.origin).href;
 }
 export function authExpired() {
+  resetPostCsrf();
   window.dispatchEvent(new Event("cv-auth-expired"));
 }
 function transportError(
@@ -32,6 +33,7 @@ function transportError(
   );
 }
 export async function login(username: string, password: string) {
+  resetPostCsrf();
   const csrf = await csrfToken();
   try {
     const response = await fetch(apiUrl("/auth/login"), {
@@ -47,6 +49,8 @@ export async function login(username: string, password: string) {
       throw new RequestError("http", response.status, "LOGIN_FAILED");
   } catch (error) {
     throw transportError(error);
+  } finally {
+    resetPostCsrf();
   }
 }
 export async function change<T>(
@@ -86,6 +90,7 @@ export async function change<T>(
   }
 }
 export async function logout() {
+  resetPostCsrf();
   const csrf = await csrfToken();
   try {
     const response = await fetch(apiUrl("/auth/logout"), {
@@ -96,6 +101,8 @@ export async function logout() {
     if (!response.ok) throw new RequestError("http", response.status);
   } catch (error) {
     throw transportError(error);
+  } finally {
+    resetPostCsrf();
   }
 }
 export async function probePdf(documentId: string, signal: AbortSignal) {

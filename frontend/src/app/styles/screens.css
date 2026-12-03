@@ -960,3 +960,32 @@
     max-width: 200px;
   }
 }
+
+.search-v2 {
+  display: grid;
+  gap: var(--sp-4);
+}
+.search-v2__input {
+  display: flex;
+  align-items: end;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+.search-v2__input .field {
+  flex: 1;
+  min-width: 0;
+}
+.search-v2 .filter-chip {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.search-v2__results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.search-v2__results > li {
+  padding: var(--sp-4) 0;
+  border-bottom: 1px solid var(--c-line);
+  overflow-wrap: anywhere;
+}

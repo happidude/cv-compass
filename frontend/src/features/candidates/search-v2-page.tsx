@@ -1,0 +1,600 @@
+﻿import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+
+import {
+  Button,
+  Empty,
+  ErrorNotice,
+  Loading,
+  Notice,
+  PageHeader,
+  Panel,
+} from "../../shared/ui";
+import {
+  useParseV2,
+  usePersonV2,
+  useSearchV2Pages,
+  useSuggestV2,
+} from "./queries";
+import type {
+  SearchChip,
+  SearchChoice,
+  SearchV2Request,
+} from "./search-v2-schema";
+
+const maxChips = 10;
+function chipKey(chip: SearchChip) {
+  return `${chip.type}:${"id" in chip ? chip.id : "code" in chip ? chip.code : "label" in chip ? chip.label : chip.text}`;
+}
+function uniqueChips(chips: SearchChip[]) {
+  return chips.filter(
+    (chip, index) =>
+      chips.findIndex((item) => chipKey(item) === chipKey(chip)) === index,
+  );
+}
+const labels = {
+  TITLE: "Chức danh",
+  COMPANY: "Công ty",
+  PRODUCT: "Sản phẩm",
+  DOMAIN: "Lĩnh vực",
+  FREE_TEXT: "Chữ tự do",
+  AMBIGUOUS: "Chọn loại",
+  SUGGEST: "Gợi ý",
+};
+type SearchState = {
+  chips: SearchChip[];
+  text: string;
+  person: boolean;
+  personText: string;
+  equivalent: boolean;
+  includeGroup: boolean;
+  request: SearchV2Request | null;
+  cursors: (string | null)[];
+};
+const initial: SearchState = {
+  chips: [],
+  text: "",
+  person: false,
+  personText: "",
+  equivalent: true,
+  includeGroup: true,
+  request: null,
+  cursors: [null],
+};
+function requestFor(state: SearchState): SearchV2Request | null {
+  const titles: number[] = [],
+    companies: number[] = [],
+    products: string[] = [],
+    domains: string[] = [],
+    freeText: string[] = [];
+  for (const chip of state.chips) {
+    if (chip.type === "TITLE" && chip.id) titles.push(Number(chip.id));
+    if (chip.type === "COMPANY" && chip.id) companies.push(Number(chip.id));
+    if (chip.type === "PRODUCT") products.push(chip.label);
+    if (chip.type === "DOMAIN" && chip.code) domains.push(chip.code);
+    if (chip.type === "FREE_TEXT") freeText.push(chip.text);
+  }
+  if (
+    ![titles, companies, products, domains, freeText].some(
+      (items) => items.length,
+    )
+  )
+    return null;
+  return {
+    position: {
+      titles: { ids: titles, equivalent: state.equivalent },
+      companies: { ids: companies, includeGroup: state.includeGroup },
+      products: { text: products, domains },
+      freeText,
+    },
+    filters: {},
+    cursor: null,
+  };
+}
+function choiceChip(choice: SearchChoice): SearchChip {
+  switch (choice.kind) {
+    case "TITLE":
+      return {
+        type: "TITLE",
+        kind: "TITLE",
+        id: choice.id!,
+        label: choice.label,
+      };
+    case "COMPANY":
+      return {
+        type: "COMPANY",
+        kind: "COMPANY",
+        id: choice.id!,
+        label: choice.label,
+      };
+    case "DOMAIN":
+      return {
+        type: "DOMAIN",
+        kind: "DOMAIN",
+        code: choice.code!,
+        label: choice.label,
+      };
+    case "PRODUCT":
+      return { type: "PRODUCT", kind: "PRODUCT", label: choice.label };
+  }
+}
+
+export function SearchV2Page() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const state: SearchState = location.state?.searchV2 ?? initial;
+  const latest = useRef(state);
+  useLayoutEffect(() => {
+    latest.current = state;
+  }, [state]);
+  const [debounced, setDebounced] = useState("");
+  const [active, setActive] = useState(-1);
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const listId = useId();
+  const inputId = `${listId}-input`;
+  const toggleHintId = `${listId}-toggles`;
+  const previousResultsId = `${listId}-previous`;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const suggestions = useSuggestV2(state.person ? "" : debounced);
+  const parser = useParseV2();
+  const pages = useSearchV2Pages(
+    state.person ? null : state.request,
+    state.cursors,
+  );
+  const person = usePersonV2(state.person ? state.personText : "");
+  const choices =
+    debounced === state.text && open ? (suggestions.data ?? []) : [];
+  const expanded = choices.length > 0 && !state.person;
+  const selected =
+    expanded && active >= 0 && active < choices.length ? active : -1;
+  const unresolved = state.chips.filter(
+    (chip) => chip.type === "AMBIGUOUS" || chip.type === "SUGGEST",
+  );
+  const dirty =
+    unresolved.length > 0 ||
+    JSON.stringify(requestFor(state)) !== JSON.stringify(state.request);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(state.text), 200);
+    return () => clearTimeout(timer);
+  }, [state.text]);
+  useEffect(() => {
+    if (location.search)
+      navigate("/search", { replace: true, state: { searchV2: state } });
+  }, [location.search, navigate, state]);
+
+  function save(next: SearchState, replace = false) {
+    void navigate("/search", {
+      state: { searchV2: { ...next, chips: uniqueChips(next.chips) } },
+      replace,
+    });
+  }
+  function apply(next: SearchState) {
+    setMessage("");
+    next = { ...next, chips: uniqueChips(next.chips) };
+    const pending = next.chips.find(
+      (chip) => chip.type === "AMBIGUOUS" || chip.type === "SUGGEST",
+    );
+    if (pending && "text" in pending) {
+      setMessage(`Chọn loại cho ${pending.text}`);
+      save(next);
+      return;
+    }
+    if (
+      next.chips.some(
+        (chip) =>
+          chip.type === "FREE_TEXT" && Array.from(chip.text).length > 100,
+      )
+    ) {
+      setMessage(
+        "Chữ tự do vượt quá 100 ký tự. Xóa chip và nhập điều kiện ngắn hơn.",
+      );
+      return;
+    }
+    save({ ...next, request: requestFor(next), cursors: [null] });
+  }
+  function add(chips: SearchChip[]) {
+    const current = latest.current;
+    const remaining = maxChips - current.chips.length;
+    const valid = chips.filter(
+      (chip) =>
+        chip.type !== "FREE_TEXT" || Array.from(chip.text).length <= 100,
+    );
+    if (valid.length < chips.length)
+      setMessage(
+        "Chữ tự do vượt quá 100 ký tự nên chưa được thêm. Nhập điều kiện ngắn hơn.",
+      );
+    const additions = uniqueChips(valid).filter(
+      (chip) => !current.chips.some((item) => chipKey(item) === chipKey(chip)),
+    );
+    if (additions.length > remaining)
+      setMessage("Đã đạt tối đa 10 chip. Xóa chip để thêm điều kiện.");
+    save({
+      ...current,
+      text: "",
+      chips: [...current.chips, ...additions.slice(0, remaining)],
+    });
+    setOpen(false);
+    setActive(-1);
+    inputRef.current?.focus();
+  }
+  async function handleSubmit() {
+    setOpen(false);
+    setActive(-1);
+    setMessage("");
+    if (state.person) {
+      if (state.text.trim()) save({ ...state, personText: state.text.trim() });
+      return;
+    }
+    if (!state.text.trim()) {
+      apply(state);
+      return;
+    }
+    if (state.chips.length >= maxChips) {
+      setMessage("Đã đạt tối đa 10 chip. Xóa chip để thêm điều kiện.");
+      return;
+    }
+    const snapshot = state;
+    try {
+      const parsed = await parser.mutateAsync(state.text.trim());
+      // A late parse must never replace a newer draft or restored history entry.
+      if (latest.current !== snapshot) return;
+      add(parsed.chips);
+      if (parsed.truncated)
+        setMessage("Câu tìm đã được rút gọn ở giới hạn 10 chip.");
+    } catch {
+      /* ErrorNotice owns safe error text. */
+    }
+  }
+  const results = pages
+    .flatMap((page) => page.data?.content ?? [])
+    .filter(
+      (row, index, rows) =>
+        rows.findIndex((item) => item.id === row.id) === index,
+    );
+  const lastPage = pages.at(-1);
+  const error = pages.find((page) => page.error)?.error;
+  return (
+    <>
+      <PageHeader
+        title="Tìm kiếm & xếp hạng"
+        description="Thêm chức danh, công ty, sản phẩm hoặc lĩnh vực thành điều kiện tìm kiếm."
+      />
+      <Panel>
+        <form
+          role="search"
+          className="search-v2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSubmit();
+          }}
+        >
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={state.person}
+              onChange={(event) => {
+                save({ ...state, person: event.target.checked, text: "" });
+                setOpen(false);
+                setActive(-1);
+              }}
+            />
+            Tìm theo thông tin cá nhân
+          </label>
+          <div className="search-v2__input">
+            <div className="field combobox combobox__control">
+              <label htmlFor={inputId}>
+                {state.person ? "Tên / SĐT / email" : "Điều kiện tìm kiếm"}
+              </label>
+              <input
+                ref={inputRef}
+                id={inputId}
+                className="input"
+                role={state.person ? undefined : "combobox"}
+                aria-autocomplete={state.person ? undefined : "list"}
+                aria-expanded={state.person ? undefined : expanded}
+                aria-controls={state.person ? undefined : listId}
+                aria-activedescendant={
+                  selected < 0 ? undefined : `${listId}-${selected}`
+                }
+                autoComplete="off"
+                maxLength={state.person ? 100 : 300}
+                value={state.text}
+                onChange={(event) => {
+                  save({ ...state, text: event.target.value }, true);
+                  setActive(-1);
+                  setOpen(true);
+                }}
+                onBlur={() => {
+                  setOpen(false);
+                  setActive(-1);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setOpen(false);
+                    setActive(-1);
+                  }
+                  if (
+                    (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+                    suggestions.data?.length &&
+                    debounced === state.text &&
+                    !state.person
+                  ) {
+                    event.preventDefault();
+                    setOpen(true);
+                    const length = suggestions.data.length;
+                    setActive((index) =>
+                      event.key === "ArrowDown"
+                        ? (index + 1) % length
+                        : index < 0
+                          ? length - 1
+                          : (index - 1 + length) % length,
+                    );
+                  }
+                  if (event.key === "Enter" && selected >= 0) {
+                    event.preventDefault();
+                    add([choiceChip(choices[selected])]);
+                  }
+                }}
+              />
+              <ul
+                id={listId}
+                role="listbox"
+                aria-label="Gợi ý điều kiện"
+                className="combobox__list"
+                hidden={!expanded}
+              >
+                {choices.map((choice, index) => (
+                  <li
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={selected === index}
+                    key={`${choice.kind}-${choice.id ?? choice.code ?? choice.label}`}
+                    className="combobox__option"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => add([choiceChip(choice)])}
+                  >
+                    {labels[choice.kind]}: {choice.label} ·{" "}
+                    {choice.candidateCount} ứng viên
+                    {choice.parentName
+                      ? ` · Tập đoàn mẹ: ${choice.parentName}`
+                      : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Button type="submit" disabled={parser.isPending}>
+              Tìm kiếm
+            </Button>
+          </div>
+          {!state.person && (
+            <>
+              <p className="muted">
+                Chọn gợi ý hoặc nhấn Enter để thêm chip, rồi bấm Tìm kiếm. Thay
+                đổi chip đang có sẽ tìm ngay.
+              </p>
+              {dirty && (
+                <Notice>Điều kiện thay đổi — bấm Tìm để áp dụng</Notice>
+              )}
+              {unresolved.map((chip, index) => (
+                <p key={index} className="muted">
+                  Chọn loại cho {"text" in chip ? chip.text : ""}
+                </p>
+              ))}
+              {state.chips.some(
+                (chip) => chip.type === "TITLE" || chip.type === "COMPANY",
+              ) && (
+                <p id={toggleHintId} className="muted">
+                  Tương đương áp dụng cho mọi chip chức danh; gồm công ty con áp
+                  dụng cho mọi chip công ty.
+                </p>
+              )}
+              <ul className="filter-chips" aria-label="Điều kiện đã chọn">
+                {state.chips.map((chip, index) => (
+                  <li className="filter-chip" key={index}>
+                    <span>
+                      {labels[chip.type]}:{" "}
+                      {"label" in chip ? chip.label : chip.text}
+                    </span>
+                    {(chip.type === "AMBIGUOUS" || chip.type === "SUGGEST") && (
+                      <>
+                        {chip.type === "SUGGEST" && <span>Có phải …?</span>}
+                        {(chip.type === "AMBIGUOUS"
+                          ? chip.options
+                          : chip.candidates
+                        ).map((choice, option) => (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            key={option}
+                            onClick={() =>
+                              apply({
+                                ...state,
+                                chips: state.chips.map((item, i) =>
+                                  i === index ? choiceChip(choice) : item,
+                                ),
+                              })
+                            }
+                          >
+                            {chip.type === "SUGGEST"
+                              ? `Có phải ${choice.label}?`
+                              : `${labels[choice.kind]}: ${choice.label}`}
+                          </Button>
+                        ))}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            apply({
+                              ...state,
+                              chips: state.chips.map((item, i) =>
+                                i === index
+                                  ? { type: "FREE_TEXT", text: chip.text }
+                                  : item,
+                              ),
+                            })
+                          }
+                        >
+                          Dùng chữ tự do
+                        </Button>
+                      </>
+                    )}
+                    {chip.type === "TITLE" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={state.equivalent}
+                        aria-describedby={toggleHintId}
+                        onClick={() =>
+                          apply({ ...state, equivalent: !state.equivalent })
+                        }
+                      >
+                        Tương đương
+                      </Button>
+                    )}
+                    {chip.type === "COMPANY" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={state.includeGroup}
+                        aria-describedby={toggleHintId}
+                        onClick={() =>
+                          apply({ ...state, includeGroup: !state.includeGroup })
+                        }
+                      >
+                        Gồm công ty con
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Xóa ${"label" in chip ? chip.label : chip.text}`}
+                      onClick={() => {
+                        setMessage("");
+                        apply({
+                          ...state,
+                          chips: state.chips.filter((_, i) => i !== index),
+                        });
+                      }}
+                    >
+                      ×
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {message && <Notice role="status">{message}</Notice>}
+          {parser.error && !state.person && (
+            <ErrorNotice error={parser.error} />
+          )}
+          {suggestions.error && open && !state.person && (
+            <ErrorNotice error={suggestions.error} />
+          )}
+        </form>
+      </Panel>
+      <Panel title="Kết quả">
+        {!state.person && state.request && dirty && (
+          <Notice>
+            <span id={previousResultsId}>
+              Kết quả của điều kiện trước. Bấm Tìm để áp dụng điều kiện hiện
+              tại.
+            </span>
+          </Notice>
+        )}
+        {state.person ? (
+          <>
+            {!state.personText ? (
+              <Empty>Nhập tên, SĐT hoặc email rồi bấm Tìm kiếm.</Empty>
+            ) : person.isPending ? (
+              <Loading />
+            ) : person.error ? (
+              <ErrorNotice error={person.error} />
+            ) : (
+              <>
+                <ul className="search-v2__results">
+                  {person.data?.content.map((row) => (
+                    <li key={row.id}>
+                      <Link to={`/candidates/${row.id}`}>
+                        {row.fullName ?? `Ứng viên #${row.id}`}
+                      </Link>
+                      <p>
+                        {row.bestTitle ?? "Chưa rõ chức danh"} ·{" "}
+                        {row.bestCompany ?? "Chưa rõ công ty"}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                {person.data?.content.length === 0 && (
+                  <Empty>Không tìm thấy ứng viên phù hợp.</Empty>
+                )}
+              </>
+            )}
+          </>
+        ) : !state.request ? (
+          <Empty>Nhập từ khóa hoặc chọn bộ lọc để tìm ứng viên</Empty>
+        ) : (
+          <>
+            {pages.some((page) => page.isPending) && <Loading />}
+            {error && (
+              <ErrorNotice
+                error={error}
+                retry={() => {
+                  void pages.forEach((page) => page.refetch());
+                }}
+              />
+            )}
+            <ul
+              className="search-v2__results"
+              aria-describedby={dirty ? previousResultsId : undefined}
+            >
+              {results.map((row) => (
+                <li key={row.id}>
+                  <Link to={`/candidates/${row.id}`}>
+                    {row.fullName ?? `Ứng viên #${row.id}`}
+                  </Link>
+                  <p>
+                    Nhóm:{" "}
+                    {
+                      {
+                        EXACT: "Khớp chính xác",
+                        EQUIVALENT: "Tương đương",
+                        UNKNOWN: "Thiếu thông tin",
+                      }[row.group]
+                    }{" "}
+                    · Điểm: {row.score.toLocaleString("vi-VN")}
+                  </p>
+                  <p>
+                    Vị trí tốt nhất:{" "}
+                    {row.bestExperience
+                      ? `${row.bestExperience.titleName ?? row.bestExperience.titleRaw ?? "Chưa rõ chức danh"} · ${row.bestExperience.companyName ?? row.bestExperience.companyRaw ?? "Chưa rõ công ty"}`
+                      : "Chưa có thông tin"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {!error &&
+              pages.every((page) => !page.isPending) &&
+              results.length === 0 && (
+                <Empty>Không tìm thấy ứng viên phù hợp.</Empty>
+              )}
+            {lastPage?.data?.hasNext && lastPage.data.nextCursor && (
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  save({
+                    ...state,
+                    cursors: [...state.cursors, lastPage.data!.nextCursor],
+                  })
+                }
+              >
+                Xem thêm
+              </Button>
+            )}
+          </>
+        )}
+      </Panel>
+    </>
+  );
+}

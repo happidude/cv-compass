@@ -253,3 +253,73 @@ export async function upload<T>(
     xhr.send(body);
   });
 }
+
+let postCsrf:
+  | { promise: Promise<{ token: string; headerName: string }>; expires: number }
+  | undefined;
+export function resetPostCsrf() {
+  postCsrf = undefined;
+}
+function cachedPostCsrf() {
+  if (!postCsrf || postCsrf.expires <= Date.now()) {
+    const promise = get(
+      "/auth/csrf",
+      z.object({ token: z.string(), headerName: z.string() }),
+    );
+    postCsrf = { promise, expires: Date.now() + 5 * 60 * 1000 };
+    void promise.catch(() => {
+      if (postCsrf?.promise === promise) resetPostCsrf();
+    });
+  }
+  return postCsrf.promise;
+}
+
+export async function post<T>(
+  path: string,
+  data: unknown,
+  schema: z.ZodType<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  if (signal?.aborted) controller.abort();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 20000);
+  try {
+    const csrf = await cachedPostCsrf();
+    const response = await fetch(
+      new URL(config.apiBase + path, window.location.origin).href,
+      {
+        method: "POST",
+        signal: controller.signal,
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          [csrf.headerName]: csrf.token,
+        },
+        body: JSON.stringify(data),
+      },
+    );
+    const text = await response.text();
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) resetPostCsrf();
+      if (response.status === 401)
+        window.dispatchEvent(new Event("cv-auth-expired"));
+      throw httpError(response.status, text);
+    }
+    return decode(text, schema, path);
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
+    throw new RequestError(
+      timedOut ? "timeout" : controller.signal.aborted ? "abort" : "network",
+    );
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
+}
