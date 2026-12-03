@@ -6,6 +6,7 @@ import com.cvcompass.backend.candidate.metrics.ExperienceMonths;
 import com.cvcompass.backend.catalog.api.CatalogLookup;
 import com.cvcompass.backend.catalog.api.CatalogText;
 import com.cvcompass.backend.mapping.api.Provinces;
+import com.cvcompass.backend.search.config.SearchClock;
 import com.cvcompass.backend.search.dto.IndexSnapshot;
 import com.cvcompass.backend.search.repository.SearchIndexRepository;
 import java.time.Clock;
@@ -30,12 +31,12 @@ public class SearchIndexer {
             CatalogLookup catalog,
             SearchIndexRepository repository,
             ExperienceMetrics experienceMetrics,
-            Clock clock) {
+            SearchClock clock) {
         this.candidates = candidates;
         this.catalog = catalog;
         this.repository = repository;
         this.experienceMetrics = experienceMetrics;
-        this.clock = clock;
+        this.clock = clock.clock();
     }
 
     @Transactional

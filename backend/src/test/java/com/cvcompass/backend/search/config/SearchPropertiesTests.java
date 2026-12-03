@@ -17,18 +17,29 @@ class SearchPropertiesTests {
             new ApplicationContextRunner().withUserConfiguration(SearchConfiguration.class);
 
     @Test
-    void clockDefaultsToUtcAndReusesAnExistingBean() {
+    void searchClockDefaultsToUtcIndependentlyOfFrameworkClocks() {
         context.run(
                 app -> {
-                    assertThat(app).hasNotFailed().hasSingleBean(Clock.class);
-                    assertThat(app.getBean(Clock.class).getZone()).isEqualTo(ZoneOffset.UTC);
+                    assertThat(app)
+                            .hasNotFailed()
+                            .hasSingleBean(SearchClock.class)
+                            .doesNotHaveBean(Clock.class);
+                    assertThat(app.getBean(SearchClock.class).clock().getZone())
+                            .isEqualTo(ZoneOffset.UTC);
                 });
         Clock supplied = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         context.withBean(Clock.class, () -> supplied)
                 .run(
                         app -> {
-                            assertThat(app).hasNotFailed().hasSingleBean(Clock.class);
+                            assertThat(app)
+                                    .hasNotFailed()
+                                    .hasSingleBean(SearchClock.class)
+                                    .hasSingleBean(Clock.class);
                             assertThat(app.getBean(Clock.class)).isSameAs(supplied);
+                            assertThat(app.getBean(SearchClock.class).clock())
+                                    .isNotSameAs(supplied);
+                            assertThat(app.getBean(SearchClock.class).clock().getZone())
+                                    .isEqualTo(ZoneOffset.UTC);
                         });
     }
 

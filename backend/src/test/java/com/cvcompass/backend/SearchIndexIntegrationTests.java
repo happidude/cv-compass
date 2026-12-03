@@ -85,51 +85,81 @@ class SearchIndexIntegrationTests {
     @Test
     void personalFieldsUseRawProfileAndProvinceAliasesAndFollowHrEdits() {
         long id = candidate();
-        jdbc.update(
-                """
-                INSERT INTO "CATALOG"."PROVINCES" ("CODE","NAME","NAME_FOLDED")
-                VALUES ('01','Hà Nội','ha noi')
-                ON CONFLICT DO NOTHING
-                """);
-        jdbc.update(
-                """
-                INSERT INTO "CATALOG"."PROVINCE_ALIASES"
-                  ("ALIAS_FOLDED","PROVINCE_CODE","ALIAS_NAME","KIND")
-                VALUES ('ha noi','01','Hà Nội','NAME')
-                ON CONFLICT DO NOTHING
-                """);
-        jdbc.update(
-                """
-                    UPDATE "CANDIDATE"."PROFILES" SET "LOCATION"='Hà Nội',"BASIC"=?::jsonb,"EMAIL"=?,"PHONE"=?
-                    WHERE "CANDIDATE_ID"=?
-                    """,
-                "{\"gender\":\"nữ\",\"dateOfBirth\":\"2000-02-29\"}",
-                " Synthetic.User@EXAMPLE.COM ",
-                "+84 (912) 345-678 / 0999999999",
-                id);
-        indexer.rebuild(id);
-        assertThat(indexField(id, "PROVINCE_CODE")).isEqualTo("01");
-        assertThat(indexField(id, "GENDER")).isEqualTo("FEMALE");
-        assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("2000");
-        assertThat(indexField(id, "NAME_FOLDED")).isEqualTo("synthetic nguyen (alias)");
-        assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("synthetic.user@example.com");
-        assertThat(indexField(id, "PHONE_NORMALIZED")).isEqualTo("0912345678");
-        candidates.basic(
-                id,
-                0,
-                json.readTree(
-                        """
-                    {"fullName":"Synthetic updated","location":"Hà Nội","gender":"nam",
-                     "dateOfBirth":"31/12/1999","email":" HR@EXAMPLE.COM ","phone":"+84 (841) 234-567"}
-                    """),
-                false,
-                "synthetic-editor");
-        // The HR event must update the same projection without an explicit rebuild.
-        assertThat(indexField(id, "GENDER")).isEqualTo("MALE");
-        assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("1999");
-        assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("hr@example.com");
-        assertThat(indexField(id, "PHONE_NORMALIZED")).isEqualTo("0841234567");
-        assertThat(indexField(id, "PROVINCE_CODE")).isEqualTo("01");
+        boolean insertedProvince = false;
+        boolean insertedAlias = false;
+        try {
+            if (!jdbc.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='01')",
+                    Boolean.class)) {
+                insertedProvince =
+                        jdbc.update(
+                                        """
+                        INSERT INTO "CATALOG"."PROVINCES" ("CODE","NAME","NAME_FOLDED")
+                        VALUES ('01','Hà Nội','ha noi')
+                        ON CONFLICT DO NOTHING
+                        """)
+                                == 1;
+            }
+            if (!jdbc.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM \"CATALOG\".\"PROVINCE_ALIASES\" WHERE \"ALIAS_FOLDED\"='ha noi')",
+                    Boolean.class)) {
+                insertedAlias =
+                        jdbc.update(
+                                        """
+                        INSERT INTO "CATALOG"."PROVINCE_ALIASES"
+                          ("ALIAS_FOLDED","PROVINCE_CODE","ALIAS_NAME","KIND")
+                        VALUES ('ha noi','01','Hà Nội','NAME')
+                        ON CONFLICT DO NOTHING
+                        """)
+                                == 1;
+            }
+            jdbc.update(
+                    """
+                        UPDATE "CANDIDATE"."PROFILES" SET "LOCATION"='Hà Nội',"BASIC"=?::jsonb,"EMAIL"=?,"PHONE"=?
+                        WHERE "CANDIDATE_ID"=?
+                        """,
+                    "{\"gender\":\"nữ\",\"dateOfBirth\":\"2000-02-29\"}",
+                    " Synthetic.User@EXAMPLE.COM ",
+                    "+84 (912) 345-678 / 0999999999",
+                    id);
+            indexer.rebuild(id);
+            assertThat(indexField(id, "PROVINCE_CODE")).isEqualTo("01");
+            assertThat(indexField(id, "GENDER")).isEqualTo("FEMALE");
+            assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("2000");
+            assertThat(indexField(id, "NAME_FOLDED")).isEqualTo("synthetic nguyen (alias)");
+            assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("synthetic.user@example.com");
+            assertThat(indexField(id, "PHONE_NORMALIZED")).isEqualTo("0912345678");
+            candidates.basic(
+                    id,
+                    0,
+                    json.readTree(
+                            """
+                        {"fullName":"Synthetic updated","location":"Hà Nội","gender":"nam",
+                         "dateOfBirth":"31/12/1999","email":" HR@EXAMPLE.COM ","phone":"+84 (841) 234-567"}
+                        """),
+                    false,
+                    "synthetic-editor");
+            // The HR event must update the same projection without an explicit rebuild.
+            assertThat(indexField(id, "GENDER")).isEqualTo("MALE");
+            assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("1999");
+            assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("hr@example.com");
+            assertThat(indexField(id, "PHONE_NORMALIZED")).isEqualTo("0841234567");
+            assertThat(indexField(id, "PROVINCE_CODE")).isEqualTo("01");
+        } finally {
+            if (insertedProvince) {
+                // Release only this test candidate's FK before removing its temporary province.
+                jdbc.update(
+                        "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"PROVINCE_CODE\"=NULL WHERE \"CANDIDATE_ID\"=? AND \"PROVINCE_CODE\"='01'",
+                        id);
+            }
+            if (insertedAlias) {
+                jdbc.update(
+                        "DELETE FROM \"CATALOG\".\"PROVINCE_ALIASES\" WHERE \"ALIAS_FOLDED\"='ha noi' AND \"PROVINCE_CODE\"='01'");
+            }
+            if (insertedProvince) {
+                jdbc.update("DELETE FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='01'");
+            }
+        }
     }
 
     @Test

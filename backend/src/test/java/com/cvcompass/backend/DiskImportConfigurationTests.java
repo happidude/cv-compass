@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.cvcompass.backend.ingestion.config.*;
 import com.cvcompass.backend.ingestion.source.ImportSource;
-import com.cvcompass.backend.search.config.SearchConfiguration;
-import java.time.Clock;
 import java.nio.file.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,18 +47,6 @@ class DiskImportConfigurationTests {
                                 assertThat(context)
                                         .hasNotFailed()
                                         .hasSingleBean(ImportSource.class));
-    }
-
-    @Test
-    void searchReusesTheDiskImportClock() throws Exception {
-        enabled()
-                .withUserConfiguration(SearchConfiguration.class)
-                .run(
-                        context -> {
-                            assertThat(context).hasNotFailed().hasSingleBean(Clock.class);
-                            assertThat(context.getBean(Clock.class))
-                                    .isSameAs(context.getBean("diskImportClock"));
-                        });
     }
 
     @Test
