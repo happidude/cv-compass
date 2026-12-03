@@ -153,10 +153,20 @@ public class SuggestionRepository {
 
     public List<Suggestion> similar(
             String text, List<String> kinds, int limit, BigDecimal threshold) {
+        configureSimilarity(threshold);
+        return similarWithConfiguredThreshold(text, kinds, limit);
+    }
+
+    public void configureSimilarity(BigDecimal threshold) {
         jdbc.queryForObject(
                 "SELECT set_config('pg_trgm.similarity_threshold',:threshold,true)",
                 Map.of("threshold", threshold.toPlainString()),
                 String.class);
+    }
+
+    // The caller configures the threshold once in the same transaction before querying ranges.
+    public List<Suggestion> similarWithConfiguredThreshold(
+            String text, List<String> kinds, int limit) {
         return query(text, kinds, limit, "s.\"TEXT_FOLDED\" % :text");
     }
 

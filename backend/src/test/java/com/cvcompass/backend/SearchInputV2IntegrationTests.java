@@ -99,6 +99,77 @@ class SearchInputV2IntegrationTests extends CandidateSearchTestSupport {
     }
 
     @Test
+    void parsePreservesMeaningfulTokensPunctuationAndUnspacedHyphens() throws Exception {
+        long finance = title(unique("S4 synthetic finance"));
+        long director = title(unique("S4 synthetic director"));
+        long auto = company(unique("Ô tô X synthetic"), null, "USER");
+        long masan = company(unique("S4 synthetic Masan"), null, "USER");
+        long cola = company(unique("S4 synthetic Coca-Cola"), null, "USER");
+        suggestion("TITLE", finance, "Giám đốc Tài chính", "Giám đốc Tài chính");
+        suggestion("TITLE", director, "Giám đốc", "Giám đốc");
+        suggestion("COMPANY", auto, "Ô tô X synthetic", "Ô tô X");
+        suggestion("COMPANY", masan, "Masan", "Masan");
+        suggestion("PRODUCT", null, "Masan", "Masan");
+        suggestion("PRODUCT", null, "Omachi", "Omachi");
+        suggestion("COMPANY", cola, "Coca-Cola", "Coca-Cola");
+
+        var chips = ok("parse", "Giám đốc Tài chính").path("chips");
+        assertThat(types(chips)).containsExactly("TITLE");
+        assertThat(chips.get(0).path("id").asLong()).isEqualTo(finance);
+        chips = ok("parse", "Ô tô X").path("chips");
+        assertThat(types(chips)).containsExactly("COMPANY");
+        assertThat(chips.get(0).path("id").asLong()).isEqualTo(auto);
+        chips = ok("parse", "Giám đốc tại Masan").path("chips");
+        assertThat(types(chips)).containsExactly("TITLE", "COMPANY");
+        assertThat(chips.get(0).path("id").asLong()).isEqualTo(director);
+        assertThat(chips.get(1).path("id").asLong()).isEqualTo(masan);
+        chips.forEach(c -> assertThat(c.path("text").asString()).doesNotContain("tại"));
+
+        chips = ok("parse", "Masan. (Omachi)").path("chips");
+        assertThat(types(chips)).containsExactly("AMBIGUOUS", "PRODUCT");
+        assertThat(chips.get(0).path("text").asString()).isEqualTo("Masan.");
+        chips = ok("parse", "Coca-Cola").path("chips");
+        assertThat(types(chips)).containsExactly("COMPANY");
+        assertThat(chips.get(0).path("id").asLong()).isEqualTo(cola);
+        chips = ok("parse", "A - B").path("chips");
+        assertThat(chips.size()).isEqualTo(2);
+        assertThat(chips.get(0).path("text").asString()).isEqualTo("A");
+        assertThat(chips.get(1).path("text").asString()).isEqualTo("B");
+    }
+
+    @Test
+    void parseMatchesCatalogPunctuationAndSuggestsAfterRemovingEdgePunctuation() throws Exception {
+        for (String label : List.of("C#", ".NET", "R & D")) {
+            suggestion("TITLE", title(unique("S4 synthetic " + label)), label, label);
+        }
+        suggestion("TITLE", title(unique("S4 synthetic NET")), "NET", "NET");
+        long auto = company(unique("Ô tô X delta synthetic"), null, "USER");
+        suggestion("COMPANY", auto, "Ô tô X synthetic", "Ô tô X");
+        suggestion("COMPANY", company(unique("S4 delta Masan"), null, "USER"), "Masan", "Masan");
+        for (String label : List.of("C#", ".NET", "R & D")) {
+            var chips = ok("parse", label).path("chips");
+            assertThat(types(chips)).containsExactly("TITLE");
+            assertThat(chips.get(0).path("label").asString()).isEqualTo(label);
+        }
+        var autoChips = ok("parse", "Ô tô X").path("chips");
+        assertThat(types(autoChips)).containsExactly("COMPANY");
+        assertThat(autoChips.get(0).path("id").asLong()).isEqualTo(auto);
+        var typo = ok("parse", "Massan.").path("chips").get(0);
+        assertThat(typo.path("type").asString()).isEqualTo("SUGGEST");
+        assertThat(typo.path("text").asString()).isEqualTo("Massan.");
+        assertThat(typo.path("candidates").get(0).path("label").asString()).isEqualTo("Masan");
+    }
+
+    @Test
+    void parseUnmatchedRangesStopAtDroppedConnectorsAndPreserveOriginalText() throws Exception {
+        var chips = ok("parse", "ZữQXv  KỳLạ tại Wqzx in [Rqzx!]").path("chips");
+        assertThat(types(chips)).containsExactly("FREE_TEXT", "FREE_TEXT", "FREE_TEXT");
+        assertThat(chips.get(0).path("text").asString()).isEqualTo("ZữQXv  KỳLạ");
+        assertThat(chips.get(1).path("text").asString()).isEqualTo("Wqzx");
+        assertThat(chips.get(2).path("text").asString()).isEqualTo("[Rqzx!]");
+    }
+
+    @Test
     void typoIsSuggestedAndUnmatchedTextKeepsItsOriginalSpelling(CapturedOutput output)
             throws Exception {
         suggestion("COMPANY", company(unique("S4 fuzzy"), null, "USER"), "Masan", "Masan");

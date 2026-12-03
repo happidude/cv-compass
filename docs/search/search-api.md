@@ -289,16 +289,27 @@ Trim trước khi kiểm tra độ dài 1–300 ký tự Unicode (cấu hình
 }
 ```
 
-Ví dụ dùng danh mục tự bịa. Backend fold, tách theo `-`, `,`, `|`, bỏ từ nối
-`tại`, `ở`, `từng`, `làm`, `at`, `in`. `tại`/`ở` ưu tiên COMPANY cho cụm sau.
-Một SQL tra tất cả cụm liên tiếp tối đa sáu từ bằng `TEXT_FOLDED =`; chọn cụm
-dài nhất trước và loại phần chồng lấn, trả chip theo thứ tự xuất hiện.
+Ví dụ dùng danh mục tự bịa. Backend tách đoạn theo `,`, `|` và chỉ tách theo `-`
+khi có khoảng trắng ít nhất một bên (` - `, ` -`, `- `); giữ nguyên `Coca-Cola`,
+`Bà Rịa-Vũng Tàu`. Mỗi cụm có hai dạng tra cứu: fold token nguyên vẹn và fold
+sau khi cắt chỉ các dấu `.,;:()[]"'!?…` ở đầu/cuối mỗi token; nếu cắt hết token
+thì giữ dạng nguyên vẹn. Ưu tiên dạng nguyên vẹn khi cả hai dạng cùng khớp,
+giữ vị trí token trong chuỗi gốc. Một SQL tra tất cả dạng của các cụm liên tiếp
+tối đa sáu từ bằng `TEXT_FOLDED =`, giữ mọi token kể cả dạng fold trùng từ nối;
+chọn cụm dài nhất trước và loại phần chồng lấn, trả chip theo thứ tự xuất hiện.
+Sau khi chọn cụm, chỉ bỏ token có dạng fold `tai`, `o`, `tung`, `lam`, `at`, `in`
+nếu token đó không thuộc cụm đã khớp. Token `tai`/`o` bị bỏ ưu tiên COMPANY
+cho cụm khớp hoặc khoảng chưa khớp ngay sau nó (nếu có lựa chọn COMPANY).
 
 Cùng cụm khớp nhiều loại/ID trả `{"type":"AMBIGUOUS","text":"…","options":[…]}`;
 mỗi lựa chọn có `kind`, `id` hoặc `code` nếu có, và `label`. Khoảng chưa khớp
 trả `{"type":"SUGGEST","text":"massan","candidates":[…]}` khi similarity đạt
 `suggest-similarity`; không đủ ngưỡng trả `{"type":"FREE_TEXT","text":"…"}`.
-Chữ trong khoảng chưa khớp giữ dấu và cách viết gốc.
+Khoảng chưa khớp bị cắt tại mỗi token nối bị bỏ, không ghép qua token đó;
+text chip giữ đúng chuỗi gốc của khoảng, gồm dấu câu và khoảng trắng bên trong.
+Đầu vào similarity cắt cùng tập dấu ở đầu/cuối khoảng trước khi fold;
+nếu cắt hết thì giữ nguyên, text chip vẫn giữ chuỗi gốc.
+Ngưỡng trigram chỉ được đặt một lần trong transaction parse khi cần gợi ý.
 
 Tối đa `max-chips` chip; bỏ phần sau và báo `truncated=true` khi còn nội dung.
 `parse-max-phrases` mặc định 1000, miền 1–2000; vượt giới hạn sinh cụm trả 400
