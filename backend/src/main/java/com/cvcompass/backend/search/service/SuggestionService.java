@@ -51,6 +51,14 @@ public class SuggestionService {
         return List.copyOf(result);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<Suggestion> similar(String text) {
+        String folded = CatalogText.fold(text);
+        if (folded.length() < properties.getSuggestMinLength()) return List.of();
+        return repository.similar(
+                folded, KINDS, properties.getSuggestLimit(), properties.getSuggestSimilarity());
+    }
+
     public boolean refresh() {
         long started = System.nanoTime();
         int rows = repository.refresh();

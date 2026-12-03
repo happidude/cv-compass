@@ -12,6 +12,7 @@ import java.time.Year;
 import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -32,7 +33,7 @@ public class CandidateSearchV2Service {
         this.clock = clock;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public CandidateSearchV2Page search(CandidateSearchV2Request request) {
         int limit = validate(request);
         SearchV2Cursor.decode(request);

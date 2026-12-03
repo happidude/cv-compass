@@ -59,17 +59,19 @@ final class SearchV2Evidence {
                       CASE WHEN e."TITLE_ID"<>chosen."ID" THEN 'EQUIVALENT'
                         WHEN EXISTS (SELECT 1 FROM "CATALOG"."ALIASES" a
                           WHERE a."ENTRY_ID"=e."TITLE_ID" AND a."KIND"='TITLE' AND a."STATE"='DONE'
-                            AND a."ALIAS_FOLDED"=e."TITLE_FOLDED" AND a."ALIAS_FOLDED"<>title."NAME_FOLDED") THEN 'ALIAS'
+                            AND a."ALIAS_FOLDED"=e."TITLE_FOLDED" AND a."ALIAS_FOLDED"<>actual."NAME_FOLDED") THEN 'ALIAS'
                         ELSE 'EXACT' END AS kind,
                       1::numeric AS score,chosen."ID"::text AS value,e."ID" AS experience_id,
                       NULL::bigint AS product_id,'TITLE' AS field,e."DOCUMENT_ID" AS document_id,
                       CASE WHEN e."TITLE_ID"=chosen."ID" THEN 0 ELSE 1 END AS priority,0 AS ordinal
-                    FROM rows e JOIN "CATALOG"."ENTRIES" title ON title."ID"=e."TITLE_ID"
+                    FROM rows e JOIN "CATALOG"."ENTRIES" actual ON actual."ID"=e."TITLE_ID"
                     CROSS JOIN "CATALOG"."ENTRIES" chosen
                     WHERE chosen."ID"=ANY(CAST(:titles AS bigint[])) AND
                     """
                             + (c.titles().equivalent()
-                                    ? "(e.\"TITLE_ID\"=chosen.\"ID\" OR (title.\"SENIORITY_CODE\"<>'OTHER' AND title.\"SENIORITY_CODE\"=chosen.\"SENIORITY_CODE\" AND array_remove(title.\"FUNCTION_CODES\",'OTHER') && array_remove(chosen.\"FUNCTION_CODES\",'OTHER')))"
+                                    ? "(e.\"TITLE_ID\"=chosen.\"ID\" OR ("
+                                            + SearchV2Titles.EQUIVALENT
+                                            + "))"
                                     : "e.\"TITLE_ID\"=chosen.\"ID\""));
         }
         if (!c.companies().ids().isEmpty()) {

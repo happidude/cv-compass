@@ -151,6 +151,15 @@ public class SuggestionRepository {
                 """);
     }
 
+    public List<Suggestion> similar(
+            String text, List<String> kinds, int limit, BigDecimal threshold) {
+        jdbc.queryForObject(
+                "SELECT set_config('pg_trgm.similarity_threshold',:threshold,true)",
+                Map.of("threshold", threshold.toPlainString()),
+                String.class);
+        return query(text, kinds, limit, "s.\"TEXT_FOLDED\" % :text");
+    }
+
     private List<Suggestion> query(String text, List<String> kinds, int limit, String predicate) {
         return jdbc.query(
                 """
