@@ -464,18 +464,19 @@ public class CandidateSearchV2Repository {
     }
 
     private static String aliasSeed(String linked, String field, String parameter) {
-        // Seed from the folded-column equality index before expanding the matching group.
+        // GIN trigram supports scalar equality, but not ANY over a bound alias array.
         return "e.\"ID\" IN (SELECT e.\"ID\" FROM \"CANDIDATE\".\"EXPERIENCES\" e WHERE "
                 + linked
-                + " UNION SELECT ae.\"ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" fi"
-                + " JOIN \"CANDIDATE\".\"EXPERIENCES\" ae ON ae.\"ID\"=fi.\"EXPERIENCE_ID\""
-                + " WHERE ae.\""
-                + field
-                + "_ID\" IS NULL AND fi.\""
-                + field
-                + "_FOLDED\"=ANY(CAST(:"
+                + " UNION SELECT ae.\"ID\" FROM unnest(CAST(:"
                 + parameter
-                + " AS text[])))";
+                + " AS text[])) AS a(t)"
+                + " JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" fi ON fi.\""
+                + field
+                + "_FOLDED\"=a.t"
+                + " JOIN \"CANDIDATE\".\"EXPERIENCES\" ae ON ae.\"ID\"=fi.\"EXPERIENCE_ID\""
+                + " WHERE NOT ae.\"DELETED\" AND ae.\""
+                + field
+                + "_ID\" IS NULL)";
     }
 
     private static String matchingScore(String similarity, String threshold) {

@@ -816,6 +816,12 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         explain(
                 "{\"position\":{\"products\":{\"domains\":[\"FMCG\"]}}}",
                 "IX_EXPERIENCE_PRODUCTS_DOMAIN");
+    }
+
+    @Test
+    void actualPreparedStatementCanUseTrigramIndexesForUnlinkedAliases() throws Exception {
+        long role = title(unique("S6 explain alias role"));
+        long company = company(unique("S6 explain alias company"), null, "USER");
         String titleAlias = unique("S6 explain title alias");
         String companyAlias = unique("S6 explain company alias");
         alias("TITLE", titleAlias, role, "DONE");
@@ -824,6 +830,32 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         UUID unlinkedRow = experience(unlinked, null, null);
         rawNames(unlinkedRow, titleAlias, companyAlias);
         indexer.rebuild(unlinked);
+        // Unlinked rows are common; NULL catalog IDs must not look selective to the planner.
+        // The class's isolated-schema cleanup also removes this synthetic background data.
+        long background = profile();
+        jdbc.update(
+                """
+                WITH background AS (
+                  INSERT INTO "CANDIDATE"."EXPERIENCES"
+                    ("ID","CANDIDATE_ID","TITLE_ID","COMPANY_ID","TITLE_RAW","COMPANY_RAW",
+                     "DATA","STATE","ORIGIN")
+                  SELECT gen_random_uuid(),?,NULL,NULL,
+                    'synthetic background title ' || md5(n::text),
+                    'synthetic background company ' || md5(n::text),'{}','CONFIRMED','USER'
+                  FROM generate_series(1,3000) AS g(n)
+                  RETURNING "ID","CANDIDATE_ID","TITLE_RAW","COMPANY_RAW"
+                )
+                INSERT INTO "SEARCH"."EXPERIENCE_INDEX"
+                  ("EXPERIENCE_ID","CANDIDATE_ID","GROUP_ID","TITLE_FOLDED","COMPANY_FOLDED","UPDATED_AT")
+                SELECT "ID","CANDIDATE_ID","ID",lower("TITLE_RAW"),lower("COMPANY_RAW"),now()
+                FROM background
+                """,
+                background);
+        jdbc.execute("ANALYZE \"CANDIDATE\".\"EXPERIENCES\"");
+        jdbc.execute("ANALYZE \"SEARCH\".\"EXPERIENCE_INDEX\"");
+        assertThat(resultIds(query(titles(role), ""))).containsExactly(unlinked);
+        assertThat(resultIds(query("\"companies\":{\"ids\":[" + company + "]}", "")))
+                .containsExactly(unlinked);
         explain("{\"position\":{" + titles(role) + "}}", "IX_EXPERIENCE_INDEX_TITLE_TRGM");
         explain(
                 "{\"position\":{\"companies\":{\"ids\":[" + company + "],\"includeGroup\":false}}}",
