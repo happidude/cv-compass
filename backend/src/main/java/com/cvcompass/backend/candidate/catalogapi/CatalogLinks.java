@@ -11,6 +11,11 @@ public interface CatalogLinks {
 
     List<ExperienceLink> representativeExperiences(long candidateId);
 
+    List<ExperienceGroupLink> experienceGroups(long candidateId);
+
+    /** Empty optional means no active language rows; a present list may contain no codes. */
+    Optional<List<String>> languageCodes(long candidateId);
+
     Optional<ProfileLink> profile(long candidateId);
 
     /** Locks the same profile row as HR writers before reading an index snapshot. */
@@ -22,7 +27,17 @@ public interface CatalogLinks {
 
     List<Long> indexCandidates(long after, long through, int limit);
 
-    record IndexProfile(String fullName, String location, String summary) {}
+    record IndexProfile(
+            String fullName,
+            String location,
+            String summary,
+            String gender,
+            String dateOfBirth,
+            String email,
+            String phone) {}
+
+    record ExperienceGroupLink(
+            UUID experienceId, UUID groupId, String titleRaw, String companyRaw) {}
 
     /** Updates only the selected, non-deleted experience of this candidate. */
     boolean normalize(long candidateId, UUID experienceId, Normalization normalization);

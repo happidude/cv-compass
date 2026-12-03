@@ -82,6 +82,290 @@ class SearchIndexIntegrationTests {
         DATABASE.close();
     }
 
+    @Test
+    void personalFieldsUseRawProfileAndProvinceAliasesAndFollowHrEdits() {
+        long id = candidate();
+        jdbc.update(
+                """
+                INSERT INTO "CATALOG"."PROVINCES" ("CODE","NAME","NAME_FOLDED")
+                VALUES ('01','Synthetic province','synthetic province')
+                """);
+        jdbc.update(
+                """
+                INSERT INTO "CATALOG"."PROVINCE_ALIASES"
+                  ("ALIAS_FOLDED","PROVINCE_CODE","ALIAS_NAME","KIND")
+                VALUES ('ha noi','01','Synthetic alias','ALIAS')
+                """);
+        try {
+            jdbc.update(
+                    """
+                    UPDATE "CANDIDATE"."PROFILES" SET "BASIC"=?::jsonb,"EMAIL"=?,"PHONE"=?
+                    WHERE "CANDIDATE_ID"=?
+                    """,
+                    "{\"gender\":\"nữ\",\"dateOfBirth\":\"2000-02-29\"}",
+                    " Synthetic.User@EXAMPLE.COM ",
+                    "+84 (912) 345-678 / 0999999999",
+                    id);
+            indexer.rebuild(id);
+            assertThat(indexField(id, "PROVINCE_CODE")).isEqualTo("01");
+            assertThat(indexField(id, "GENDER")).isEqualTo("FEMALE");
+            assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("2000");
+            assertThat(indexField(id, "NAME_FOLDED")).isEqualTo("synthetic nguyen (alias)");
+            assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("synthetic.user@example.com");
+            assertThat(indexField(id, "PHONE_NORMALIZED")).isEqualTo("0912345678");
+            candidates.basic(
+                    id,
+                    0,
+                    json.readTree(
+                            """
+                    {"fullName":"Synthetic updated","location":"Hà Nội","gender":"nam",
+                     "dateOfBirth":"31/12/1999","email":" HR@EXAMPLE.COM ","phone":"0841234567"}
+                    """),
+                    false,
+                    "synthetic-editor");
+            // The HR event must update the same projection without an explicit rebuild.
+            assertThat(indexField(id, "GENDER")).isEqualTo("MALE");
+            assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("1999");
+            assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("hr@example.com");
+        } finally {
+            jdbc.update(
+                    "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"PROVINCE_CODE\"=NULL WHERE \"PROVINCE_CODE\"='01'");
+            jdbc.update(
+                    "DELETE FROM \"CATALOG\".\"PROVINCE_ALIASES\" WHERE \"PROVINCE_CODE\"='01'");
+            jdbc.update("DELETE FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='01'");
+        }
+    }
+
+    @Test
+    void unknownAndInvalidPersonalFieldsRemainNull() {
+        long id = candidate();
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"FULL_NAME\"=NULL,\"LOCATION\"=NULL WHERE \"CANDIDATE_ID\"=?",
+                id);
+        indexer.rebuild(id);
+        for (String column :
+                List.of(
+                        "PROVINCE_CODE",
+                        "BIRTH_YEAR",
+                        "GENDER",
+                        "NAME_FOLDED",
+                        "EMAIL_NORMALIZED",
+                        "PHONE_NORMALIZED",
+                        "LANGUAGE_CODES")) assertThat(indexField(id, column)).isNull();
+        jdbc.update(
+                """
+                UPDATE "CANDIDATE"."PROFILES" SET "BASIC"=?::jsonb,"EMAIL"=' ',"PHONE"=?,"LOCATION"=?
+                WHERE "CANDIDATE_ID"=?
+                """,
+                "{\"gender\":\"unknown\",\"dateOfBirth\":\"2101-01-01\"}",
+                "１２３４５６７８９",
+                "Synthetic unknown location",
+                id);
+        indexer.rebuild(id);
+        for (String column :
+                List.of(
+                        "PROVINCE_CODE",
+                        "BIRTH_YEAR",
+                        "GENDER",
+                        "EMAIL_NORMALIZED",
+                        "PHONE_NORMALIZED")) assertThat(indexField(id, column)).isNull();
+        // A recognized canonical province without a catalog alias also remains unknown.
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"LOCATION\"='Hà Nội' WHERE \"CANDIDATE_ID\"=?",
+                id);
+        indexer.rebuild(id);
+        assertThat(indexField(id, "PROVINCE_CODE")).isNull();
+    }
+
+    @Test
+    void languageCodesDistinguishMissingRowsFromUnknownCodesAndSortDistinctCodes() {
+        long id = candidate();
+        assertThat(links.languageCodes(id)).isEmpty();
+        indexer.rebuild(id);
+        assertThat(indexField(id, "LANGUAGE_CODES")).isNull();
+        language(id, "Synthetic unknown", null, false);
+        indexer.rebuild(id);
+        assertThat(links.languageCodes(id)).contains(List.of());
+        assertThat(indexField(id, "LANGUAGE_CODES")).isEqualTo("{}");
+        language(id, "Synthetic English", "en", false);
+        language(id, "Synthetic French", "fr", false);
+        language(id, "Synthetic deleted", "de", true);
+        long doc = document(id, "2026-11-02T00:00:00Z");
+        jdbc.update(
+                """
+                INSERT INTO "CANDIDATE"."LANGUAGES"
+                  ("CANDIDATE_ID","DOCUMENT_ID","STATE","ORIGIN","LANGUAGE_RAW","LANGUAGE_FOLDED","LANGUAGE_CODE")
+                VALUES (?,?,'EDITED','USER','Synthetic duplicate','synthetic duplicate','en')
+                """,
+                id,
+                doc);
+        indexer.rebuild(id);
+        assertThat(links.languageCodes(id)).contains(List.of("en", "fr"));
+        assertThat(strings(id, "LANGUAGE_CODES")).containsExactly("en", "fr");
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"LANGUAGES\" SET \"DELETED\"=true WHERE \"CANDIDATE_ID\"=?",
+                id);
+        indexer.rebuild(id);
+        assertThat(links.languageCodes(id)).isEmpty();
+        assertThat(indexField(id, "LANGUAGE_CODES")).isNull();
+    }
+
+    @Test
+    void experienceIndexUsesExistingGroupsAndRemovesDeletedRows() {
+        long id = candidate();
+        long firstDoc = document(id, "2026-11-01T00:00:00Z");
+        long secondDoc = document(id, "2026-11-02T00:00:00Z");
+        UUID first =
+                experienceRow(
+                        id, "2020-01-01", "DAY", "2021-01-01", "DAY", false, firstDoc, true, null);
+        UUID second =
+                experienceRow(
+                        id, "2020-01-01", "DAY", "2021-01-01", "DAY", false, secondDoc, true, null);
+        for (UUID key : List.of(first, second)) {
+            jdbc.update(
+                    """
+                    UPDATE "CANDIDATE"."EXPERIENCES" SET "DATA"=?::jsonb,"TITLE_RAW"=?,"COMPANY_RAW"=?
+                    WHERE "ID"=?
+                    """,
+                    "{\"title\":{\"raw\":\"Synthetic chức danh\"},\"company\":{\"raw\":\"Synthetic công ty\"}}",
+                    "Synthetic chức danh",
+                    "Synthetic công ty",
+                    key);
+        }
+        indexer.rebuild(id);
+        var group = queries.detail(id).experienceGroups().getFirst();
+        assertThat(links.experienceGroups(id)).hasSize(2);
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT \"GROUP_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                UUID.class,
+                                id))
+                .containsExactlyInAnyOrder(group.representativeId(), group.representativeId());
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT \"TITLE_FOLDED\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                id))
+                .containsExactly("synthetic chuc danh", "synthetic chuc danh");
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT \"COMPANY_FOLDED\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                id))
+                .containsExactly("synthetic cong ty", "synthetic cong ty");
+        candidates.editExperience(id, 0, first, null, "DELETE", "synthetic-editor");
+        assertThat(experienceIndexCount(id)).isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"EXPERIENCE_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                UUID.class,
+                                id))
+                .isEqualTo(second);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"TITLE_RAW\"=' ',\"COMPANY_RAW\"=NULL WHERE \"ID\"=?",
+                second);
+        indexer.rebuild(id);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"TITLE_FOLDED\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                id))
+                .isNull();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"COMPANY_FOLDED\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                id))
+                .isNull();
+    }
+
+    @Test
+    void experienceBatchFailureRollsBackBothIndexesWhileHrEditCommits() {
+        long id = candidate();
+        UUID experience = experienceRow(id, "2020-01-01", "DAY", "2021-01-01", "DAY");
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"TITLE_RAW\"='Synthetic original title' WHERE \"ID\"=?",
+                experience);
+        indexer.rebuild(id);
+        String before = indexVersion(id);
+        jdbc.execute(
+                """
+                CREATE OR REPLACE FUNCTION "SEARCH".synthetic_experience_poison() RETURNS trigger AS $$
+                BEGIN
+                  IF NEW."TITLE_FOLDED" = 'synthetic batch poison' THEN
+                    RAISE EXCEPTION 'synthetic batch failure';
+                  END IF;
+                  RETURN NEW;
+                END $$ LANGUAGE plpgsql
+                """);
+        jdbc.execute(
+                "CREATE TRIGGER synthetic_experience_poison BEFORE INSERT ON \"SEARCH\".\"EXPERIENCE_INDEX\" FOR EACH ROW EXECUTE FUNCTION \"SEARCH\".synthetic_experience_poison()");
+        try {
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"TITLE_RAW\"='Synthetic batch poison' WHERE \"ID\"=?",
+                    experience);
+            var changed =
+                    candidates.basic(
+                            id,
+                            0,
+                            json.readTree("{\"fullName\":\"Synthetic committed HR edit\"}"),
+                            false,
+                            "synthetic-editor");
+            assertThat(changed.version()).isEqualTo(1);
+            assertThat(queries.detail(id).basic().path("fullName").asString())
+                    .isEqualTo("Synthetic committed HR edit");
+            assertThat(indexVersion(id)).isEqualTo(before);
+            assertThat(experienceIndexCount(id)).isEqualTo(1);
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT \"TITLE_FOLDED\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"EXPERIENCE_ID\"=?",
+                                    String.class,
+                                    experience))
+                    .isEqualTo("synthetic original title");
+        } finally {
+            jdbc.execute(
+                    "DROP TRIGGER IF EXISTS synthetic_experience_poison ON \"SEARCH\".\"EXPERIENCE_INDEX\"");
+        }
+        indexer.rebuild(id);
+        assertThat(indexField(id, "NAME_FOLDED")).isEqualTo("synthetic committed hr edit");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"TITLE_FOLDED\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"EXPERIENCE_ID\"=?",
+                                String.class,
+                                experience))
+                .isEqualTo("synthetic batch poison");
+    }
+
+    private String indexField(long id, String column) {
+        return jdbc.queryForObject(
+                "SELECT \""
+                        + column
+                        + "\"::text FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                String.class,
+                id);
+    }
+
+    private int experienceIndexCount(long id) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                Integer.class,
+                id);
+    }
+
+    private void language(long id, String raw, String code, boolean deleted) {
+        jdbc.update(
+                """
+                INSERT INTO "CANDIDATE"."LANGUAGES"
+                  ("CANDIDATE_ID","STATE","ORIGIN","LANGUAGE_RAW","LANGUAGE_FOLDED","LANGUAGE_CODE","DELETED")
+                VALUES (?,'EDITED','USER',?,?,?,?)
+                """,
+                id,
+                raw,
+                Fold.fold(raw),
+                code,
+                deleted);
+    }
+
     @ParameterizedTest
     @CsvSource({
         "2020-01-01,YEAR,2022-01-01,YEAR,36",
@@ -519,9 +803,19 @@ class SearchIndexIntegrationTests {
         long id = candidate();
         indexer.rebuild(id);
         assertThat(indexCount(id)).isEqualTo(1);
+        jdbc.update(
+                """
+                INSERT INTO "SEARCH"."EXPERIENCE_INDEX"
+                  ("EXPERIENCE_ID","CANDIDATE_ID","GROUP_ID","UPDATED_AT") VALUES (?,?,?,clock_timestamp())
+                """,
+                UUID.randomUUID(),
+                id,
+                UUID.randomUUID());
+        assertThat(experienceIndexCount(id)).isEqualTo(1);
         jdbc.update("DELETE FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?", id);
         indexer.rebuild(id);
         assertThat(indexCount(id)).isZero();
+        assertThat(experienceIndexCount(id)).isZero();
     }
 
     @Test

@@ -92,7 +92,10 @@ class NormalizationLinkServiceTests {
         }
         for (long id : List.of(1L, 101L)) {
             when(candidates.lockIndexProfile(id))
-                    .thenReturn(Optional.of(new CatalogLinks.IndexProfile(null, null, null)));
+                    .thenReturn(
+                            Optional.of(
+                                    new CatalogLinks.IndexProfile(
+                                            null, null, null, null, null, null, null)));
             when(candidates.normalize(eq(id), any(), any())).thenReturn(true);
         }
         var affected =

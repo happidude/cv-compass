@@ -8,6 +8,7 @@ import com.cvcompass.backend.catalog.api.CatalogText;
 import com.cvcompass.backend.mapping.api.Provinces;
 import com.cvcompass.backend.search.dto.IndexSnapshot;
 import com.cvcompass.backend.search.repository.SearchIndexRepository;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -141,7 +142,15 @@ public class SearchIndexer {
                         List.copyOf(scopes),
                         province,
                         months,
-                        ai));
+                        ai,
+                        repository.provinceCode(CatalogText.fold(province)),
+                        PersonFields.birthYear(profile.dateOfBirth(), Clock.systemUTC()),
+                        PersonFields.gender(profile.gender()),
+                        candidates.languageCodes(candidateId).orElse(null),
+                        PersonFields.nonEmpty(PersonFields.name(profile.fullName())),
+                        PersonFields.email(profile.email()),
+                        PersonFields.phone(profile.phone())));
+        repository.replaceExperiences(candidateId, candidates.experienceGroups(candidateId));
     }
 
     private static <T> void add(Set<T> values, T value) {

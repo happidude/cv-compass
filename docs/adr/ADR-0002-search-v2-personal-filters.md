@@ -10,6 +10,7 @@ các phần khác của ADR-0001 giữ nguyên. Thiết kế: [Search v2](../sea
 
 ## Quyết định
 
+- Giá trị giới tính/ngày sinh do HR sửa được dùng cho bộ lọc (chủ dự án duyệt 02/12/2026).
 - Giới tính và năm sinh được dùng làm BỘ LỌC do HR chủ động chọn trong search. KHÔNG dùng để
   tính điểm hoặc xếp hạng, KHÔNG gửi cho AI khi AI xếp hạng/đánh giá ứng viên.
 - Không suy đoán: giới tính chỉ lấy khi CV ghi rõ (không suy từ tên, ảnh); năm sinh chỉ lấy từ

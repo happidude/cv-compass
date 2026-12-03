@@ -48,6 +48,34 @@ public class CatalogLinksService implements CatalogLinks {
     }
 
     @Override
+    public List<ExperienceGroupLink> experienceGroups(long candidateId) {
+        var rows =
+                repository.experiences(candidateId).stream()
+                        .collect(Collectors.toMap(ExperienceLink::id, row -> row));
+        return ExperienceGroups.group(
+                        profiles.experiences(candidateId), documents.list(candidateId))
+                .stream()
+                .flatMap(
+                        group ->
+                                group.sources().stream()
+                                        .map(
+                                                source -> {
+                                                    var row = rows.get(source.experienceId());
+                                                    return new ExperienceGroupLink(
+                                                            row.id(),
+                                                            group.representativeId(),
+                                                            row.titleRaw(),
+                                                            row.companyRaw());
+                                                }))
+                .toList();
+    }
+
+    @Override
+    public Optional<List<String>> languageCodes(long candidateId) {
+        return repository.languageCodes(candidateId);
+    }
+
+    @Override
     public Optional<IndexProfile> lockIndexProfile(long candidateId) {
         return repository.lockIndexProfile(candidateId);
     }
