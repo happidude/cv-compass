@@ -26,6 +26,12 @@ class SearchV2PropertiesTests {
                     assertThat(properties.getSuggestMinLength()).isEqualTo(2);
                     assertThat(properties.getSuggestSimilarity()).isEqualByComparingTo("0.3");
                     assertThat(properties.getSuggestionsRefreshCron()).isEqualTo("0 */15 * * * *");
+                    assertThat(properties.getMaxChips()).isEqualTo(10);
+                    assertThat(properties.getDefaultLimit()).isEqualTo(30);
+                    assertThat(properties.getMaxLimit()).isEqualTo(50);
+                    assertThat(properties.getProductSimilarity()).isEqualByComparingTo("0.5");
+                    assertThat(properties.getFreeTextSimilarity()).isEqualByComparingTo("0.5");
+                    assertThat(properties.getGroupScore()).isEqualByComparingTo("0.7");
                 });
     }
 
@@ -69,6 +75,29 @@ class SearchV2PropertiesTests {
             context.withPropertyValues("cv.search.v2." + property)
                     .run(app -> assertThat(app).as(property).hasFailed());
         }
+    }
+
+    @Test
+    void invalidSearchPropertiesFailStartup() {
+        for (String property :
+                new String[] {
+                    "max-chips=0",
+                    "default-limit=0",
+                    "default-limit=51",
+                    "max-limit=0",
+                    "max-limit=51",
+                    "product-similarity=0",
+                    "product-similarity=1.1",
+                    "free-text-similarity=-0.1",
+                    "free-text-similarity=1.1",
+                    "group-score=0",
+                    "group-score=1.1"
+                }) {
+            context.withPropertyValues("cv.search.v2." + property)
+                    .run(app -> assertThat(app).as(property).hasFailed());
+        }
+        context.withPropertyValues("cv.search.v2.default-limit=30", "cv.search.v2.max-limit=20")
+                .run(app -> assertThat(app).hasFailed());
     }
 
     @Test

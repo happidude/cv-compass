@@ -1,0 +1,342 @@
+package com.cvcompass.backend.search.repository;
+
+import com.cvcompass.backend.catalog.api.CatalogText;
+import com.cvcompass.backend.search.config.SearchV2Properties;
+import com.cvcompass.backend.search.dto.CandidateSearchV2Page.BestExperience;
+import com.cvcompass.backend.search.dto.CandidateSearchV2Page.Result;
+import com.cvcompass.backend.search.dto.CandidateSearchV2Request;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class CandidateSearchV2Repository {
+    private final NamedParameterJdbcTemplate jdbc;
+    private static final String INDUSTRIES =
+            "('FMCG','FOOD_BEVERAGE','LOGISTICS','AGRICULTURE','MANUFACTURING','CONSTRUCTION_REAL_ESTATE')";
+    // Each selected title retains its own seniority/function pair. OTHER never supplies a pair.
+    private static final String EQUIVALENT =
+            """
+            SELECT actual."ID" FROM "CATALOG"."ENTRIES" actual
+            WHERE actual."KIND"='TITLE' AND actual."SENIORITY_CODE"<>'OTHER'
+              AND EXISTS (SELECT 1 FROM "CATALOG"."ENTRIES" chosen
+                WHERE chosen."ID"=ANY(CAST(:titles AS bigint[]))
+                  AND chosen."SENIORITY_CODE"=actual."SENIORITY_CODE"
+                  AND array_remove(chosen."FUNCTION_CODES",'OTHER')
+                    && array_remove(actual."FUNCTION_CODES",'OTHER'))
+            """;
+
+    public CandidateSearchV2Repository(JdbcTemplate jdbc) {
+        this.jdbc = new NamedParameterJdbcTemplate(jdbc);
+    }
+
+    public List<String> activeDomains() {
+        return jdbc.queryForList(
+                "SELECT \"CODE\" FROM \"CATALOG\".\"TAXONOMY_CODES\" WHERE \"KIND\"='DOMAIN' AND \"ACTIVE\" AND \"CODE\"<>'OTHER'",
+                Map.of(),
+                String.class);
+    }
+
+    public List<String> activeProvinces() {
+        return jdbc.queryForList(
+                "SELECT \"CODE\" FROM \"CATALOG\".\"PROVINCES\" WHERE \"ACTIVE\"",
+                Map.of(),
+                String.class);
+    }
+
+    public List<Result> search(
+            CandidateSearchV2Request request, SearchV2Properties properties, int limit) {
+        // The operator is an index prefilter; explicit per-criterion thresholds remain
+        // authoritative.
+        jdbc.queryForObject(
+                "SELECT set_config('pg_trgm.word_similarity_threshold',:threshold,true)",
+                Map.of(
+                        "threshold",
+                        properties
+                                .getProductSimilarity()
+                                .min(properties.getFreeTextSimilarity())
+                                .toPlainString()),
+                String.class);
+        var query = prepare(request, properties, limit);
+        return jdbc.query(
+                query.sql(),
+                query.parameters(),
+                (rs, row) -> {
+                    UUID experience = rs.getObject("experience_id", UUID.class);
+                    int rank = rs.getInt("rank");
+                    return new Result(
+                            rs.getLong("CANDIDATE_ID"),
+                            rs.getString("FULL_NAME"),
+                            rank > 2 ? "UNKNOWN" : rank == 1 ? "EXACT" : "EQUIVALENT",
+                            rs.getBigDecimal("score"),
+                            rs.getObject("group_id", UUID.class),
+                            request.position().titles().ids().isEmpty()
+                                    ? null
+                                    : rs.getInt("title_kind") == 2 ? "EXACT" : "EQUIVALENT",
+                            request.position().companies().ids().isEmpty()
+                                    ? null
+                                    : rs.getInt("company_kind") == 2 ? "DIRECT" : "GROUP",
+                            experience == null
+                                    ? null
+                                    : new BestExperience(
+                                            experience,
+                                            rs.getObject("COMPANY_ID", Long.class),
+                                            rs.getString("COMPANY_RAW"),
+                                            rs.getObject("TITLE_ID", Long.class),
+                                            rs.getString("TITLE_RAW")));
+                });
+    }
+
+    /** Exposes the actual API statement, including its selective seed, for EXPLAIN. */
+    public PreparedSearch prepare(
+            CandidateSearchV2Request request, SearchV2Properties properties, int limit) {
+        var c = request.position();
+        var f = request.filters();
+        var p =
+                new MapSqlParameterSource()
+                        .addValue("titles", c.titles().ids().toArray(Long[]::new))
+                        .addValue("companies", c.companies().ids().toArray(Long[]::new))
+                        .addValue("domains", c.products().domains().toArray(String[]::new))
+                        .addValue("groupScore", properties.getGroupScore())
+                        .addValue("productThreshold", properties.getProductSimilarity())
+                        .addValue("freeThreshold", properties.getFreeTextSimilarity())
+                        .addValue("limit", limit + 1);
+        String titleExact = "e.\"TITLE_ID\"=ANY(CAST(:titles AS bigint[]))";
+        String titleEquivalent =
+                c.titles().equivalent() ? "e.\"TITLE_ID\" IN (" + EQUIVALENT + ")" : "false";
+        String titleMatch =
+                c.titles().equivalent()
+                        ? "e.\"TITLE_ID\" IN (SELECT unnest(CAST(:titles AS bigint[])) UNION "
+                                + EQUIVALENT
+                                + ")"
+                        : titleExact;
+        String companyExact = "e.\"COMPANY_ID\"=ANY(CAST(:companies AS bigint[]))";
+        String companyGroup =
+                c.companies().includeGroup()
+                        ? "e.\"COMPANY_ID\" IN (SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"PARENT_ID\"=ANY(CAST(:companies AS bigint[])))"
+                        : "false";
+        String companyMatch =
+                c.companies().includeGroup()
+                        ? "e.\"COMPANY_ID\" IN (SELECT unnest(CAST(:companies AS bigint[])) UNION SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"PARENT_ID\"=ANY(CAST(:companies AS bigint[])))"
+                        : companyExact;
+        String companyKind =
+                "CASE WHEN " + companyExact + " THEN 2 WHEN " + companyGroup + " THEN 1 ELSE 0 END";
+        String titleKind =
+                c.titles().ids().isEmpty()
+                        ? "2"
+                        : "CASE WHEN "
+                                + titleExact
+                                + " THEN 2 WHEN "
+                                + titleEquivalent
+                                + " THEN 1 ELSE 0 END";
+        String companyScore =
+                c.companies().ids().isEmpty()
+                        ? "1"
+                        : "CASE WHEN "
+                                + companyExact
+                                + " THEN 1 WHEN "
+                                + companyGroup
+                                + " THEN :groupScore ELSE 0 END";
+        var aggregates = new ArrayList<String>();
+        var scores = new ArrayList<String>();
+        var conditions = new ArrayList<String>();
+        if (!c.titles().ids().isEmpty()) {
+            scores.add("1");
+            conditions.add("title_kind>0");
+        }
+        if (!c.companies().ids().isEmpty()) {
+            scores.add("company_score");
+            conditions.add("company_score>0");
+        }
+        var unknown = new ArrayList<String>();
+        String productSeed = null;
+        if (!c.products().text().isEmpty()) {
+            p.addValue(
+                    "products",
+                    c.products().text().stream().map(CatalogText::fold).toArray(String[]::new));
+            aggregates.add(
+                    "max((SELECT max(word_similarity(q,pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd CROSS JOIN unnest(CAST(:products AS text[])) q WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\")) AS product_similarity");
+            scores.add(
+                    "CASE WHEN product_similarity>=:productThreshold THEN product_similarity ELSE 0 END");
+            conditions.add("(product_similarity>=:productThreshold OR NOT has_products)");
+            unknown.add("NOT has_products");
+            productSeed =
+                    "e.\"ID\" IN (SELECT pd.\"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd CROSS JOIN unnest(CAST(:products AS text[])) q WHERE NOT pd.\"DELETED\" AND q <% pd.\"NAME_FOLDED\" AND word_similarity(q,pd.\"NAME_FOLDED\")>=:productThreshold)";
+        }
+        if (!c.products().domains().isEmpty()) {
+            String domain =
+                    "(co.\"INDUSTRY_CODE\" IN "
+                            + INDUSTRIES
+                            + " AND co.\"INDUSTRY_CODE\"=ANY(CAST(:domains AS text[])) OR EXISTS (SELECT 1 FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\" AND pd.\"DOMAIN_CODE\"=ANY(CAST(:domains AS text[]))))";
+            aggregates.add("bool_or(COALESCE(" + domain + ",false)) AS domain_match");
+            scores.add("CASE WHEN domain_match THEN 1 ELSE 0 END");
+            conditions.add("(domain_match OR NOT has_products)");
+            unknown.add("(NOT domain_match AND NOT has_products)");
+            if (productSeed == null) productSeed = domain;
+        }
+        String freeSeed = null;
+        for (int n = 0; n < c.freeText().size(); n++) {
+            String param = "free" + n;
+            p.addValue(param, CatalogText.fold(c.freeText().get(n)));
+            aggregates.add(
+                    "max(GREATEST(word_similarity(:"
+                            + param
+                            + ",ix.\"TITLE_FOLDED\"),word_similarity(:"
+                            + param
+                            + ",ix.\"COMPANY_FOLDED\"),(SELECT max(word_similarity(:"
+                            + param
+                            + ",pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\"))) AS "
+                            + param);
+            conditions.add(param + ">=:freeThreshold");
+            scores.add(param);
+            if (freeSeed == null)
+                freeSeed =
+                        "e.\"ID\" IN (SELECT fi.\"EXPERIENCE_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" fi WHERE :"
+                                + param
+                                + " <% fi.\"TITLE_FOLDED\" OR :"
+                                + param
+                                + " <% fi.\"COMPANY_FOLDED\" UNION SELECT pd.\"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE NOT pd.\"DELETED\" AND :"
+                                + param
+                                + " <% pd.\"NAME_FOLDED\")";
+        }
+        String seed =
+                !c.titles().ids().isEmpty()
+                        ? titleMatch
+                        : !c.companies().ids().isEmpty()
+                                ? companyMatch
+                                : freeSeed != null ? freeSeed : productSeed;
+        String from;
+        String prefix = "";
+        if (seed == null) {
+            // Filter-only searches include profiles without any experience or index row.
+            from =
+                    "FROM \"CANDIDATE\".\"PROFILES\" profile LEFT JOIN \"CANDIDATE\".\"EXPERIENCES\" e ON e.\"CANDIDATE_ID\"=profile.\"CANDIDATE_ID\" AND NOT e.\"DELETED\" LEFT JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" ix ON ix.\"EXPERIENCE_ID\"=e.\"ID\"";
+        } else {
+            prefix =
+                    """
+                    WITH selected AS MATERIALIZED (
+                      SELECT DISTINCT e."CANDIDATE_ID",COALESCE(ix."GROUP_ID",e."ID") AS group_id,
+                        ix."EXPERIENCE_ID" IS NULL AS singleton
+                      FROM "CANDIDATE"."EXPERIENCES" e
+                      LEFT JOIN "SEARCH"."EXPERIENCE_INDEX" ix ON ix."EXPERIENCE_ID"=e."ID"
+                      LEFT JOIN "CATALOG"."ENTRIES" co ON co."ID"=e."COMPANY_ID"
+                      WHERE NOT e."DELETED" AND
+                    """
+                            + seed
+                            + "), ";
+            from =
+                    "FROM selected s JOIN \"CANDIDATE\".\"PROFILES\" profile ON profile.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" JOIN \"CANDIDATE\".\"EXPERIENCES\" e ON e.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" AND NOT e.\"DELETED\" LEFT JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" ix ON ix.\"EXPERIENCE_ID\"=e.\"ID\"";
+        }
+        var filters = new ArrayList<String>();
+        var filterUnknown = new ArrayList<String>();
+        if (!f.provinces().isEmpty()) {
+            p.addValue("provinces", f.provinces().toArray(String[]::new));
+            filter(
+                    filters,
+                    filterUnknown,
+                    "PROVINCE_CODE",
+                    "ci.\"PROVINCE_CODE\"=ANY(CAST(:provinces AS text[]))");
+        }
+        if (f.birthYear() != null) {
+            p.addValue("yearFrom", f.birthYear().from()).addValue("yearTo", f.birthYear().to());
+            filter(
+                    filters,
+                    filterUnknown,
+                    "BIRTH_YEAR",
+                    "(CAST(:yearFrom AS integer) IS NULL OR ci.\"BIRTH_YEAR\">=:yearFrom) AND (CAST(:yearTo AS integer) IS NULL OR ci.\"BIRTH_YEAR\"<=:yearTo)");
+        }
+        if (f.gender() != null) {
+            p.addValue("gender", f.gender());
+            filter(filters, filterUnknown, "GENDER", "ci.\"GENDER\"=:gender");
+        }
+        if (!f.languages().isEmpty()) {
+            p.addValue("languages", f.languages().toArray(String[]::new));
+            filter(
+                    filters,
+                    filterUnknown,
+                    "LANGUAGE_CODES",
+                    "ci.\"LANGUAGE_CODES\" @> CAST(:languages AS text[])");
+        }
+        if (seed != null) {
+            // A missing representative index row must not borrow the remaining indexed group.
+            filters.add(
+                    "COALESCE(ix.\"GROUP_ID\",e.\"ID\")=s.group_id AND (ix.\"EXPERIENCE_ID\" IS NULL)=s.singleton");
+        }
+        String hasProducts =
+                "bool_or(EXISTS (SELECT 1 FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\")) AS has_products";
+        if (!c.anchored() && c.chips() > 0) {
+            if (!c.products().text().isEmpty())
+                conditions.add("product_similarity>=:productThreshold");
+            if (!c.products().domains().isEmpty()) conditions.add("domain_match");
+        }
+        String score =
+                scores.isEmpty()
+                        ? "0::numeric"
+                        : "round(("
+                                + String.join(" + ", scores)
+                                + ")::numeric/"
+                                + scores.size()
+                                + ",6)";
+        unknown.add("filter_unknown");
+        String sql =
+                prefix
+                        + (prefix.isEmpty() ? "WITH " : "")
+                        + """
+                grouped AS (
+                  SELECT profile."CANDIDATE_ID",COALESCE(ix."GROUP_ID",e."ID") AS group_id,
+                """
+                        + "max("
+                        + titleKind
+                        + ") AS title_kind,max("
+                        + companyKind
+                        + ") AS company_kind,max("
+                        + companyScore
+                        + ") AS company_score,"
+                        + "(array_agg(e.\"ID\" ORDER BY "
+                        + titleKind
+                        + " DESC,"
+                        + companyScore
+                        + " DESC,e.\"ID\"))[1] AS experience_id,"
+                        + "bool_or("
+                        + (filterUnknown.isEmpty() ? "false" : String.join(" OR ", filterUnknown))
+                        + ") AS filter_unknown,"
+                        + hasProducts
+                        + (aggregates.isEmpty() ? "" : "," + String.join(",", aggregates))
+                        + " "
+                        + from
+                        + " LEFT JOIN \"CATALOG\".\"ENTRIES\" co ON co.\"ID\"=e.\"COMPANY_ID\" LEFT JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci ON ci.\"CANDIDATE_ID\"=profile.\"CANDIDATE_ID\""
+                        + (filters.isEmpty() ? "" : " WHERE " + String.join(" AND ", filters))
+                        + " GROUP BY profile.\"CANDIDATE_ID\",COALESCE(ix.\"GROUP_ID\",e.\"ID\"),(ix.\"EXPERIENCE_ID\" IS NULL)), ranked AS (SELECT grouped.*,"
+                        + "CASE WHEN ("
+                        + String.join(" OR ", unknown)
+                        + ") THEN CASE WHEN title_kind=2 THEN 3 ELSE 4 END ELSE CASE WHEN title_kind=2 THEN 1 ELSE 2 END END AS rank,"
+                        + score
+                        + " AS score FROM grouped"
+                        + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
+                        + """
+                ), best AS (
+                  SELECT DISTINCT ON ("CANDIDATE_ID") * FROM ranked
+                  ORDER BY "CANDIDATE_ID",rank,score DESC,group_id
+                )
+                SELECT best.*,profile."FULL_NAME",e."COMPANY_ID",e."COMPANY_RAW",e."TITLE_ID",e."TITLE_RAW"
+                FROM best JOIN "CANDIDATE"."PROFILES" profile USING ("CANDIDATE_ID")
+                LEFT JOIN "CANDIDATE"."EXPERIENCES" e ON e."ID"=best.experience_id
+                ORDER BY rank,score DESC,best."CANDIDATE_ID" DESC LIMIT :limit
+                """;
+        return new PreparedSearch(sql, p);
+    }
+
+    private static void filter(
+            List<String> conditions, List<String> unknown, String column, String match) {
+        String missing = "ci.\"" + column + "\" IS NULL";
+        conditions.add("(" + missing + " OR (" + match + "))");
+        unknown.add(missing);
+    }
+
+    public record PreparedSearch(String sql, MapSqlParameterSource parameters) {}
+}
