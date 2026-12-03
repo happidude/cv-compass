@@ -124,4 +124,4 @@ mọi phân bố dữ liệu hay tải đồng thời.
 - [ ] Admin rebuild hoàn tất, failed=0; gợi ý refresh thành công và không còn chờ khóa.
 - [ ] Đã kiểm tra trạng thái dữ liệu V3, nhóm Chưa rõ, evidence, session/CSRF và rollback D4a.
 - [ ] Access log không lưu query/body nhạy cảm; file nhãn thật nằm riêng, chỉ chia sẻ số tổng hợp.
-- [ ] Chủ dự án xác nhận mở cho người dùng. S6 hiện còn chờ đo lại; chưa coi checklist đã đạt.
+- [ ] Chủ dự án xác nhận mở cho người dùng. Chất lượng đã đạt trên dữ liệu giả (xem search-v2-eval.md); hiệu năng 100k và dữ liệu thật chưa đo.

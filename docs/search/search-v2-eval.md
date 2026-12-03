@@ -70,21 +70,23 @@ Phân tích do Primary cung cấp, chỉ dùng khóa hồ sơ giả:
   Đây là hành vi đúng spec, giữ nguyên. Không đổi nhãn/fixture/câu hỏi hoặc luật tương đương/tỉnh.
 
 Core không dùng sản phẩm/chữ tự do nên đổi ngưỡng similarity không khắc phục mất hai kết quả
-trên. Chưa có số theo từng câu của lần đo S6 trong sandbox: xem PR Primary sau khi chạy.
+trên. Sau khi thêm khớp tên/bí danh, Primary đo lại (trung bình 10 seed, source `35d78dc`):
 
 | Tập | Engine | P@10 cuối S6 | nDCG@10 cuối S6 | R@30 cuối S6 | Khớp chéo cuối S6 |
 | --- | --- | --- | --- | --- | --- |
-| core | D4a | xem PR | xem PR | xem PR | xem PR |
-| core | v2 | xem PR | xem PR | xem PR | xem PR |
-| all | D4a | xem PR | xem PR | xem PR | xem PR |
-| all | v2 | xem PR | xem PR | xem PR | xem PR |
+| core | D4a | 0,6625 | 0,9127 | 0,7960 | 5 |
+| core | v2 | **0,7625** | **0,9721** | **0,8975** | **0** |
+| all | D4a | 0,3875 | 0,5432 | 0,6799 | 61 |
+| all | v2 | **0,5075** | **0,9440** | **0,9080** | **0** |
+
+Hai câu core còn nDCG@10 thấp hơn D4a (trung bình vẫn cao hơn): SQ03 (−0,0160) và SQ09 (−0,0580),
+đều do p29 (HEAD, không tương đương DIRECTOR) và, ở SQ09, p26 (tỉnh cũ thuộc mã 79). Giữ nguyên theo spec.
 
 `SearchQualityIntegrationTests` nay so **trung bình 10 seed**, cùng bộ nhãn, cùng seed 1–10:
 v2 ≥ D4a + **0** cho từng P@10, nDCG@10, R@30 ở **cả core và all**, và cross v2 = 0
 trong mọi lượt. Không có dung sai âm, không làm tròn trước assertion. Chọn trung bình thay
 cho min(v2) ≥ max(D4a) vì phá hòa theo ID thay đổi giữa seed; CSV và min–max vẫn được giữ
-để xem dao động. Primary điền kết quả cuối sau khi chạy lại; không dùng số S3b để chứng minh
-source S6 đã vượt gate.
+để xem dao động. Số ở bảng trên là kết quả chạy lại trên source S6, không dùng số S3b.
 
 Trước assertion, dòng `SEARCH_QUALITY_CORE_REGRESSION id=… d4a_ndcg10=… v2_ndcg10=… delta=…`
 in từng mã câu core bị giảm với số trung bình 10 lượt, không in hồ sơ hay nội dung câu.
@@ -130,18 +132,10 @@ nếu riêng suggest chậm. Không tự thêm hạ tầng khi không đạt.
 
 ## Trạng thái kiểm chứng S6
 
-- Gradle/test chất lượng/hiệu năng/Spotless/full gate: **NOT_RUN** trong sandbox theo brief.
-  Đã format các file Java thay đổi bằng google-java-format 1.36.1 AOSP có sẵn trong cache,
-  không cài tool hay chạy Gradle; việc này không thay compile/Spotless gate.
-- Chưa có p50/p95 hoặc EXPLAIN mới; chưa thể xác nhận mục tiêu hiệu năng.
-- Test tích hợp bổ sung tên/bí danh cho dòng chưa liên kết, includeGroup bật/tắt, KIND/STATE,
-  điểm/evidence, không suy tương đương/ngành và không khớp chéo. Ca EXPLAIN dùng SQL thực
-  kiểm tra equality seed có thể dùng GIN trigram TITLE_FOLDED/COMPANY_FOLDED, cả công ty con;
-  Primary chạy PostgreSQL test để xác nhận. Không ép planner trong test hiệu năng 100k.
-- `py -3.14` không tìm thấy interpreter qua launcher trong sandbox. Dùng trực tiếp
-  `%LOCALAPPDATA%\Programs\Python\Python314\python.exe` (CPython 3.14.8): 6 unittest HTTP giả **PASS**,
-  với `-W error::ResourceWarning`; không cài thêm tool. `--help` được kiểm tra riêng.
-- Chạy Gradle affected + Spotless, rồi verifier full gate/reviewer theo Mức 3
-  trên môi trường có prerequisite; cập nhật bảng và phân tích từng mã câu trước khi nghiệm thu.
-
-Script HTTP và vận hành: [runbook Search v2](search-v2-runbook.md).
+- Full gate trên `35d78dc` (03/12/2026): backend PASS (1147 test, 0 fail, 2 skip), frontend check PASS,
+  frontend browser PASS, worker PASS; llm-worker FAIL do 3 lỗi có sẵn của môi trường gate
+  (bản sao `/tmp` không có gốc repo/`.git`), branch không sửa `llm-worker/`.
+- Gate chất lượng `SearchQualityIntegrationTests` PASS với số ở bảng trên.
+- Hiệu năng 100k: **NOT VERIFIED** trên máy dev (16 GB RAM): lượt chạy nền bị Claude Code dừng vì thiếu bộ nhớ,
+  lượt chạy foreground vượt giới hạn 10 phút khi sinh dữ liệu. Chủ dự án chạy theo lệnh ở mục trên trên máy đủ RAM.
+- Test tích hợp tên/bí danh cho dòng chưa liên kết và EXPLAIN dùng GIN trigram (fixture 3000 dòng chưa liên kết + ANALYZE) PASS.
