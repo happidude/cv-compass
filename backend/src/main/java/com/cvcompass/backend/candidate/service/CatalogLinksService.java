@@ -58,6 +58,7 @@ public class CatalogLinksService implements CatalogLinks {
                 .flatMap(
                         group ->
                                 group.sources().stream()
+                                        .filter(source -> rows.containsKey(source.experienceId()))
                                         .map(
                                                 source -> {
                                                     var row = rows.get(source.experienceId());

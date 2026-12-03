@@ -88,52 +88,48 @@ class SearchIndexIntegrationTests {
         jdbc.update(
                 """
                 INSERT INTO "CATALOG"."PROVINCES" ("CODE","NAME","NAME_FOLDED")
-                VALUES ('01','Synthetic province','synthetic province')
+                VALUES ('01','Hà Nội','ha noi')
+                ON CONFLICT DO NOTHING
                 """);
         jdbc.update(
                 """
                 INSERT INTO "CATALOG"."PROVINCE_ALIASES"
                   ("ALIAS_FOLDED","PROVINCE_CODE","ALIAS_NAME","KIND")
-                VALUES ('ha noi','01','Synthetic alias','ALIAS')
+                VALUES ('ha noi','01','Hà Nội','NAME')
+                ON CONFLICT DO NOTHING
                 """);
-        try {
-            jdbc.update(
-                    """
-                    UPDATE "CANDIDATE"."PROFILES" SET "BASIC"=?::jsonb,"EMAIL"=?,"PHONE"=?
+        jdbc.update(
+                """
+                    UPDATE "CANDIDATE"."PROFILES" SET "LOCATION"='Hà Nội',"BASIC"=?::jsonb,"EMAIL"=?,"PHONE"=?
                     WHERE "CANDIDATE_ID"=?
                     """,
-                    "{\"gender\":\"nữ\",\"dateOfBirth\":\"2000-02-29\"}",
-                    " Synthetic.User@EXAMPLE.COM ",
-                    "+84 (912) 345-678 / 0999999999",
-                    id);
-            indexer.rebuild(id);
-            assertThat(indexField(id, "PROVINCE_CODE")).isEqualTo("01");
-            assertThat(indexField(id, "GENDER")).isEqualTo("FEMALE");
-            assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("2000");
-            assertThat(indexField(id, "NAME_FOLDED")).isEqualTo("synthetic nguyen (alias)");
-            assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("synthetic.user@example.com");
-            assertThat(indexField(id, "PHONE_NORMALIZED")).isEqualTo("0912345678");
-            candidates.basic(
-                    id,
-                    0,
-                    json.readTree(
-                            """
+                "{\"gender\":\"nữ\",\"dateOfBirth\":\"2000-02-29\"}",
+                " Synthetic.User@EXAMPLE.COM ",
+                "+84 (912) 345-678 / 0999999999",
+                id);
+        indexer.rebuild(id);
+        assertThat(indexField(id, "PROVINCE_CODE")).isEqualTo("01");
+        assertThat(indexField(id, "GENDER")).isEqualTo("FEMALE");
+        assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("2000");
+        assertThat(indexField(id, "NAME_FOLDED")).isEqualTo("synthetic nguyen (alias)");
+        assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("synthetic.user@example.com");
+        assertThat(indexField(id, "PHONE_NORMALIZED")).isEqualTo("0912345678");
+        candidates.basic(
+                id,
+                0,
+                json.readTree(
+                        """
                     {"fullName":"Synthetic updated","location":"Hà Nội","gender":"nam",
-                     "dateOfBirth":"31/12/1999","email":" HR@EXAMPLE.COM ","phone":"0841234567"}
+                     "dateOfBirth":"31/12/1999","email":" HR@EXAMPLE.COM ","phone":"+84 (841) 234-567"}
                     """),
-                    false,
-                    "synthetic-editor");
-            // The HR event must update the same projection without an explicit rebuild.
-            assertThat(indexField(id, "GENDER")).isEqualTo("MALE");
-            assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("1999");
-            assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("hr@example.com");
-        } finally {
-            jdbc.update(
-                    "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"PROVINCE_CODE\"=NULL WHERE \"PROVINCE_CODE\"='01'");
-            jdbc.update(
-                    "DELETE FROM \"CATALOG\".\"PROVINCE_ALIASES\" WHERE \"PROVINCE_CODE\"='01'");
-            jdbc.update("DELETE FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='01'");
-        }
+                false,
+                "synthetic-editor");
+        // The HR event must update the same projection without an explicit rebuild.
+        assertThat(indexField(id, "GENDER")).isEqualTo("MALE");
+        assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("1999");
+        assertThat(indexField(id, "EMAIL_NORMALIZED")).isEqualTo("hr@example.com");
+        assertThat(indexField(id, "PHONE_NORMALIZED")).isEqualTo("0841234567");
+        assertThat(indexField(id, "PROVINCE_CODE")).isEqualTo("01");
     }
 
     @Test
@@ -169,9 +165,9 @@ class SearchIndexIntegrationTests {
                         "GENDER",
                         "EMAIL_NORMALIZED",
                         "PHONE_NORMALIZED")) assertThat(indexField(id, column)).isNull();
-        // A recognized canonical province without a catalog alias also remains unknown.
+        // A synthetic province without a catalog alias also remains unknown.
         jdbc.update(
-                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"LOCATION\"='Hà Nội' WHERE \"CANDIDATE_ID\"=?",
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"LOCATION\"='Synthetic unmapped province' WHERE \"CANDIDATE_ID\"=?",
                 id);
         indexer.rebuild(id);
         assertThat(indexField(id, "PROVINCE_CODE")).isNull();
@@ -277,6 +273,56 @@ class SearchIndexIntegrationTests {
                                 String.class,
                                 id))
                 .isNull();
+    }
+
+    @Test
+    void differentPositionsHaveDifferentExperienceGroups() {
+        long id = candidate();
+        long firstDoc = document(id, "2026-11-01T00:00:00Z");
+        long secondDoc = document(id, "2026-11-02T00:00:00Z");
+        UUID first =
+                experienceRow(
+                        id, "2020-01-01", "DAY", "2021-01-01", "DAY", false, firstDoc, true, null);
+        UUID second =
+                experienceRow(
+                        id, "2020-01-01", "DAY", "2021-01-01", "DAY", false, secondDoc, true, null);
+        for (UUID key : List.of(first, second)) {
+            String title = key.equals(first) ? "Synthetic engineer" : "Synthetic manager";
+            var data = json.createObjectNode();
+            data.putObject("title").put("raw", title);
+            data.putObject("company").put("raw", "Synthetic employer");
+            jdbc.update(
+                    """
+                    UPDATE "CANDIDATE"."EXPERIENCES" SET "TITLE_RAW"=?,"DATA"=?::jsonb
+                    WHERE "ID"=?
+                    """,
+                    title,
+                    data.toString(),
+                    key);
+        }
+        indexer.rebuild(id);
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT \"GROUP_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                UUID.class,
+                                id))
+                .containsExactlyInAnyOrder(first, second);
+    }
+
+    @Test
+    void rebuildClearsExperienceIndexWhenAllExperiencesAreDeleted() {
+        long id = candidate();
+        experienceRow(id, "2020-01-01", "DAY", "2021-01-01", "DAY");
+        indexer.rebuild(id);
+        assertThat(experienceIndexCount(id)).isEqualTo(1);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"DELETED\"=true WHERE \"CANDIDATE_ID\"=?",
+                id);
+        // Direct source changes leave a stale projection for the explicit rebuild to remove.
+        assertThat(experienceIndexCount(id)).isEqualTo(1);
+        indexer.rebuild(id);
+        assertThat(experienceIndexCount(id)).isZero();
+        assertThat(indexCount(id)).isEqualTo(1);
     }
 
     @Test
@@ -909,6 +955,10 @@ class SearchIndexIntegrationTests {
         jdbc.update(
                 "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"TOTAL_EXPERIENCE_MONTHS\"=999 WHERE \"CANDIDATE_ID\"=?",
                 ongoing);
+        for (long id : List.of(ongoing, ended, deleted)) {
+            jdbc.update("DELETE FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?", id);
+            assertThat(experienceIndexCount(id)).isZero();
+        }
         nightly.rebuild();
         verify(links, atLeastOnce()).indexCandidates(anyLong(), anyLong(), eq(2));
         assertTotals(ongoing, 10);
@@ -918,6 +968,9 @@ class SearchIndexIntegrationTests {
         assertThat(indexVersion(deleted)).isNotEqualTo(deletedVersion);
         assertTotals(ended, 3);
         assertTotals(deleted, 0);
+        assertThat(experienceIndexCount(ongoing)).isEqualTo(1);
+        assertThat(experienceIndexCount(ended)).isEqualTo(1);
+        assertThat(experienceIndexCount(deleted)).isZero();
     }
 
     @Test

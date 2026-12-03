@@ -23,16 +23,19 @@ public class SearchIndexer {
     private final CatalogLookup catalog;
     private final SearchIndexRepository repository;
     private final ExperienceMetrics experienceMetrics;
+    private final Clock clock;
 
     public SearchIndexer(
             CatalogLinks candidates,
             CatalogLookup catalog,
             SearchIndexRepository repository,
-            ExperienceMetrics experienceMetrics) {
+            ExperienceMetrics experienceMetrics,
+            Clock clock) {
         this.candidates = candidates;
         this.catalog = catalog;
         this.repository = repository;
         this.experienceMetrics = experienceMetrics;
+        this.clock = clock;
     }
 
     @Transactional
@@ -144,7 +147,7 @@ public class SearchIndexer {
                         months,
                         ai,
                         repository.provinceCode(CatalogText.fold(province)),
-                        PersonFields.birthYear(profile.dateOfBirth(), Clock.systemUTC()),
+                        PersonFields.birthYear(profile.dateOfBirth(), clock),
                         PersonFields.gender(profile.gender()),
                         candidates.languageCodes(candidateId).orElse(null),
                         PersonFields.nonEmpty(PersonFields.name(profile.fullName())),

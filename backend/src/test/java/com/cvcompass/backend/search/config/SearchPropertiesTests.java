@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import com.cvcompass.backend.search.service.SearchRebuildService;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
@@ -12,6 +15,22 @@ import org.springframework.scheduling.config.CronTask;
 class SearchPropertiesTests {
     private final ApplicationContextRunner context =
             new ApplicationContextRunner().withUserConfiguration(SearchConfiguration.class);
+
+    @Test
+    void clockDefaultsToUtcAndReusesAnExistingBean() {
+        context.run(
+                app -> {
+                    assertThat(app).hasNotFailed().hasSingleBean(Clock.class);
+                    assertThat(app.getBean(Clock.class).getZone()).isEqualTo(ZoneOffset.UTC);
+                });
+        Clock supplied = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        context.withBean(Clock.class, () -> supplied)
+                .run(
+                        app -> {
+                            assertThat(app).hasNotFailed().hasSingleBean(Clock.class);
+                            assertThat(app.getBean(Clock.class)).isSameAs(supplied);
+                        });
+    }
 
     @Test
     void defaultsPreserveTheExistingBatchSizeAndNightlySchedule() {
