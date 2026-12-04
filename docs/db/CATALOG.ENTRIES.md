@@ -8,8 +8,8 @@ Danh mục công ty và chức danh chuẩn hóa theo loại.
 
 | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
-| ID | bigint |  | false |  | [CANDIDATE.PROFILES](CANDIDATE.PROFILES.md) [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CATALOG.ENTRIES](CATALOG.ENTRIES.md) [CATALOG.ALIASES](CATALOG.ALIASES.md) |  | Khóa chính của mục danh mục. |
-| KIND | varchar(8) |  | false |  | [CANDIDATE.PROFILES](CANDIDATE.PROFILES.md) [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CATALOG.ENTRIES](CATALOG.ENTRIES.md) [CATALOG.ALIASES](CATALOG.ALIASES.md) |  | Loại mục danh mục công ty hoặc chức danh. |
+| ID | bigint |  | false |  | [CANDIDATE.PROFILES](CANDIDATE.PROFILES.md) [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CATALOG.ENTRIES](CATALOG.ENTRIES.md) [CATALOG.ALIASES](CATALOG.ALIASES.md) [SEARCH.SUGGESTIONS](SEARCH.SUGGESTIONS.md) |  | Khóa chính của mục danh mục. |
+| KIND | varchar(8) |  | false |  | [CANDIDATE.PROFILES](CANDIDATE.PROFILES.md) [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CATALOG.ENTRIES](CATALOG.ENTRIES.md) [CATALOG.ALIASES](CATALOG.ALIASES.md) [SEARCH.SUGGESTIONS](SEARCH.SUGGESTIONS.md) |  | Loại mục danh mục công ty hoặc chức danh. |
 | NAME | text |  | false |  |  |  | Tên chuẩn hiển thị của mục danh mục. |
 | NAME_FOLDED | text |  | false |  |  |  | Tên bỏ dấu, chữ thường và gộp khoảng trắng để đối chiếu theo loại. |
 | PARENT_ID | bigint |  | true |  |  | [CATALOG.ENTRIES](CATALOG.ENTRIES.md) | Khóa ngoại tới tập đoàn mẹ của công ty khi có thông tin. |
@@ -59,6 +59,7 @@ erDiagram
 "CANDIDATE.EXPERIENCES" }o--o| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;TITLE_ID#quot;, #quot;TITLE_KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;)"
 "CATALOG.ENTRIES" }o--o| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;PARENT_ID#quot;, #quot;PARENT_KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;)"
 "CATALOG.ALIASES" }o--|| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;ENTRY_ID#quot;, #quot;KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;) ON DELETE CASCADE"
+"SEARCH.SUGGESTIONS" }o--|| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;ENTRY_ID#quot;, #quot;KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;) ON DELETE CASCADE"
 
 "CATALOG.ENTRIES" {
   bigint ID
@@ -142,6 +143,17 @@ erDiagram
   timestamp_with_time_zone NEXT_ATTEMPT_AT
   varchar_40_ ERROR_CODE
   timestamp_with_time_zone COMPLETED_AT
+}
+"SEARCH.SUGGESTIONS" {
+  bigint ID
+  varchar_8_ KIND FK
+  bigint ENTRY_ID FK
+  varchar_64_ CODE
+  text LABEL
+  text TEXT_FOLDED
+  text PARENT_NAME
+  integer CANDIDATE_COUNT
+  timestamp_with_time_zone UPDATED_AT
 }
 ```
 

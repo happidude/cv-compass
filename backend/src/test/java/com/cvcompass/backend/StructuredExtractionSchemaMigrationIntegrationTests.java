@@ -46,7 +46,7 @@ class StructuredExtractionSchemaMigrationIntegrationTests {
                         properties.get("spring.datasource.username").toString(),
                         properties.get("spring.datasource.password").toString());
         Flyway.configure().dataSource(plain).target("17").load().migrate();
-        var flyway = Flyway.configure().dataSource(plain).load();
+        var flyway = Flyway.configure().dataSource(plain).target("18").load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
         flyway.validate();
         assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");

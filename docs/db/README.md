@@ -29,13 +29,17 @@
 | [CATALOG.TAXONOMY_CODES](CATALOG.TAXONOMY_CODES.md) | 5 | Bảng mã phân loại theo phiên bản đã duyệt. | BASE TABLE |
 | [CATALOG.ENTRIES](CATALOG.ENTRIES.md) | 14 | Danh mục công ty và chức danh chuẩn hóa theo loại. | BASE TABLE |
 | [CATALOG.ALIASES](CATALOG.ALIASES.md) | 15 | Ánh xạ cách viết bí danh tới mục danh mục và hàng đợi chuẩn hóa; ENTRY_ID để trống khi bí danh đang chờ chuẩn hóa. | BASE TABLE |
-| [SEARCH.CANDIDATE_INDEX](SEARCH.CANDIDATE_INDEX.md) | 14 | Bản chỉ mục tìm kiếm tổng hợp theo ứng viên. | BASE TABLE |
+| [SEARCH.CANDIDATE_INDEX](SEARCH.CANDIDATE_INDEX.md) | 21 | Bản chỉ mục tìm kiếm tổng hợp theo ứng viên. | BASE TABLE |
 | [MAPPING.REMAP_RUNS](MAPPING.REMAP_RUNS.md) | 14 | Lượt chạy lại mapping theo phạm vi và cấu hình được chốt khi tạo. | BASE TABLE |
 | [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) | 18 | Sản phẩm gắn với từng vị trí kinh nghiệm của ứng viên. | BASE TABLE |
 | [CANDIDATE.SKILLS](CANDIDATE.SKILLS.md) | 12 | Kỹ năng của ứng viên theo từng tài liệu nguồn. | BASE TABLE |
 | [CANDIDATE.EDUCATIONS](CANDIDATE.EDUCATIONS.md) | 20 | Học vấn của ứng viên, giữ nguyên văn và độ chính xác ngày. | BASE TABLE |
 | [CANDIDATE.LANGUAGES](CANDIDATE.LANGUAGES.md) | 15 | Ngoại ngữ của ứng viên theo từng tài liệu nguồn. | BASE TABLE |
 | [CANDIDATE.CERTIFICATES](CANDIDATE.CERTIFICATES.md) | 14 | Chứng chỉ của ứng viên theo từng tài liệu nguồn. | BASE TABLE |
+| [CATALOG.PROVINCES](CATALOG.PROVINCES.md) | 4 | Danh mục tỉnh thành hiệu lực phục vụ bộ lọc tìm kiếm. | BASE TABLE |
+| [CATALOG.PROVINCE_ALIASES](CATALOG.PROVINCE_ALIASES.md) | 4 | Tên chuẩn, tên cũ và bí danh quy đổi về tỉnh thành hiệu lực. | BASE TABLE |
+| [SEARCH.EXPERIENCE_INDEX](SEARCH.EXPERIENCE_INDEX.md) | 6 | Chỉ mục chữ và nhóm kinh nghiệm được dựng lại theo ứng viên. | BASE TABLE |
+| [SEARCH.SUGGESTIONS](SEARCH.SUGGESTIONS.md) | 9 | Gợi ý tìm kiếm tính sẵn theo chức danh, công ty, sản phẩm hoặc lĩnh vực. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -120,6 +124,7 @@ erDiagram
 "CATALOG.ENTRIES" }o--o| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;PARENT_ID#quot;, #quot;PARENT_KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;)"
 "CATALOG.ALIASES" }o--|| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;ENTRY_ID#quot;, #quot;KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;) ON DELETE CASCADE"
 "SEARCH.CANDIDATE_INDEX" |o--|| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;) ON DELETE CASCADE"
+"SEARCH.CANDIDATE_INDEX" }o--o| "CATALOG.PROVINCES" : "FOREIGN KEY (#quot;PROVINCE_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCES#quot;(#quot;CODE#quot;)"
 "MAPPING.REMAP_RUNS" }o--|| "MAPPING.CONFIGS" : "FOREIGN KEY (#quot;CONFIG_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;CONFIGS#quot;(#quot;ID#quot;)"
 "CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
@@ -138,6 +143,9 @@ erDiagram
 "CANDIDATE.CERTIFICATES" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.CERTIFICATES" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.CERTIFICATES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CATALOG.PROVINCE_ALIASES" }o--|| "CATALOG.PROVINCES" : "FOREIGN KEY (#quot;PROVINCE_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCES#quot;(#quot;CODE#quot;)"
+"SEARCH.EXPERIENCE_INDEX" }o--|| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;) ON DELETE CASCADE"
+"SEARCH.SUGGESTIONS" }o--|| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;ENTRY_ID#quot;, #quot;KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;) ON DELETE CASCADE"
 
 "public.event_publication" {
   uuid id
@@ -489,6 +497,13 @@ erDiagram
   integer TOTAL_EXPERIENCE_MONTHS
   boolean HAS_AI_NORMALIZATION
   timestamp_with_time_zone UPDATED_AT
+  varchar_8_ PROVINCE_CODE FK
+  smallint BIRTH_YEAR
+  varchar_6_ GENDER
+  text__ LANGUAGE_CODES
+  text NAME_FOLDED
+  text EMAIL_NORMALIZED
+  text PHONE_NORMALIZED
 }
 "MAPPING.REMAP_RUNS" {
   bigint ID
@@ -594,6 +609,37 @@ erDiagram
   text NAME_FOLDED
   text ISSUER_RAW
   smallint YEAR
+}
+"CATALOG.PROVINCES" {
+  varchar_8_ CODE
+  text NAME
+  text NAME_FOLDED
+  boolean ACTIVE
+}
+"CATALOG.PROVINCE_ALIASES" {
+  text ALIAS_FOLDED
+  varchar_8_ PROVINCE_CODE FK
+  text ALIAS_NAME
+  varchar_8_ KIND
+}
+"SEARCH.EXPERIENCE_INDEX" {
+  uuid EXPERIENCE_ID
+  bigint CANDIDATE_ID FK
+  uuid GROUP_ID
+  text TITLE_FOLDED
+  text COMPANY_FOLDED
+  timestamp_with_time_zone UPDATED_AT
+}
+"SEARCH.SUGGESTIONS" {
+  bigint ID
+  varchar_8_ KIND FK
+  bigint ENTRY_ID FK
+  varchar_64_ CODE
+  text LABEL
+  text TEXT_FOLDED
+  text PARENT_NAME
+  integer CANDIDATE_COUNT
+  timestamp_with_time_zone UPDATED_AT
 }
 ```
 

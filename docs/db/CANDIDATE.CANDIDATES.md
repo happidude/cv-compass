@@ -8,7 +8,7 @@
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| ID | bigint |  | false | [INGESTION.DOCUMENTS](INGESTION.DOCUMENTS.md) [CANDIDATE.PROFILES](CANDIDATE.PROFILES.md) [SEARCH.CANDIDATE_INDEX](SEARCH.CANDIDATE_INDEX.md) |  | Khóa chính định danh ứng viên. |
+| ID | bigint |  | false | [INGESTION.DOCUMENTS](INGESTION.DOCUMENTS.md) [CANDIDATE.PROFILES](CANDIDATE.PROFILES.md) [SEARCH.CANDIDATE_INDEX](SEARCH.CANDIDATE_INDEX.md) [SEARCH.EXPERIENCE_INDEX](SEARCH.EXPERIENCE_INDEX.md) |  | Khóa chính định danh ứng viên. |
 | FULL_NAME | varchar(255) |  | true |  |  |  |
 | EMAIL | varchar(255) |  | true |  |  |  |
 | PHONE | varchar(50) |  | true |  |  |  |
@@ -37,6 +37,7 @@ erDiagram
 "INGESTION.DOCUMENTS" }o--o| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;)"
 "CANDIDATE.PROFILES" |o--|| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;)"
 "SEARCH.CANDIDATE_INDEX" |o--|| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;) ON DELETE CASCADE"
+"SEARCH.EXPERIENCE_INDEX" }o--|| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;) ON DELETE CASCADE"
 
 "CANDIDATE.CANDIDATES" {
   bigint ID
@@ -95,6 +96,21 @@ erDiagram
   varchar_64_ LOCATION_PROVINCE
   integer TOTAL_EXPERIENCE_MONTHS
   boolean HAS_AI_NORMALIZATION
+  timestamp_with_time_zone UPDATED_AT
+  varchar_8_ PROVINCE_CODE FK
+  smallint BIRTH_YEAR
+  varchar_6_ GENDER
+  text__ LANGUAGE_CODES
+  text NAME_FOLDED
+  text EMAIL_NORMALIZED
+  text PHONE_NORMALIZED
+}
+"SEARCH.EXPERIENCE_INDEX" {
+  uuid EXPERIENCE_ID
+  bigint CANDIDATE_ID FK
+  uuid GROUP_ID
+  text TITLE_FOLDED
+  text COMPANY_FOLDED
   timestamp_with_time_zone UPDATED_AT
 }
 ```
