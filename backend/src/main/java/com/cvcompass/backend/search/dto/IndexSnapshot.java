@@ -14,4 +14,11 @@ public record IndexSnapshot(
         List<String> scopeCodes,
         String province,
         int months,
-        boolean aiNormalization) {}
+        boolean aiNormalization,
+        String provinceCode,
+        Integer birthYear,
+        String gender,
+        List<String> languageCodes,
+        String nameFolded,
+        String emailNormalized,
+        String phoneNormalized) {}

@@ -94,42 +94,42 @@ class SearchV2SchemaMigrationIntegrationTests {
                     code);
         }
         jdbc.update(
-                "INSERT INTO \"CATALOG\".\"PROVINCES\" (\"CODE\",\"NAME\",\"NAME_FOLDED\") VALUES ('01','Synthetic province','synthetic province')");
+                "INSERT INTO \"CATALOG\".\"PROVINCES\" (\"CODE\",\"NAME\",\"NAME_FOLDED\") VALUES ('99','Synthetic province','synthetic province')");
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT \"ACTIVE\" FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='01'",
+                                "SELECT \"ACTIVE\" FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='99'",
                                 Boolean.class))
                 .isTrue();
         rejected(
                 "PK_PROVINCES",
-                "INSERT INTO \"CATALOG\".\"PROVINCES\" VALUES ('01','Other','other',true)");
+                "INSERT INTO \"CATALOG\".\"PROVINCES\" VALUES ('99','Other','other',true)");
         rejected(
                 "UQ_PROVINCES_NAME_FOLDED",
-                "INSERT INTO \"CATALOG\".\"PROVINCES\" VALUES ('02','Other','synthetic province',true)");
+                "INSERT INTO \"CATALOG\".\"PROVINCES\" VALUES ('98','Other','synthetic province',true)");
         for (String kind : List.of("NAME", "OLD_NAME", "ALIAS")) {
             jdbc.update(
-                    "INSERT INTO \"CATALOG\".\"PROVINCE_ALIASES\" VALUES (?,'01','Synthetic alias',?)",
+                    "INSERT INTO \"CATALOG\".\"PROVINCE_ALIASES\" VALUES (?,'99','Synthetic alias',?)",
                     "synthetic " + kind,
                     kind);
         }
         rejected(
                 "PK_PROVINCE_ALIASES",
-                "INSERT INTO \"CATALOG\".\"PROVINCE_ALIASES\" VALUES ('synthetic NAME','01','Other','ALIAS')");
+                "INSERT INTO \"CATALOG\".\"PROVINCE_ALIASES\" VALUES ('synthetic NAME','99','Other','ALIAS')");
         rejected(
                 "CK_PROVINCE_ALIASES_KIND",
-                "INSERT INTO \"CATALOG\".\"PROVINCE_ALIASES\" VALUES ('invalid','01','Synthetic','INVALID')");
+                "INSERT INTO \"CATALOG\".\"PROVINCE_ALIASES\" VALUES ('invalid','99','Synthetic','INVALID')");
         rejected(
                 "FK_PROVINCE_ALIASES_PROVINCE",
-                "INSERT INTO \"CATALOG\".\"PROVINCE_ALIASES\" VALUES ('missing','99','Synthetic','ALIAS')");
+                "INSERT INTO \"CATALOG\".\"PROVINCE_ALIASES\" VALUES ('missing','97','Synthetic','ALIAS')");
         rejected(
                 "FK_PROVINCE_ALIASES_PROVINCE",
-                "DELETE FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='01'");
+                "DELETE FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='99'");
         for (String column : List.of("NAME", "NAME_FOLDED", "ACTIVE")) {
             rejected(
                     column,
                     "UPDATE \"CATALOG\".\"PROVINCES\" SET \""
                             + column
-                            + "\"=NULL WHERE \"CODE\"='01'");
+                            + "\"=NULL WHERE \"CODE\"='99'");
         }
         for (String column : List.of("PROVINCE_CODE", "ALIAS_NAME", "KIND")) {
             rejected(
@@ -175,12 +175,12 @@ class SearchV2SchemaMigrationIntegrationTests {
         }
         rejected(
                 "FK_CANDIDATE_INDEX_PROVINCE",
-                "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"PROVINCE_CODE\"='99' WHERE \"CANDIDATE_ID\"=?",
+                "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"PROVINCE_CODE\"='97' WHERE \"CANDIDATE_ID\"=?",
                 candidate);
         jdbc.update(
-                "INSERT INTO \"CATALOG\".\"PROVINCES\" VALUES ('03','Synthetic filter','synthetic filter',true)");
+                "INSERT INTO \"CATALOG\".\"PROVINCES\" VALUES ('98','Synthetic filter','synthetic filter',true)");
         jdbc.update(
-                "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"PROVINCE_CODE\"='03',\"PHONE_NORMALIZED\"='001234',\"LANGUAGE_CODES\"=ARRAY['vi','en'],\"NAME_FOLDED\"='synthetic',\"EMAIL_NORMALIZED\"='synthetic@example.invalid' WHERE \"CANDIDATE_ID\"=?",
+                "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"PROVINCE_CODE\"='98',\"PHONE_NORMALIZED\"='001234',\"LANGUAGE_CODES\"=ARRAY['vi','en'],\"NAME_FOLDED\"='synthetic',\"EMAIL_NORMALIZED\"='synthetic@example.invalid' WHERE \"CANDIDATE_ID\"=?",
                 candidate);
         assertThat(
                         jdbc.queryForObject(
@@ -190,7 +190,7 @@ class SearchV2SchemaMigrationIntegrationTests {
                 .isEqualTo(2);
         rejected(
                 "FK_CANDIDATE_INDEX_PROVINCE",
-                "DELETE FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='03'");
+                "DELETE FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='98'");
         for (String column : CANDIDATE_COLUMNS) {
             jdbc.update(
                     "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \""

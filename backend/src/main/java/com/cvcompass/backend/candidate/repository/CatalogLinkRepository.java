@@ -81,14 +81,36 @@ public class CatalogLinkRepository {
         return jdbc
                 .query(
                         """
-                SELECT "FULL_NAME","LOCATION","SUMMARY" FROM "CANDIDATE"."PROFILES"
+                SELECT "FULL_NAME","LOCATION","SUMMARY","BASIC"->>'gender',
+                  "BASIC"->>'dateOfBirth',"EMAIL","PHONE" FROM "CANDIDATE"."PROFILES"
                 WHERE "CANDIDATE_ID"=? FOR UPDATE
                 """,
                         (rs, row) ->
-                                new IndexProfile(rs.getString(1), rs.getString(2), rs.getString(3)),
+                                new IndexProfile(
+                                        rs.getString(1),
+                                        rs.getString(2),
+                                        rs.getString(3),
+                                        rs.getString(4),
+                                        rs.getString(5),
+                                        rs.getString(6),
+                                        rs.getString(7)),
                         candidateId)
                 .stream()
                 .findFirst();
+    }
+
+    public Optional<List<String>> languageCodes(long candidateId) {
+        var rows =
+                jdbc.queryForList(
+                        """
+                SELECT DISTINCT "LANGUAGE_CODE" FROM "CANDIDATE"."LANGUAGES"
+                WHERE "CANDIDATE_ID"=? AND NOT "DELETED" ORDER BY "LANGUAGE_CODE"
+                """,
+                        String.class,
+                        candidateId);
+        return rows.isEmpty()
+                ? Optional.empty()
+                : Optional.of(rows.stream().filter(java.util.Objects::nonNull).toList());
     }
 
     // The caller rolls back its transaction or JDBC savepoint when this index write fails.

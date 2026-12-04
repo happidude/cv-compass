@@ -6,8 +6,10 @@ import com.cvcompass.backend.candidate.metrics.ExperienceMonths;
 import com.cvcompass.backend.catalog.api.CatalogLookup;
 import com.cvcompass.backend.catalog.api.CatalogText;
 import com.cvcompass.backend.mapping.api.Provinces;
+import com.cvcompass.backend.search.config.SearchClock;
 import com.cvcompass.backend.search.dto.IndexSnapshot;
 import com.cvcompass.backend.search.repository.SearchIndexRepository;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -22,16 +24,19 @@ public class SearchIndexer {
     private final CatalogLookup catalog;
     private final SearchIndexRepository repository;
     private final ExperienceMetrics experienceMetrics;
+    private final Clock clock;
 
     public SearchIndexer(
             CatalogLinks candidates,
             CatalogLookup catalog,
             SearchIndexRepository repository,
-            ExperienceMetrics experienceMetrics) {
+            ExperienceMetrics experienceMetrics,
+            SearchClock clock) {
         this.candidates = candidates;
         this.catalog = catalog;
         this.repository = repository;
         this.experienceMetrics = experienceMetrics;
+        this.clock = clock.clock();
     }
 
     @Transactional
@@ -141,7 +146,15 @@ public class SearchIndexer {
                         List.copyOf(scopes),
                         province,
                         months,
-                        ai));
+                        ai,
+                        repository.provinceCode(CatalogText.fold(province)),
+                        PersonFields.birthYear(profile.dateOfBirth(), clock),
+                        PersonFields.gender(profile.gender()),
+                        candidates.languageCodes(candidateId).orElse(null),
+                        PersonFields.nonEmpty(PersonFields.name(profile.fullName())),
+                        PersonFields.email(profile.email()),
+                        PersonFields.phone(profile.phone())));
+        repository.replaceExperiences(candidateId, candidates.experienceGroups(candidateId));
     }
 
     private static <T> void add(Set<T> values, T value) {
