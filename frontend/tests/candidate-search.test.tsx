@@ -46,6 +46,8 @@ function renderPage(url = "/search") {
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
   clients.push(client);
+  // D4a cases start after capability detection has resolved to 404.
+  client.setQueryData(["candidate-search-v2-options"], null);
   const router = createMemoryRouter(
     [
       { path: "/candidates", element: <CandidatesPage /> },

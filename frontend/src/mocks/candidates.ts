@@ -187,6 +187,10 @@ const notFound = () =>
     { status: 404 },
   );
 export const candidateHandlers = [
+  http.get(
+    `${base}/candidates/search/v2/options`,
+    () => new HttpResponse(null, { status: 404 }),
+  ),
   http.get(`${base}/candidates/search/options`, () =>
     HttpResponse.json(candidateSearchOptions),
   ),
