@@ -32,6 +32,7 @@ final class SearchV2Evidence {
                 new MapSqlParameterSource()
                         .addValue("titles", c.titles().ids().toArray(Long[]::new))
                         .addValue("companies", c.companies().ids().toArray(Long[]::new))
+                        .addValue("includeGroup", c.companies().includeGroup())
                         .addValue("domains", c.products().domains().toArray(String[]::new))
                         .addValue("groupScore", properties.getGroupScore())
                         .addValue("productThreshold", properties.getProductSimilarity())
@@ -73,6 +74,14 @@ final class SearchV2Evidence {
                                             + SearchV2Titles.EQUIVALENT
                                             + "))"
                                     : "e.\"TITLE_ID\"=chosen.\"ID\""));
+            branches.add(
+                    """
+                    SELECT e."CANDIDATE_ID",'TITLE','TITLE','ALIAS',1::numeric,chosen.entry_id::text,
+                      e."ID",NULL::bigint,'TITLE',e."DOCUMENT_ID",0,0
+                    FROM rows e JOIN catalog_names chosen
+                      ON chosen.kind='TITLE' AND chosen.folded=e."TITLE_FOLDED"
+                    WHERE e."TITLE_ID" IS NULL
+                    """);
         }
         if (!c.companies().ids().isEmpty()) {
             branches.add(
@@ -87,6 +96,17 @@ final class SearchV2Evidence {
                             + (c.companies().includeGroup()
                                     ? "(co.\"ID\"=chosen OR co.\"PARENT_ID\"=chosen)"
                                     : "co.\"ID\"=chosen"));
+            branches.add(
+                    """
+                    SELECT e."CANDIDATE_ID",'COMPANY','COMPANY',
+                      CASE WHEN chosen.entry_id=ANY(CAST(:companies AS bigint[])) THEN 'ALIAS' ELSE 'GROUP' END,
+                      CASE WHEN chosen.entry_id=ANY(CAST(:companies AS bigint[])) THEN 1 ELSE :groupScore END,
+                      CASE WHEN chosen.entry_id=ANY(CAST(:companies AS bigint[])) THEN chosen.entry_id ELSE chosen.parent_id END::text,
+                      e."ID",NULL::bigint,'COMPANY',e."DOCUMENT_ID",0,1
+                    FROM rows e JOIN catalog_names chosen
+                      ON chosen.kind='COMPANY' AND chosen.folded=e."COMPANY_FOLDED"
+                    WHERE e."COMPANY_ID" IS NULL
+                    """);
         }
         if (!c.products().text().isEmpty()) {
             p.addValue("productText", c.products().text().toArray(String[]::new))
@@ -139,7 +159,9 @@ final class SearchV2Evidence {
         }
         if (branches.isEmpty()) return Map.of();
         String sql =
-                "WITH page(candidate_id,group_id,singleton) AS (VALUES "
+                "WITH "
+                        + SearchV2Aliases.CTE
+                        + ", page(candidate_id,group_id,singleton) AS (VALUES "
                         + String.join(",", groups)
                         + "), "
                         + """

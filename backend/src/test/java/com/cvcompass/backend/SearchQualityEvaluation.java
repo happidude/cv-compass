@@ -24,7 +24,12 @@ final class SearchQualityEvaluation {
 
     record Average(double p10, double ndcg10, double recall30, double crossMatches) {}
 
-    static void measure(
+    record Measurement(
+            List<Average> core,
+            List<Average> all,
+            Map<String, List<SearchQualityMetrics.Scores>> byQuestion) {}
+
+    static Measurement measure(
             String engineName,
             SearchQualityFixtures.Dataset dataset,
             List<SearchQualityFixtures.Question> questions,
@@ -78,6 +83,55 @@ final class SearchQualityEvaluation {
                 questions.stream().filter(q -> q.criteria().d4aSupported()).count(),
                 coreRuns);
         report(engineName, "all", questions.size(), allRuns);
+        return new Measurement(List.copyOf(coreRuns), List.copyOf(allRuns), byQuestion);
+    }
+
+    static void assertV2Wins(
+            Measurement d4a, Measurement v2, List<SearchQualityFixtures.Question> questions) {
+        for (var question : questions) {
+            if (!question.criteria().d4aSupported()) continue;
+            double baseline = average(d4a.byQuestion().get(question.id())).ndcg10();
+            double actual = average(v2.byQuestion().get(question.id())).ndcg10();
+            if (actual < baseline) {
+                System.out.printf(
+                        Locale.ROOT,
+                        "SEARCH_QUALITY_CORE_REGRESSION id=%s d4a_ndcg10=%.9f v2_ndcg10=%.9f delta=%.9f%n",
+                        question.id(),
+                        baseline,
+                        actual,
+                        actual - baseline);
+            }
+        }
+        // Compare ten-run means on the same seeds, without a negative tolerance.
+        // ID tie ordering varies between seeds; min(v2) vs max(D4a) is unnecessarily stricter.
+        var softly = new org.assertj.core.api.SoftAssertions();
+        var metrics =
+                Map.<String, ToDoubleFunction<Average>>of(
+                        "p10",
+                        Average::p10,
+                        "ndcg10",
+                        Average::ndcg10,
+                        "recall30",
+                        Average::recall30);
+        for (String subset : List.of("core", "all")) {
+            var baseline = subset.equals("core") ? d4a.core() : d4a.all();
+            var actual = subset.equals("core") ? v2.core() : v2.all();
+            assertThat(baseline).hasSize(10);
+            assertThat(actual).hasSize(10);
+            for (var metric : metrics.entrySet()) {
+                double before =
+                        baseline.stream().mapToDouble(metric.getValue()).average().orElseThrow();
+                double after =
+                        actual.stream().mapToDouble(metric.getValue()).average().orElseThrow();
+                softly.assertThat(after)
+                        .as("%s %s ten-run mean >= D4a (margin=0)", subset, metric.getKey())
+                        .isGreaterThanOrEqualTo(before);
+            }
+            softly.assertThat(actual)
+                    .as("%s cross matches in every run", subset)
+                    .allSatisfy(run -> assertThat(run.crossMatches()).isZero());
+        }
+        softly.assertAll();
     }
 
     private static Average average(List<SearchQualityMetrics.Scores> scores) {

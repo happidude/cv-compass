@@ -136,6 +136,8 @@ Hai endpoint `POST /api/candidates/search/v2` và
 `POST /api/candidates/search/v2/suggest` yêu cầu session USER/ADMIN và CSRF như các
 POST hiện có. Cờ `cv.search.v2.enabled` mặc định false; tắt cờ trả **404**.
 Trước khi bật, chạy rebuild chỉ mục theo quy trình hiện có.
+Chi tiết bật/tắt, làm mới gợi ý, quay lại D4a và script đo:
+[Runbook Search v2](search-v2-runbook.md).
 
 ### Request tìm kiếm
 
@@ -215,9 +217,18 @@ từ vị trí làm việc; không biết tỉnh thì `province=null`.
 
 `matches` chỉ chứa tiêu chí vị trí đã nhập và có MATCH: TITLE, COMPANY, PRODUCT,
 DOMAIN, FREE_TEXT. Một lý do cho mỗi loại OR; mỗi chip freeText có lý do riêng.
-Kiểu khớp: TITLE EXACT/ALIAS/EQUIVALENT; COMPANY DIRECT/GROUP; PRODUCT và FREE_TEXT
-EXACT/FUZZY; DOMAIN EXACT (sản phẩm)/INDUSTRY (ngành công ty). ALIAS là tên gốc khớp
-bí danh DONE của đúng chức danh đã liên kết. `value` luôn là ID, mã hoặc chữ HR
+Kiểu khớp: TITLE EXACT/ALIAS/EQUIVALENT; COMPANY DIRECT/ALIAS/GROUP; PRODUCT và FREE_TEXT
+EXACT/FUZZY; DOMAIN EXACT (sản phẩm)/INDUSTRY (ngành công ty). Với chức danh đã liên kết,
+ALIAS là tên gốc khớp bí danh DONE của đúng chức danh. Khi TITLE_ID hoặc COMPANY_ID
+chưa liên kết (NULL), chữ đã fold trong EXPERIENCE_INDEX phải bằng tên chuẩn hoặc
+bí danh DONE đúng KIND của mục HR chọn: khớp này là ALIAS, điểm 1, hạng như EXACT.
+Không suy chức danh tương đương từ bí danh của một mục khác. Khi includeGroup=true,
+tên/bí danh DONE của công ty con trực tiếp cũng khớp GROUP với groupScore (mặc định 0,7).
+Không suy ngành công ty cho domain từ dòng chưa có COMPANY_ID. Dòng đã có ID dùng ID,
+không lấy chữ để thay một liên kết khác. Vẫn phải khớp trên cùng một vị trí; chữ khác
+không được bù bằng gần đúng. Seed dùng `=` trên chỉ mục chữ, với mảng tên/bí danh tra
+trước bằng CTE có tham số. Evidence ALIAS dùng field TITLE/COMPANY và tham chiếu đúng dòng.
+`value` luôn là ID, mã hoặc chữ HR
 nhập, không phải văn bản CV. Evidence chỉ có tham chiếu experienceId, productId,
 field (TITLE, COMPANY, PRODUCT_NAME, PRODUCT_DOMAIN, COMPANY_INDUSTRY), documentId
 của đúng dòng nguồn nếu có. Không trả đoạn trích; ngoài titleRaw/companyRaw của
@@ -234,7 +245,7 @@ theo cả nhóm vị trí. Truy vấn chỉ sản phẩm/domain không kéo mọ
 phẩm vào UNKNOWN: phải có neo chức danh/công ty/chữ tự do khớp thật.
 
 Điểm là trung bình các tiêu chí vị trí đã nhập (mỗi loại trọng số bằng nhau;
-mỗi chip freeText tính riêng): TITLE 1; COMPANY DIRECT 1, GROUP mặc định 0,7;
+mỗi chip freeText tính riêng): TITLE 1; COMPANY DIRECT/ALIAS 1, GROUP mặc định 0,7;
 PRODUCT/FREE_TEXT dùng word trigram cao nhất đạt ngưỡng mặc định 0,5; DOMAIN 1.
 UNKNOWN tính 0; bộ lọc không cộng điểm; chỉ lọc thì điểm 0. Domain có thể dùng
 ngành công ty chỉ với FMCG, FOOD_BEVERAGE, LOGISTICS, AGRICULTURE, MANUFACTURING,
