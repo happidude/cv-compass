@@ -27,6 +27,9 @@ class SearchV2PropertiesTests {
                     assertThat(properties.getSuggestSimilarity()).isEqualByComparingTo("0.3");
                     assertThat(properties.getSuggestionsRefreshCron()).isEqualTo("0 */15 * * * *");
                     assertThat(properties.getMaxChips()).isEqualTo(10);
+                    assertThat(properties.getParseMaxLength()).isEqualTo(300);
+                    assertThat(properties.getParseMaxPhrases()).isEqualTo(1000);
+                    assertThat(properties.getPersonMaxLength()).isEqualTo(100);
                     assertThat(properties.getDefaultLimit()).isEqualTo(30);
                     assertThat(properties.getMaxLimit()).isEqualTo(50);
                     assertThat(properties.getProductSimilarity()).isEqualByComparingTo("0.5");
@@ -82,6 +85,12 @@ class SearchV2PropertiesTests {
         for (String property :
                 new String[] {
                     "max-chips=0",
+                    "parse-max-length=0",
+                    "parse-max-length=301",
+                    "parse-max-phrases=0",
+                    "parse-max-phrases=2001",
+                    "person-max-length=0",
+                    "person-max-length=101",
                     "default-limit=0",
                     "default-limit=51",
                     "max-limit=0",

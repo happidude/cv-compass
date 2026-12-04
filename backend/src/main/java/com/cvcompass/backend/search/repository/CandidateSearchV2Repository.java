@@ -26,13 +26,12 @@ public class CandidateSearchV2Repository {
     private static final String EQUIVALENT =
             """
             SELECT actual."ID" FROM "CATALOG"."ENTRIES" actual
-            WHERE actual."KIND"='TITLE' AND actual."SENIORITY_CODE"<>'OTHER'
-              AND EXISTS (SELECT 1 FROM "CATALOG"."ENTRIES" chosen
+            WHERE EXISTS (SELECT 1 FROM "CATALOG"."ENTRIES" chosen
                 WHERE chosen."ID"=ANY(CAST(:titles AS bigint[]))
-                  AND chosen."SENIORITY_CODE"=actual."SENIORITY_CODE"
-                  AND array_remove(chosen."FUNCTION_CODES",'OTHER')
-                    && array_remove(actual."FUNCTION_CODES",'OTHER'))
-            """;
+                  AND
+            """
+                    + SearchV2Titles.EQUIVALENT
+                    + ")";
 
     public CandidateSearchV2Repository(JdbcTemplate jdbc) {
         this.jdbc = new NamedParameterJdbcTemplate(jdbc);

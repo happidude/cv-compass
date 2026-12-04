@@ -38,6 +38,29 @@ class SuggestionsDisabledIntegrationTests extends CandidateSearchTestSupport {
     }
 
     @Test
+    void disabledInputEndpointsReturn404() throws Exception {
+        login();
+        for (String endpoint : java.util.List.of("parse", "person")) {
+            var response =
+                    client.send(
+                            session.request(
+                                            URI.create(
+                                                    "http://localhost:"
+                                                            + port
+                                                            + "/api/candidates/search/v2/"
+                                                            + endpoint))
+                                    .header("Content-Type", "application/json")
+                                    .POST(
+                                            HttpRequest.BodyPublishers.ofString(
+                                                    "{\"text\":\"synthetic\"}"))
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(404);
+        }
+        assertThat(get("/api/candidates/search/v2/options").statusCode()).isEqualTo(404);
+    }
+
+    @Test
     void disabledEndpointReturns404WithAuthenticatedCsrfRequest() throws Exception {
         login();
         var response =

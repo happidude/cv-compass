@@ -272,6 +272,112 @@ thay đổi dữ liệu/chỉ mục/cấu hình giữa các trang có thể đ�
 TITLE/COMPANY có id catalog; DOMAIN có code; PRODUCT dùng label làm chip chữ.
 Số ứng viên là số tính sẵn khi refresh gợi ý, có thể chậm hơn dữ liệu nguồn.
 
+### Phân tích câu (S4)
+
+`POST /api/candidates/search/v2/parse` nhận `{"text":"Giám đốc Kinh doanh - Masan - Omachi"}`.
+Trim trước khi kiểm tra độ dài 1–300 ký tự Unicode (cấu hình
+`cv.search.v2.parse-max-length`). Không tự chạy tìm kiếm.
+
+```json
+{
+  "chips": [
+    {"type":"TITLE","kind":"TITLE","id":11,"label":"Giám đốc Kinh doanh"},
+    {"type":"COMPANY","kind":"COMPANY","id":22,"label":"Masan"},
+    {"type":"PRODUCT","kind":"PRODUCT","label":"Omachi"}
+  ],
+  "truncated": false
+}
+```
+
+Ví dụ dùng danh mục tự bịa. Backend tách đoạn theo `,`, `|` và chỉ tách theo `-`
+khi có khoảng trắng ít nhất một bên (` - `, ` -`, `- `); giữ nguyên `Coca-Cola`,
+`Bà Rịa-Vũng Tàu`. Mỗi cụm có hai dạng tra cứu: fold token nguyên vẹn và fold
+sau khi cắt chỉ các dấu `.,;:()[]"'!?…` ở đầu/cuối mỗi token; nếu cắt hết token
+thì giữ dạng nguyên vẹn. Ưu tiên dạng nguyên vẹn khi cả hai dạng cùng khớp,
+giữ vị trí token trong chuỗi gốc. Một SQL tra tất cả dạng của các cụm liên tiếp
+tối đa sáu từ bằng `TEXT_FOLDED =`, giữ mọi token kể cả dạng fold trùng từ nối;
+chọn cụm dài nhất trước và loại phần chồng lấn, trả chip theo thứ tự xuất hiện.
+Sau khi chọn cụm, chỉ bỏ token có dạng fold `tai`, `o`, `tung`, `lam`, `at`, `in`
+nếu token đó không thuộc cụm đã khớp. Token `tai`/`o` bị bỏ ưu tiên COMPANY
+cho cụm khớp hoặc khoảng chưa khớp ngay sau nó (nếu có lựa chọn COMPANY).
+
+Cùng cụm khớp nhiều loại/ID trả `{"type":"AMBIGUOUS","text":"…","options":[…]}`;
+mỗi lựa chọn có `kind`, `id` hoặc `code` nếu có, và `label`. Khoảng chưa khớp
+trả `{"type":"SUGGEST","text":"massan","candidates":[…]}` khi similarity đạt
+`suggest-similarity`; không đủ ngưỡng trả `{"type":"FREE_TEXT","text":"…"}`.
+Khoảng chưa khớp bị cắt tại mỗi token nối bị bỏ, không ghép qua token đó;
+text chip giữ đúng chuỗi gốc của khoảng, gồm dấu câu và khoảng trắng bên trong.
+Đầu vào similarity cắt cùng tập dấu ở đầu/cuối khoảng trước khi fold;
+nếu cắt hết thì giữ nguyên, text chip vẫn giữ chuỗi gốc.
+Ngưỡng trigram chỉ được đặt một lần trong transaction parse khi cần gợi ý.
+
+Tối đa `max-chips` chip; bỏ phần sau và báo `truncated=true` khi còn nội dung.
+`parse-max-phrases` mặc định 1000, miền 1–2000; vượt giới hạn sinh cụm trả 400
+field `text` trước khi truy vấn. `parse-max-length` có miền cấu hình 1–300.
+Biến môi trường tương ứng: `CV_SEARCH_V2_PARSE_MAX_LENGTH`,
+`CV_SEARCH_V2_PARSE_MAX_PHRASES`.
+
+### Tìm chính xác theo thông tin cá nhân (S4)
+
+`POST /api/candidates/search/v2/person` nhận body JSON, ví dụ dữ liệu tự bịa:
+
+```json
+{"text":"0909.123.456","mode":"PHONE"}
+```
+
+`text` được trim, dài 1–100 ký tự Unicode; giới hạn cấu hình
+`cv.search.v2.person-max-length` (miền 1–100), biến môi trường
+`CV_SEARCH_V2_PERSON_MAX_LENGTH`. `mode` tùy chọn, nhận EMAIL, PHONE hoặc NAME.
+Nếu bỏ qua/null: có `@` chọn EMAIL; sau khi bỏ khoảng trắng, dấu chấm, gạch,
+ngoặc và tiền tố `+84`, chuỗi có 9–15 chữ số chọn PHONE; còn lại chọn NAME.
+Chế độ được chỉ định luôn ưu tiên hơn nhận dạng tự động. PHONE ép chế độ nhưng
+giá trị không hợp lệ trả 400 field `text`.
+
+Email chuẩn hóa bằng `PersonFields.email`; điện thoại bằng `PersonFields.phone`;
+tên dùng `CatalogText.fold`. `0909.123.456` và `+84 909 123 456` cùng tra giá trị
+`0909123456`. Tên có dấu/không dấu, email hoa/thường khớp cùng giá trị chuẩn hóa.
+Truy vấn dùng `=` trên NAME_FOLDED/EMAIL_NORMALIZED/PHONE_NORMALIZED tương ứng
+của `SEARCH.CANDIDATE_INDEX`, không khớp tiền tố hoặc xếp hạng.
+
+```json
+{
+  "mode":"PHONE",
+  "content":[{"id":123,"fullName":"Hồ sơ tổng hợp minh họa","bestTitle":null,"bestCompany":null}]
+}
+```
+
+Tên hiển thị lấy `PROFILES.FULL_NAME` như D4a/S3. `bestTitle`/`bestCompany` lấy
+tên catalog qua CURRENT_TITLE_ID/CURRENT_COMPANY_ID của hồ sơ; không có thì null.
+Kết quả sắp theo candidateId giảm dần, tối đa `cv.search.v2.max-limit` (mặc định
+50); không có phân trang hoặc điểm. Không gộp các hồ sơ trùng tên/email/SĐT.
+Không có kết quả trả `content:[]`. Không đưa giá trị cá nhân vào log.
+
+### Danh mục bộ lọc (S4)
+
+`GET /api/candidates/search/v2/options` trả:
+
+```json
+{
+  "provinces":[{"code":"79","name":"Thành phố Hồ Chí Minh"}],
+  "provinceAliases":[{"alias":"Bình Dương","code":"79"},{"alias":"TPHCM","code":"79"}],
+  "languages":[{"code":"en","label":"en"}],
+  "domains":[{"code":"FMCG","label":"Hàng tiêu dùng nhanh"}]
+}
+```
+
+Ví dụ rút gọn; danh sách tỉnh đầy đủ có 34 tỉnh ACTIVE, sắp theo tên bằng
+collation tiếng Việt. Bí danh lấy NAME/OLD_NAME/ALIAS của tỉnh ACTIVE; UI fold
+`alias` khi tìm tên cũ hoặc `tphcm`. Domain lấy TAXONOMY DOMAIN ACTIVE, bỏ OTHER.
+
+Khảo sát nguồn catalog và tài nguyên danh mục hiện có không thấy danh mục
+ngôn ngữ dùng chung. Vì vậy languages lấy mã distinct không null từ
+`SEARCH.CANDIDATE_INDEX.LANGUAGE_CODES`, sắp theo mã; label dùng chính mã nguồn,
+không tự tạo bản dịch hoặc thêm ngôn ngữ chưa có trong dữ liệu. Danh sách có thể
+rỗng khi chỉ mục chưa có mã ngôn ngữ.
+
+Các endpoint S4 yêu cầu session/quyền và CSRF cho POST như endpoint v2 hiện có;
+cờ `cv.search.v2.enabled=false` thì endpoint không đăng ký (404 khi đã xác thực).
+
 ### Lỗi v2
 
 | Trường hợp | HTTP / nội dung |
@@ -279,6 +385,9 @@ Số ứng viên là số tính sẵn khi refresh gợi ý, có thể chậm hơ
 | Sai kiểu, field lạ, thiếu mọi điều kiện, ID sai/không tồn tại/khác loại, mã không hợp lệ, giới hạn sai | 400 `VALIDATION_ERROR`, `details[].field` chỉ đường dẫn như `position.titles.ids[0]`, `filters.birthYear` hoặc `limit` |
 | Cursor sai định dạng, vượt miền hoặc thuộc truy vấn khác | 400 `VALIDATION_ERROR`, field `cursor` |
 | Gợi ý thiếu/sai text, text quá dài, kinds sai | 400 `VALIDATION_ERROR`, field `text` hoặc `kinds` |
+| Parse thiếu/sai text, text rỗng/quá dài, vượt số cụm sinh ra | 400 `VALIDATION_ERROR`, field `text` |
+| Person thiếu/sai text, text rỗng/quá dài, PHONE không hợp lệ | 400 `VALIDATION_ERROR`, field `text` |
+| Person mode sai kiểu hoặc ngoài EMAIL/PHONE/NAME | 400 `VALIDATION_ERROR`, field `mode` |
 | Cờ v2 tắt | 404 |
 
 Không đưa câu tìm kiếm hoặc các bộ lọc cá nhân vào URL/log.

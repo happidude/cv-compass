@@ -48,6 +48,19 @@ class SearchV2EvidenceTests {
     }
 
     @Test
+    void equivalentTitlesUseTheSharedCatalogPredicateInOnePageQuery() {
+        var request =
+                CandidateSearchV2Request.from(
+                        json.readTree("{\"position\":{\"titles\":{\"ids\":[1]}}}"));
+        evidence.matches(request, properties, List.of(hit(11, false), hit(12, false)));
+        var sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc)
+                .query(sql.capture(), any(SqlParameterSource.class), any(RowCallbackHandler.class));
+        verifyNoMoreInteractions(jdbc);
+        assertThat(sql.getValue()).contains(SearchV2Titles.EQUIVALENT);
+    }
+
+    @Test
     void emptyPagesAndFilterOnlySearchesDoNotQueryEvidence() {
         var position =
                 CandidateSearchV2Request.from(

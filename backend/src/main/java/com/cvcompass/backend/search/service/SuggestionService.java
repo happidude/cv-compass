@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SuggestionService {
     private static final Logger LOG = LoggerFactory.getLogger(SuggestionService.class);
-    private static final List<String> KINDS = List.of("TITLE", "COMPANY", "PRODUCT", "DOMAIN");
+    static final List<String> KINDS = List.of("TITLE", "COMPANY", "PRODUCT", "DOMAIN");
     private final SuggestionRepository repository;
     private final SearchV2Properties properties;
 
@@ -49,6 +49,14 @@ public class SuggestionService {
                             properties.getSuggestSimilarity()));
         }
         return List.copyOf(result);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<Suggestion> similar(String text) {
+        String folded = CatalogText.fold(text);
+        if (folded.length() < properties.getSuggestMinLength()) return List.of();
+        return repository.similar(
+                folded, KINDS, properties.getSuggestLimit(), properties.getSuggestSimilarity());
     }
 
     public boolean refresh() {

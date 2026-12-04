@@ -24,6 +24,18 @@ public class SearchV2Properties {
     private int maxChips = 10;
 
     @Min(1)
+    @Max(300)
+    private int parseMaxLength = 300;
+
+    @Min(1)
+    @Max(2000)
+    private int parseMaxPhrases = 1000;
+
+    @Min(1)
+    @Max(100)
+    private int personMaxLength = 100;
+
+    @Min(1)
     @Max(50)
     private int defaultLimit = 30;
 
