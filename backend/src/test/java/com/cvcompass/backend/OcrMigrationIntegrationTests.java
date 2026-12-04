@@ -42,7 +42,7 @@ class OcrMigrationIntegrationTests {
                             document,
                             job);
             Flyway finalFlyway = Flyway.configure().dataSource(source).load();
-            assertThat(finalFlyway.migrate().migrationsExecuted).isEqualTo(14);
+            assertThat(finalFlyway.migrate().migrationsExecuted).isEqualTo(15);
             finalFlyway.validate();
             assertThat(
                             jdbc.queryForMap(
