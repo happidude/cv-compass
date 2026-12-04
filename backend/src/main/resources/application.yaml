@@ -87,6 +87,12 @@ cv:
   search:
     v2:
       enabled: ${CV_SEARCH_V2_ENABLED:false}
+      max-chips: ${CV_SEARCH_V2_MAX_CHIPS:10}
+      default-limit: ${CV_SEARCH_V2_DEFAULT_LIMIT:30}
+      max-limit: ${CV_SEARCH_V2_MAX_LIMIT:50}
+      product-similarity: ${CV_SEARCH_V2_PRODUCT_SIMILARITY:0.5}
+      free-text-similarity: ${CV_SEARCH_V2_FREE_TEXT_SIMILARITY:0.5}
+      group-score: ${CV_SEARCH_V2_GROUP_SCORE:0.7}
       suggest-limit: ${CV_SEARCH_V2_SUGGEST_LIMIT:8}
       suggest-min-length: ${CV_SEARCH_V2_SUGGEST_MIN_LENGTH:2}
       suggest-similarity: ${CV_SEARCH_V2_SUGGEST_SIMILARITY:0.3}

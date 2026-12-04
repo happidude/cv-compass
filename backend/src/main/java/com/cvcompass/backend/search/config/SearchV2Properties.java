@@ -1,5 +1,6 @@
 package com.cvcompass.backend.search.config;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -18,6 +19,37 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("cv.search.v2")
 public class SearchV2Properties {
     private boolean enabled = false;
+
+    @Min(1)
+    private int maxChips = 10;
+
+    @Min(1)
+    @Max(50)
+    private int defaultLimit = 30;
+
+    @Min(1)
+    @Max(50)
+    private int maxLimit = 50;
+
+    @NotNull
+    @DecimalMin(value = "0", inclusive = false)
+    @DecimalMax("1")
+    private BigDecimal productSimilarity = new BigDecimal("0.5");
+
+    @NotNull
+    @DecimalMin(value = "0", inclusive = false)
+    @DecimalMax("1")
+    private BigDecimal freeTextSimilarity = new BigDecimal("0.5");
+
+    @NotNull
+    @DecimalMin(value = "0", inclusive = false)
+    @DecimalMax("1")
+    private BigDecimal groupScore = new BigDecimal("0.7");
+
+    @AssertTrue(message = "defaultLimit must not exceed maxLimit")
+    public boolean isLimitRangeValid() {
+        return defaultLimit <= maxLimit;
+    }
 
     @Min(1)
     @Max(50)

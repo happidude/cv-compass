@@ -55,4 +55,23 @@ class SuggestionsDisabledIntegrationTests extends CandidateSearchTestSupport {
                         HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(404);
     }
+
+    @Test
+    void disabledSearchReturns404WithAuthenticatedCsrfRequest() throws Exception {
+        login();
+        var response =
+                client.send(
+                        session.request(
+                                        URI.create(
+                                                "http://localhost:"
+                                                        + port
+                                                        + "/api/candidates/search/v2"))
+                                .header("Content-Type", "application/json")
+                                .POST(
+                                        HttpRequest.BodyPublishers.ofString(
+                                                "{\"filters\":{\"gender\":\"MALE\"}}"))
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(404);
+    }
 }
