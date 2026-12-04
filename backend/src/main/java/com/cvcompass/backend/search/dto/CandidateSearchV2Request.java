@@ -5,7 +5,12 @@ import java.util.ArrayList;
 import java.util.List;
 import tools.jackson.databind.JsonNode;
 
-public record CandidateSearchV2Request(Position position, Filters filters, Integer limit) {
+public record CandidateSearchV2Request(
+        Position position, Filters filters, Integer limit, String cursor) {
+    public CandidateSearchV2Request(Position position, Filters filters, Integer limit) {
+        this(position, filters, limit, null);
+    }
+
     public record Titles(List<Long> ids, boolean equivalent) {}
 
     public record Companies(List<Long> ids, boolean includeGroup) {}
@@ -40,7 +45,7 @@ public record CandidateSearchV2Request(Position position, Filters filters, Integ
     }
 
     public static CandidateSearchV2Request from(JsonNode body) {
-        object(body, "", "position", "filters", "limit");
+        object(body, "", "position", "filters", "limit", "cursor");
         var p = body.path("position");
         object(p, "position", "titles", "companies", "products", "freeText");
         var t = p.path("titles");
@@ -74,7 +79,8 @@ public record CandidateSearchV2Request(Position position, Filters filters, Integ
                                         integer(y.path("to"), "filters.birthYear.to")),
                         string(f.path("gender"), "filters.gender"),
                         strings(f.path("languages"), "filters.languages", false)),
-                integer(body.path("limit"), "limit"));
+                integer(body.path("limit"), "limit"),
+                string(body.path("cursor"), "cursor"));
     }
 
     private static boolean absent(JsonNode node) {

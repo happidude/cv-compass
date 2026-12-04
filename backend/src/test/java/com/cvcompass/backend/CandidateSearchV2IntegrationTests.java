@@ -133,7 +133,9 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         assertThat(rows.get(0).path("id").asLong()).isEqualTo(direct);
         assertThat(rows.get(1).path("id").asLong()).isEqualTo(indirect);
         assertThat(rows.get(1).path("score").asDouble()).isEqualTo(0.7);
-        assertThat(rows.get(1).path("companyMatch").asString()).isEqualTo("GROUP");
+        assertThat(match(rows.get(1), "COMPANY").path("kind").asString()).isEqualTo("GROUP");
+        assertThat(match(rows.get(1), "COMPANY").path("score").asDouble()).isEqualTo(0.7);
+        assertThat(match(rows.get(0), "COMPANY").path("kind").asString()).isEqualTo("DIRECT");
         assertThat(
                         resultIds(
                                 query(
@@ -171,6 +173,9 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         }
         product(candidate, first, "omachi", "FMCG", false);
         product(candidate, second, "other product", "LOGISTICS", false);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd SET \"DOCUMENT_ID\"=e.\"DOCUMENT_ID\" FROM \"CANDIDATE\".\"EXPERIENCES\" e WHERE e.\"ID\"=pd.\"EXPERIENCE_ID\" AND e.\"CANDIDATE_ID\"=?",
+                candidate);
         indexer.rebuild(candidate);
         assertThat(
                         jdbc.queryForList(
@@ -179,6 +184,9 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
                                 UUID.class,
                                 candidate))
                 .hasSize(1);
+        var productOnly = query(titles(role) + ",\"products\":{\"text\":[\"omachi\"]}", "");
+        assertThat(result(productOnly, candidate).path("bestExperience").path("id").asString())
+                .isEqualTo(first.toString());
         var result =
                 query(
                         titles(role)
@@ -187,7 +195,44 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         assertThat(resultIds(result)).containsExactly(candidate);
         assertThat(result.path("content").get(0).path("score").asDouble()).isEqualTo(1.0);
         assertThat(result.path("content").get(0).path("bestExperience").path("id").asString())
-                .isIn(first.toString(), second.toString());
+                .isEqualTo(
+                        List.of(first.toString(), second.toString()).stream()
+                                .sorted()
+                                .findFirst()
+                                .orElseThrow());
+        var titleEvidence = match(result.path("content").get(0), "TITLE").path("evidence");
+        assertThat(titleEvidence.path("documentId").asLong()).isPositive();
+        assertThat(
+                        result.path("content")
+                                .get(0)
+                                .path("bestExperience")
+                                .path("startDate")
+                                .asString())
+                .isEqualTo("2020-01-01");
+        assertThat(result.path("content").get(0).path("bestExperience").path("endDate").asString())
+                .isEqualTo("2021-01-01");
+        assertThat(
+                        match(result.path("content").get(0), "PRODUCT")
+                                .path("evidence")
+                                .path("documentId")
+                                .asLong())
+                .isEqualTo(
+                        jdbc.queryForObject(
+                                "SELECT \"DOCUMENT_ID\" FROM \"CANDIDATE\".\"EXPERIENCES\" WHERE \"ID\"=?",
+                                Long.class,
+                                first));
+        assertThat(
+                        match(result.path("content").get(0), "PRODUCT")
+                                .path("evidence")
+                                .path("experienceId")
+                                .asString())
+                .isEqualTo(first.toString());
+        assertThat(
+                        match(result.path("content").get(0), "DOMAIN")
+                                .path("evidence")
+                                .path("experienceId")
+                                .asString())
+                .isEqualTo(second.toString());
         UUID representative =
                 jdbc.queryForList(
                                 "SELECT DISTINCT \"GROUP_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
@@ -367,7 +412,7 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
                 "DELETE FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"EXPERIENCE_ID\"=?", active);
         var result = query(titles(role), "").path("content").get(0);
         assertThat(result.path("id").asLong()).isEqualTo(candidate);
-        assertThat(result.path("groupId").asString()).isEqualTo(active.toString());
+        assertThat(bestGroup(result)).isEqualTo(active);
         assertThat(result.path("bestExperience").path("id").asString())
                 .isEqualTo(active.toString());
     }
@@ -456,8 +501,7 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
                                 UUID.class,
                                 id)
                         .getFirst();
-        assertThat(query(titles(role), "").path("content").get(0).path("groupId").asString())
-                .isEqualTo(expected.toString());
+        assertThat(bestGroup(query(titles(role), "").path("content").get(0))).isEqualTo(expected);
     }
 
     @Test
@@ -629,6 +673,485 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         explain(
                 "{\"position\":{\"products\":{\"text\":[\"explainproduct\"]}}}",
                 "IX_EXPERIENCE_PRODUCTS_NAME_TRGM");
+        explain(
+                "{\"position\":{\"products\":{\"domains\":[\"FMCG\"]}}}",
+                "IX_EXPERIENCE_PRODUCTS_DOMAIN");
+    }
+
+    @Test
+    void unknownListsOnlyRequestedMissingCriteriaInContractOrder() throws Exception {
+        long role = title(unique("S3b unknown"));
+        long candidate = profile();
+        experience(candidate, null, role);
+        indexer.rebuild(candidate);
+        String filters =
+                "\"provinces\":[\"01\"],\"birthYear\":{\"to\":2000},\"gender\":\"MALE\",\"languages\":[\"en\"]";
+        var row =
+                query(
+                                titles(role)
+                                        + ",\"products\":{\"text\":[\"missing\"],\"domains\":[\"FMCG\"]}",
+                                filters)
+                        .path("content")
+                        .get(0);
+        assertThat(strings(row.path("unknown")))
+                .containsExactly(
+                        "PRODUCT", "DOMAIN", "PROVINCE", "BIRTH_YEAR", "GENDER", "LANGUAGES");
+        assertThat(row.path("group").asString()).isEqualTo("UNKNOWN");
+        assertThat(row.path("province").isNull()).isTrue();
+        assertThat(row.path("matches").size()).isEqualTo(1);
+        for (String criterion :
+                List.of("PRODUCT", "DOMAIN", "PROVINCE", "BIRTH_YEAR", "GENDER", "LANGUAGES")) {
+            String position = titles(role);
+            String filter = "";
+            switch (criterion) {
+                case "PRODUCT" -> position += ",\"products\":{\"text\":[\"missing\"]}";
+                case "DOMAIN" -> position += ",\"products\":{\"domains\":[\"FMCG\"]}";
+                case "PROVINCE" -> filter = "\"provinces\":[\"01\"]";
+                case "BIRTH_YEAR" -> filter = "\"birthYear\":{\"to\":2000}";
+                case "GENDER" -> filter = "\"gender\":\"MALE\"";
+                case "LANGUAGES" -> filter = "\"languages\":[\"en\"]";
+            }
+            var missing = query(position, filter).path("content").get(0);
+            assertThat(strings(missing.path("unknown"))).containsExactly(criterion);
+            assertThat(missing.path("group").asString()).isEqualTo("UNKNOWN");
+        }
+        assertThat(strings(query(titles(role), "").path("content").get(0).path("unknown")))
+                .isEmpty();
+    }
+
+    @Test
+    void referencesScoresCatalogNamesProvinceAndAiLinkStatusAreSafe() throws Exception {
+        long role = title(unique("S3b safe response"));
+        long parent = company(unique("S3b parent"), null, "USER");
+        long company = company(unique("S3b company"), parent, "USER");
+        long candidate = profile();
+        UUID experience = experience(candidate, company, role);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"NORMALIZATION_ORIGIN\"='AI',\"STATE\"='UNVERIFIED',\"DESCRIPTION_RAW\"='PRIVATE_DESCRIPTION_SENTINEL',\"DATA\"='{\"private\":\"PRIVATE_DATA_SENTINEL\"}' WHERE \"ID\"=?",
+                experience);
+        product(candidate, experience, "PRIVATE_PRODUCT_SENTINEL", "FMCG", false);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" SET \"NAME_FOLDED\"='omachi',\"EVIDENCE\"='{\"private\":\"PRIVATE_EVIDENCE_SENTINEL\"}' WHERE \"EXPERIENCE_ID\"=?",
+                experience);
+        indexer.rebuild(candidate);
+        jdbc.update(
+                "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"PROVINCE_CODE\"='01' WHERE \"CANDIDATE_ID\"=?",
+                candidate);
+        String position =
+                titles(role)
+                        + ",\"companies\":{\"ids\":["
+                        + parent
+                        + "]},\"products\":{\"text\":[\"omachi\"],\"domains\":[\"FMCG\"]},\"freeText\":[\"omachi\"]";
+        var page = query(position, "");
+        var row = page.path("content").get(0);
+        assertThat(row.path("aiSuggested").asBoolean()).isTrue();
+        assertThat(row.path("province").path("source").asString()).isEqualTo("CURRENT_ADDRESS");
+        assertThat(row.path("province").path("name").asString()).isEqualTo("Hà Nội");
+        assertThat(row.path("bestExperience").path("companyName").asString())
+                .isEqualTo(
+                        jdbc.queryForObject(
+                                "SELECT \"NAME\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"ID\"=?",
+                                String.class,
+                                company));
+        assertThat(row.path("bestExperience").path("parentCompanyName").isNull()).isFalse();
+        assertThat(row.path("bestExperience").path("titleName").isNull()).isFalse();
+        for (String criterion : List.of("TITLE", "COMPANY", "PRODUCT", "DOMAIN", "FREE_TEXT")) {
+            var reason = match(row, criterion);
+            assertThat(reason.path("evidence").path("experienceId").asString())
+                    .isEqualTo(experience.toString());
+            assertThat(reason.path("evidence").path("documentId").isNull()).isTrue();
+            assertThat(reason.path("score").asDouble())
+                    .isEqualTo(criterion.equals("COMPANY") ? 0.7 : 1.0);
+        }
+        assertThat(match(row, "PRODUCT").path("value").asString()).isEqualTo("omachi");
+        assertThat(match(row, "TITLE").path("kind").asString()).isEqualTo("EXACT");
+        assertThat(match(row, "TITLE").path("value").asLong()).isEqualTo(role);
+        assertThat(match(row, "TITLE").path("evidence").path("field").asString())
+                .isEqualTo("TITLE");
+        assertThat(match(row, "COMPANY").path("value").asLong()).isEqualTo(parent);
+        assertThat(match(row, "COMPANY").path("evidence").path("field").asString())
+                .isEqualTo("COMPANY");
+        assertThat(match(row, "PRODUCT").path("kind").asString()).isEqualTo("EXACT");
+        assertThat(match(row, "DOMAIN").path("kind").asString()).isEqualTo("EXACT");
+        assertThat(match(row, "FREE_TEXT").path("kind").asString()).isEqualTo("EXACT");
+        assertThat(match(row, "FREE_TEXT").path("value").asString()).isEqualTo("omachi");
+        assertThat(match(row, "PRODUCT").path("evidence").path("productId").asLong()).isPositive();
+        assertThat(match(row, "DOMAIN").path("evidence").path("field").asString())
+                .isEqualTo("PRODUCT_DOMAIN");
+        assertThat(page.toString())
+                .doesNotContain(
+                        "PRIVATE_DESCRIPTION_SENTINEL",
+                        "PRIVATE_DATA_SENTINEL",
+                        "PRIVATE_PRODUCT_SENTINEL",
+                        "PRIVATE_EVIDENCE_SENTINEL");
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"STATE\"='CONFIRMED' WHERE \"ID\"=?",
+                experience);
+        assertThat(query(position, "").path("content").get(0).path("aiSuggested").asBoolean())
+                .isFalse();
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"STATE\"='UNVERIFIED' WHERE \"ID\"=?",
+                experience);
+        for (String origin : List.of("USER", "")) {
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"NORMALIZATION_ORIGIN\"=? WHERE \"ID\"=?",
+                    origin.isEmpty() ? null : origin,
+                    experience);
+            assertThat(query(position, "").path("content").get(0).path("aiSuggested").asBoolean())
+                    .isFalse();
+        }
+    }
+
+    @Test
+    void aliasEquivalentFuzzyAndIndustryReasonsUseTheirActualEvidence() throws Exception {
+        long chosen = mappedTitle("IT", "DIRECTOR");
+        long equivalent = mappedTitle("IT", "DIRECTOR");
+        long company = company(unique("S3b industry"), null, "USER");
+        jdbc.update(
+                "UPDATE \"CATALOG\".\"ENTRIES\" SET \"INDUSTRY_CODE\"='FMCG' WHERE \"ID\"=?",
+                company);
+        long candidate = profile();
+        UUID row = experience(candidate, company, chosen);
+        String alias = unique("Synthetic alias");
+        alias("TITLE", alias, chosen, "DONE");
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"TITLE_RAW\"=? WHERE \"ID\"=?",
+                alias,
+                row);
+        product(candidate, row, "omachi noodles", null, false);
+        indexer.rebuild(candidate);
+        String products = ",\"products\":{\"text\":[\"omach\"],\"domains\":[\"FMCG\"]}";
+        var result = query(titles(chosen) + products, "").path("content").get(0);
+        assertThat(match(result, "TITLE").path("kind").asString()).isEqualTo("ALIAS");
+        var fuzzy = match(result, "PRODUCT");
+        assertThat(fuzzy.path("kind").asString()).isEqualTo("FUZZY");
+        double expected =
+                jdbc.queryForObject(
+                        "SELECT word_similarity('omach','omachi noodles')", Double.class);
+        assertThat(fuzzy.path("score").asDouble())
+                .isCloseTo(expected, org.assertj.core.data.Offset.offset(0.000001));
+        assertThat(fuzzy.path("evidence").path("field").asString()).isEqualTo("PRODUCT_NAME");
+        assertThat(match(result, "DOMAIN").path("kind").asString()).isEqualTo("INDUSTRY");
+        assertThat(match(result, "DOMAIN").path("score").asDouble()).isEqualTo(1);
+        assertThat(match(result, "DOMAIN").path("evidence").path("field").asString())
+                .isEqualTo("COMPANY_INDUSTRY");
+        assertThat(match(result, "DOMAIN").path("evidence").path("productId").isNull()).isTrue();
+        var equivalentResult =
+                query("\"titles\":{\"ids\":[" + equivalent + "]}", "").path("content").get(0);
+        assertThat(match(equivalentResult, "TITLE").path("kind").asString())
+                .isEqualTo("EQUIVALENT");
+        assertThat(match(equivalentResult, "TITLE").path("score").asDouble()).isEqualTo(1);
+    }
+
+    @Test
+    void cursorWalksAllFourRanksIncludingTiesAndRejectsMalformedOrChangedQueries()
+            throws Exception {
+        long role = mappedTitle("OPERATIONS", "DIRECTOR");
+        long equivalent = mappedTitle("OPERATIONS", "DIRECTOR");
+        for (int n = 0; n < 12; n++) {
+            long candidate = profile();
+            UUID row = experience(candidate, null, n % 2 == 0 ? role : equivalent);
+            if (n % 4 < 2) product(candidate, row, "cursorproduct", "FMCG", false);
+            indexer.rebuild(candidate);
+        }
+        String position =
+                "\"titles\":{\"ids\":[" + role + "]},\"products\":{\"text\":[\"cursorproduct\"]}";
+        var expected = resultIds(query(position, ""));
+        var actual = new java.util.ArrayList<Long>();
+        String cursor = null;
+        String firstCursor = null;
+        for (int n = 0; n < 10; n++) {
+            var response =
+                    post(
+                            "{\"position\":{"
+                                    + position
+                                    + "},\"limit\":2,\"cursor\":"
+                                    + (cursor == null ? "null" : "\"" + cursor + "\"")
+                                    + "}");
+            assertThat(response.statusCode()).isEqualTo(200);
+            var page = json.readTree(response.body());
+            actual.addAll(resultIds(page));
+            if (!page.path("hasNext").asBoolean()) {
+                assertThat(page.path("nextCursor").isNull()).isTrue();
+                break;
+            }
+            cursor = page.path("nextCursor").asString();
+            if (firstCursor == null) firstCursor = cursor;
+        }
+        assertThat(actual).containsExactlyElementsOf(expected).doesNotHaveDuplicates();
+        for (String invalid : List.of("", "!", "eA", firstCursor + "=")) {
+            assertCursorError(
+                    post("{\"position\":{" + position + "},\"cursor\":\"" + invalid + "\"}"));
+        }
+        assertCursorError(
+                post("{\"position\":{" + titles(role) + "},\"cursor\":\"" + firstCursor + "\"}"));
+    }
+
+    @Test
+    void otherSeniorityNullDomainAndMissingExperienceIndexHaveExplicitSemantics() throws Exception {
+        long chosen = mappedTitle("SALES", "OTHER");
+        long other = mappedTitle("SALES", "OTHER");
+        long candidate = profile();
+        UUID row = experience(candidate, null, other);
+        product(candidate, row, "unindexedproduct", null, false);
+        indexer.rebuild(candidate);
+        assertThat(resultIds(query("\"titles\":{\"ids\":[" + chosen + "]}", "")))
+                .doesNotContain(candidate);
+        assertThat(resultIds(query(titles(other) + ",\"products\":{\"domains\":[\"FMCG\"]}", "")))
+                .doesNotContain(candidate);
+        jdbc.update("DELETE FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"EXPERIENCE_ID\"=?", row);
+        var result = query("\"freeText\":[\"unindexedproduct\"]", "").path("content").get(0);
+        assertThat(result.path("id").asLong()).isEqualTo(candidate);
+        assertThat(match(result, "FREE_TEXT").path("evidence").path("field").asString())
+                .isEqualTo("PRODUCT_NAME");
+    }
+
+    @Test
+    void filterOnlyDefersExperienceLookupUntilAfterThePageAndUnlinkedAiIsFalse() throws Exception {
+        var request =
+                CandidateSearchV2Request.from(
+                        json.readTree("{\"filters\":{\"birthYear\":{\"to\":2000}}}"));
+        String sql = repository.prepare(request, properties, 2).sql();
+        assertThat(sql).doesNotContain("EXPERIENCE_PRODUCTS", "array_agg", "bool_or");
+        assertThat(sql.indexOf("LIMIT :limit")).isLessThan(sql.indexOf("LATERAL"));
+        long candidate = profile();
+        UUID row = experience(candidate, null, null);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"TITLE_RAW\"='unlinkedaisentinel',\"NORMALIZATION_ORIGIN\"='AI' WHERE \"ID\"=?",
+                row);
+        indexer.rebuild(candidate);
+        var result = query("\"freeText\":[\"unlinkedaisentinel\"]", "").path("content").get(0);
+        assertThat(result.path("id").asLong()).isEqualTo(candidate);
+        assertThat(result.path("aiSuggested").asBoolean()).isFalse();
+    }
+
+    private void assertCursorError(HttpResponse<String> response) throws Exception {
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(response.body()).path("details").get(0).path("field").asString())
+                .isEqualTo("cursor");
+    }
+
+    @Test
+    void filterOnlyCursorWalksZeroScoreAcrossKnownAndUnknownRanks() throws Exception {
+        for (int n = 0; n < 8; n++) {
+            long candidate = profile();
+            indexer.rebuild(candidate);
+            if (n % 2 == 0)
+                jdbc.update(
+                        "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"BIRTH_YEAR\"=1999 WHERE \"CANDIDATE_ID\"=?",
+                        candidate);
+        }
+        String filters = "\"birthYear\":{\"from\":1999,\"to\":1999}";
+        var request =
+                CandidateSearchV2Request.from(json.readTree("{\"filters\":{" + filters + "}}"));
+        var expected =
+                new TransactionTemplate(transactions)
+                        .execute(
+                                status ->
+                                        repository.search(request, properties, 10000).stream()
+                                                .map(hit -> hit.result().id())
+                                                .toList());
+        var ids = new java.util.ArrayList<Long>();
+        var groups = new java.util.ArrayList<String>();
+        String cursor = null;
+        boolean exhausted = false;
+        for (int n = 0; n <= expected.size(); n++) {
+            var response =
+                    post(
+                            "{\"filters\":{"
+                                    + filters
+                                    + "},\"limit\":3,\"cursor\":"
+                                    + (cursor == null ? "null" : "\"" + cursor + "\"")
+                                    + "}");
+            assertThat(response.statusCode()).isEqualTo(200);
+            var page = json.readTree(response.body());
+            ids.addAll(resultIds(page));
+            for (var row : page.path("content")) {
+                assertThat(row.path("score").asDouble()).isZero();
+                assertThat(row.path("matches").isArray()).isTrue();
+                assertThat(row.path("matches").size()).isZero();
+                groups.add(row.path("group").asString());
+            }
+            if (!page.path("hasNext").asBoolean()) {
+                assertThat(page.path("nextCursor").isNull()).isTrue();
+                exhausted = true;
+                break;
+            }
+            cursor = page.path("nextCursor").asString();
+        }
+        assertThat(exhausted).isTrue();
+        assertThat(ids).containsExactlyElementsOf(expected).doesNotHaveDuplicates();
+        assertThat(groups).contains("EXACT", "UNKNOWN");
+        assertThat(groups.subList(0, groups.indexOf("UNKNOWN"))).containsOnly("EXACT");
+        assertThat(groups.subList(groups.indexOf("UNKNOWN"), groups.size()))
+                .containsOnly("UNKNOWN");
+    }
+
+    @Test
+    void filterOnlyBestExperienceUsesEndThenStartDatesAndId() throws Exception {
+        long candidate = profile();
+        UUID ended = experience(candidate, null, null);
+        UUID currentOld = experience(candidate, null, null);
+        UUID currentUnknown = experience(candidate, null, null);
+        UUID currentNew = experience(candidate, null, null);
+        UUID currentTie = experience(candidate, null, null);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"START_DATE\"='2020-01-01',\"START_PRECISION\"='DAY',\"END_DATE\"='2025-01-01',\"END_PRECISION\"='DAY' WHERE \"ID\"=?",
+                ended);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"START_DATE\"='2018-01-01',\"START_PRECISION\"='DAY' WHERE \"ID\"=?",
+                currentOld);
+        for (UUID row : List.of(currentNew, currentTie))
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"START_DATE\"='2022-01-01',\"START_PRECISION\"='DAY' WHERE \"ID\"=?",
+                    row);
+        indexer.rebuild(candidate);
+        jdbc.update(
+                "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"BIRTH_YEAR\"=1999 WHERE \"CANDIDATE_ID\"=?",
+                candidate);
+        String filters = "\"birthYear\":{\"from\":1999,\"to\":1999}";
+        String expected =
+                List.of(currentNew.toString(), currentTie.toString()).stream()
+                        .sorted()
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(
+                        result(query("", filters), candidate)
+                                .path("bestExperience")
+                                .path("id")
+                                .asString())
+                .isEqualTo(expected);
+        for (UUID row : List.of(currentOld, currentUnknown, currentNew, currentTie))
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"END_DATE\"='2024-01-01',\"END_PRECISION\"='DAY' WHERE \"ID\"=?",
+                    row);
+        assertThat(
+                        result(query("", filters), candidate)
+                                .path("bestExperience")
+                                .path("id")
+                                .asString())
+                .isEqualTo(ended.toString());
+    }
+
+    @Test
+    void domainOnlyBestExperienceIsTheMatchingRowWithinItsGroup() throws Exception {
+        long candidate = profile();
+        long company = company(unique("S3b domain group"), null, "USER");
+        long role = title(unique("S3b domain group role"));
+        var rows = groupedExperiences(candidate, company, role);
+        var sorted = rows.stream().sorted(java.util.Comparator.comparing(UUID::toString)).toList();
+        product(candidate, sorted.get(0), "domainmissing", null, false);
+        product(candidate, sorted.get(1), "domainmatch", "FMCG", false);
+        indexer.rebuild(candidate);
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT DISTINCT \"GROUP_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                UUID.class,
+                                candidate))
+                .hasSize(1);
+        var row = result(query("\"products\":{\"domains\":[\"FMCG\"]}", ""), candidate);
+        assertThat(row.path("bestExperience").path("id").asString())
+                .isEqualTo(sorted.get(1).toString());
+        assertThat(match(row, "DOMAIN").path("evidence").path("experienceId").asString())
+                .isEqualTo(sorted.get(1).toString());
+    }
+
+    @Test
+    void batchedMatchesStayWithTheirCandidateAndKeepFreeTextInputOrder() throws Exception {
+        long role = title(unique("S3b batch role"));
+        long company = company(unique("S3b batch company"), null, "USER");
+        var experiences = new java.util.HashMap<Long, UUID>();
+        for (int n = 0; n < 3; n++) {
+            long candidate = profile();
+            UUID experience = experience(candidate, company, role);
+            experiences.put(candidate, experience);
+            product(candidate, experience, "batchorange", "FMCG", false);
+            product(candidate, experience, "batchviolet", "FMCG", false);
+            indexer.rebuild(candidate);
+        }
+        var page =
+                query(
+                        titles(role)
+                                + ",\"companies\":{\"ids\":["
+                                + company
+                                + "]},\"products\":{\"text\":[\"batchorange\"],\"domains\":[\"FMCG\"]},\"freeText\":[\"batchviolet\",\"batchorange\",\"batchviolet\"]",
+                        "");
+        assertThat(resultIds(page))
+                .containsExactlyElementsOf(
+                        experiences.keySet().stream()
+                                .sorted(java.util.Comparator.reverseOrder())
+                                .toList());
+        for (var row : page.path("content")) {
+            var criteria = new java.util.ArrayList<String>();
+            var values = new java.util.ArrayList<String>();
+            for (var reason : row.path("matches")) {
+                criteria.add(reason.path("criterion").asString());
+                if (reason.path("criterion").asString().equals("FREE_TEXT"))
+                    values.add(reason.path("value").asString());
+                assertThat(reason.path("evidence").path("experienceId").asString())
+                        .isEqualTo(experiences.get(row.path("id").asLong()).toString());
+            }
+            assertThat(criteria)
+                    .containsExactly(
+                            "TITLE",
+                            "COMPANY",
+                            "PRODUCT",
+                            "DOMAIN",
+                            "FREE_TEXT",
+                            "FREE_TEXT",
+                            "FREE_TEXT");
+            assertThat(values).containsExactly("batchviolet", "batchorange", "batchviolet");
+        }
+    }
+
+    private JsonNode result(JsonNode page, long candidate) {
+        for (var row : page.path("content")) if (row.path("id").asLong() == candidate) return row;
+        throw new AssertionError("Missing synthetic candidate");
+    }
+
+    private List<UUID> groupedExperiences(long candidate, long company, long role) {
+        var rows =
+                List.of(experience(candidate, company, role), experience(candidate, company, role));
+        for (UUID row : rows) {
+            long document =
+                    jdbc.queryForObject(
+                            """
+                    INSERT INTO "INGESTION"."DOCUMENTS"
+                      ("CANDIDATE_ID","ORIGINAL_FILENAME","STORAGE_PATH","FILE_SIZE","MIME_TYPE","SHA256","STATUS")
+                    VALUES (?,'synthetic.pdf','synthetic.pdf',1,'application/pdf',?,'COMPLETED') RETURNING "ID"
+                    """,
+                            Long.class,
+                            candidate,
+                            "0".repeat(64));
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"DOCUMENT_ID\"=?,\"START_DATE\"='2020-01-01',\"START_PRECISION\"='DAY',\"END_DATE\"='2021-01-01',\"END_PRECISION\"='DAY' WHERE \"ID\"=?",
+                    document,
+                    row);
+        }
+        return rows;
+    }
+
+    private List<String> strings(JsonNode array) {
+        var values = new java.util.ArrayList<String>();
+        for (var value : array) values.add(value.asString());
+        return values;
+    }
+
+    private JsonNode match(JsonNode row, String criterion) {
+        for (var reason : row.path("matches")) {
+            if (reason.path("criterion").asString().equals(criterion)) return reason;
+        }
+        throw new AssertionError("Missing match criterion " + criterion);
+    }
+
+    private UUID bestGroup(JsonNode result) {
+        UUID experience = UUID.fromString(result.path("bestExperience").path("id").asString());
+        var groups =
+                jdbc.queryForList(
+                        "SELECT \"GROUP_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"EXPERIENCE_ID\"=?",
+                        UUID.class,
+                        experience);
+        return groups.isEmpty() ? experience : groups.getFirst();
     }
 
     private void explain(String body, String index) {

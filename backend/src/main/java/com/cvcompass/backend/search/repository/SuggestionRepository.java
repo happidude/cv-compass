@@ -87,14 +87,15 @@ public class SuggestionRepository {
                   SELECT c."INDUSTRY_CODE",e."CANDIDATE_ID" FROM "CANDIDATE"."EXPERIENCES" e
                   JOIN "CATALOG"."ENTRIES" c ON c."ID"=e."COMPANY_ID"
                   WHERE NOT e."DELETED" AND c."INDUSTRY_CODE" IN
-                    ('FMCG','FOOD_BEVERAGE','LOGISTICS','AGRICULTURE','MANUFACTURING','CONSTRUCTION_REAL_ESTATE')
+                    %s
                 )
                 SELECT t."CODE",t."LABEL_VI",count(DISTINCT d.candidate_id)::integer AS n
                 FROM "CATALOG"."TAXONOMY_CODES" t
                 LEFT JOIN domain_candidates d ON d.code=t."CODE"
                 WHERE t."KIND"='DOMAIN' AND t."ACTIVE" AND t."CODE"<>'OTHER'
                 GROUP BY t."CODE",t."LABEL_VI"
-                """,
+                """
+                                .formatted(SearchV2Industries.SQL),
                         Map.of(),
                         (rs, row) ->
                                 new Suggestion(
