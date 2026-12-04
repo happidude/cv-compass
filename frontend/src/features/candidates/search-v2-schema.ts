@@ -175,6 +175,13 @@ export type SearchV2Request = {
     products: { text: string[]; domains: string[] };
     freeText: string[];
   };
-  filters: Record<string, never>;
+  filters: {
+    provinces?: string[];
+    birthYear?: { from?: number; to?: number };
+    gender?: "MALE" | "FEMALE";
+    languages?: string[];
+  };
   cursor: string | null;
 };
+export type SearchV2Row = z.infer<typeof v2SearchSchema>["content"][number];
+export type SearchV2Options = z.infer<typeof v2OptionsSchema>;

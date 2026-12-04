@@ -11,6 +11,7 @@ import {
   Panel,
 } from "../../shared/ui";
 import {
+  useSearchV2Options,
   useParseV2,
   usePersonV2,
   useSearchV2Pages,
@@ -21,6 +22,16 @@ import type {
   SearchChoice,
   SearchV2Request,
 } from "./search-v2-schema";
+
+import {
+  birthYearError,
+  emptyFilters,
+  requestFilters,
+  SearchV2Filters,
+  type FilterDraft,
+} from "./search-v2-filters";
+import { SearchV2Results } from "./search-v2-results";
+import { RequestError } from "../../shared/http";
 
 const maxChips = 10;
 function chipKey(chip: SearchChip) {
@@ -42,6 +53,7 @@ const labels = {
   SUGGEST: "Gợi ý",
 };
 type SearchState = {
+  filters: FilterDraft;
   chips: SearchChip[];
   text: string;
   person: boolean;
@@ -52,6 +64,7 @@ type SearchState = {
   cursors: (string | null)[];
 };
 const initial: SearchState = {
+  filters: emptyFilters,
   chips: [],
   text: "",
   person: false,
@@ -75,6 +88,7 @@ function requestFor(state: SearchState): SearchV2Request | null {
     if (chip.type === "FREE_TEXT") freeText.push(chip.text);
   }
   if (
+    Object.keys(requestFilters(state.filters)).length === 0 &&
     ![titles, companies, products, domains, freeText].some(
       (items) => items.length,
     )
@@ -87,7 +101,7 @@ function requestFor(state: SearchState): SearchV2Request | null {
       products: { text: products, domains },
       freeText,
     },
-    filters: {},
+    filters: requestFilters(state.filters),
     cursor: null,
   };
 }
@@ -123,6 +137,7 @@ export function SearchV2Page() {
   const location = useLocation();
   const navigate = useNavigate();
   const state: SearchState = location.state?.searchV2 ?? initial;
+  const options = useSearchV2Options();
   const latest = useRef(state);
   useLayoutEffect(() => {
     latest.current = state;
@@ -172,6 +187,10 @@ export function SearchV2Page() {
   }
   function apply(next: SearchState) {
     setMessage("");
+    if (birthYearError(next.filters)) {
+      save(next);
+      return;
+    }
     next = { ...next, chips: uniqueChips(next.chips) };
     const pending = next.chips.find(
       (chip) => chip.type === "AMBIGUOUS" || chip.type === "SUGGEST",
@@ -190,6 +209,7 @@ export function SearchV2Page() {
       setMessage(
         "Chữ tự do vượt quá 100 ký tự. Xóa chip và nhập điều kiện ngắn hơn.",
       );
+      save(next);
       return;
     }
     save({ ...next, request: requestFor(next), cursors: [null] });
@@ -283,86 +303,88 @@ export function SearchV2Page() {
             Tìm theo thông tin cá nhân
           </label>
           <div className="search-v2__input">
-            <div className="field combobox combobox__control">
+            <div className="field combobox">
               <label htmlFor={inputId}>
                 {state.person ? "Tên / SĐT / email" : "Điều kiện tìm kiếm"}
               </label>
-              <input
-                ref={inputRef}
-                id={inputId}
-                className="input"
-                role={state.person ? undefined : "combobox"}
-                aria-autocomplete={state.person ? undefined : "list"}
-                aria-expanded={state.person ? undefined : expanded}
-                aria-controls={state.person ? undefined : listId}
-                aria-activedescendant={
-                  selected < 0 ? undefined : `${listId}-${selected}`
-                }
-                autoComplete="off"
-                maxLength={state.person ? 100 : 300}
-                value={state.text}
-                onChange={(event) => {
-                  save({ ...state, text: event.target.value }, true);
-                  setActive(-1);
-                  setOpen(true);
-                }}
-                onBlur={() => {
-                  setOpen(false);
-                  setActive(-1);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
+              <div className="combobox__control">
+                <input
+                  ref={inputRef}
+                  id={inputId}
+                  className="input"
+                  role={state.person ? undefined : "combobox"}
+                  aria-autocomplete={state.person ? undefined : "list"}
+                  aria-expanded={state.person ? undefined : expanded}
+                  aria-controls={state.person ? undefined : listId}
+                  aria-activedescendant={
+                    selected < 0 ? undefined : `${listId}-${selected}`
+                  }
+                  autoComplete="off"
+                  maxLength={state.person ? 100 : 300}
+                  value={state.text}
+                  onChange={(event) => {
+                    save({ ...state, text: event.target.value }, true);
+                    setActive(-1);
+                    setOpen(true);
+                  }}
+                  onBlur={() => {
                     setOpen(false);
                     setActive(-1);
-                  }
-                  if (
-                    (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-                    suggestions.data?.length &&
-                    debounced === state.text &&
-                    !state.person
-                  ) {
-                    event.preventDefault();
-                    setOpen(true);
-                    const length = suggestions.data.length;
-                    setActive((index) =>
-                      event.key === "ArrowDown"
-                        ? (index + 1) % length
-                        : index < 0
-                          ? length - 1
-                          : (index - 1 + length) % length,
-                    );
-                  }
-                  if (event.key === "Enter" && selected >= 0) {
-                    event.preventDefault();
-                    add([choiceChip(choices[selected])]);
-                  }
-                }}
-              />
-              <ul
-                id={listId}
-                role="listbox"
-                aria-label="Gợi ý điều kiện"
-                className="combobox__list"
-                hidden={!expanded}
-              >
-                {choices.map((choice, index) => (
-                  <li
-                    id={`${listId}-${index}`}
-                    role="option"
-                    aria-selected={selected === index}
-                    key={`${choice.kind}-${choice.id ?? choice.code ?? choice.label}`}
-                    className="combobox__option"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => add([choiceChip(choice)])}
-                  >
-                    {labels[choice.kind]}: {choice.label} ·{" "}
-                    {choice.candidateCount} ứng viên
-                    {choice.parentName
-                      ? ` · Tập đoàn mẹ: ${choice.parentName}`
-                      : ""}
-                  </li>
-                ))}
-              </ul>
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      setOpen(false);
+                      setActive(-1);
+                    }
+                    if (
+                      (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+                      suggestions.data?.length &&
+                      debounced === state.text &&
+                      !state.person
+                    ) {
+                      event.preventDefault();
+                      setOpen(true);
+                      const length = suggestions.data.length;
+                      setActive((index) =>
+                        event.key === "ArrowDown"
+                          ? (index + 1) % length
+                          : index < 0
+                            ? length - 1
+                            : (index - 1 + length) % length,
+                      );
+                    }
+                    if (event.key === "Enter" && selected >= 0) {
+                      event.preventDefault();
+                      add([choiceChip(choices[selected])]);
+                    }
+                  }}
+                />
+                <ul
+                  id={listId}
+                  role="listbox"
+                  aria-label="Gợi ý điều kiện"
+                  className="combobox__list"
+                  hidden={!expanded}
+                >
+                  {choices.map((choice, index) => (
+                    <li
+                      id={`${listId}-${index}`}
+                      role="option"
+                      aria-selected={selected === index}
+                      key={`${choice.kind}-${choice.id ?? choice.code ?? choice.label}`}
+                      className="combobox__option"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => add([choiceChip(choice)])}
+                    >
+                      {labels[choice.kind]}: {choice.label} ·{" "}
+                      {choice.candidateCount} ứng viên
+                      {choice.parentName
+                        ? ` · Tập đoàn mẹ: ${choice.parentName}`
+                        : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
             <Button type="submit" disabled={parser.isPending}>
               Tìm kiếm
@@ -377,8 +399,8 @@ export function SearchV2Page() {
               {dirty && (
                 <Notice>Điều kiện thay đổi — bấm Tìm để áp dụng</Notice>
               )}
-              {unresolved.map((chip, index) => (
-                <p key={index} className="muted">
+              {unresolved.map((chip) => (
+                <p key={chipKey(chip)} className="muted">
                   Chọn loại cho {"text" in chip ? chip.text : ""}
                 </p>
               ))}
@@ -392,7 +414,7 @@ export function SearchV2Page() {
               )}
               <ul className="filter-chips" aria-label="Điều kiện đã chọn">
                 {state.chips.map((chip, index) => (
-                  <li className="filter-chip" key={index}>
+                  <li className="filter-chip" key={chipKey(chip)}>
                     <span>
                       {labels[chip.type]}:{" "}
                       {"label" in chip ? chip.label : chip.text}
@@ -485,6 +507,34 @@ export function SearchV2Page() {
               </ul>
             </>
           )}
+          {!state.person && options.error && (
+            <ErrorNotice
+              error={options.error}
+              retry={() => void options.refetch()}
+            />
+          )}
+          {!state.person && options.data && (
+            <SearchV2Filters
+              options={options.data}
+              value={state.filters}
+              onChange={(filters, draftingYear) => {
+                const next = { ...state, filters };
+                const changedYear =
+                  filters.from === state.filters.from
+                    ? filters.to
+                    : filters.from;
+                if (
+                  draftingYear &&
+                  (birthYearError(filters) || changedYear === "")
+                )
+                  save(next, true);
+                else apply(next);
+              }}
+              onCommit={() => {
+                if (dirty) apply(state);
+              }}
+            />
+          )}
           {message && <Notice role="status">{message}</Notice>}
           {parser.error && !state.person && (
             <ErrorNotice error={parser.error} />
@@ -494,107 +544,113 @@ export function SearchV2Page() {
           )}
         </form>
       </Panel>
-      <Panel title="Kết quả">
-        {!state.person && state.request && dirty && (
-          <Notice>
-            <span id={previousResultsId}>
-              Kết quả của điều kiện trước. Bấm Tìm để áp dụng điều kiện hiện
-              tại.
-            </span>
-          </Notice>
-        )}
-        {state.person ? (
-          <>
-            {!state.personText ? (
-              <Empty>Nhập tên, SĐT hoặc email rồi bấm Tìm kiếm.</Empty>
-            ) : person.isPending ? (
-              <Loading />
-            ) : person.error ? (
-              <ErrorNotice error={person.error} />
-            ) : (
-              <>
-                <ul className="search-v2__results">
-                  {person.data?.content.map((row) => (
-                    <li key={row.id}>
-                      <Link to={`/candidates/${row.id}`}>
-                        {row.fullName ?? `Ứng viên #${row.id}`}
-                      </Link>
-                      <p>
-                        {row.bestTitle ?? "Chưa rõ chức danh"} ·{" "}
-                        {row.bestCompany ?? "Chưa rõ công ty"}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-                {person.data?.content.length === 0 && (
+      <div aria-live="polite" aria-atomic="false">
+        <Panel title="Kết quả">
+          {!state.person && state.request && dirty && (
+            <Notice>
+              <span id={previousResultsId}>
+                Kết quả của điều kiện trước. Bấm Tìm để áp dụng điều kiện hiện
+                tại.
+              </span>
+            </Notice>
+          )}
+          {state.person ? (
+            <>
+              {!state.personText ? (
+                <Empty>Nhập tên, SĐT hoặc email rồi bấm Tìm kiếm.</Empty>
+              ) : person.isPending ? (
+                <Loading />
+              ) : person.error ? (
+                <ErrorNotice error={person.error} />
+              ) : (
+                <>
+                  <ul className="search-v2__results">
+                    {person.data?.content.map((row) => (
+                      <li key={row.id}>
+                        <Link to={`/candidates/${row.id}`}>
+                          {row.fullName ?? `Ứng viên #${row.id}`}
+                        </Link>
+                        <p>
+                          {row.bestTitle ?? "Chưa rõ chức danh"} ·{" "}
+                          {row.bestCompany ?? "Chưa rõ công ty"}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                  {person.data?.content.length === 0 && (
+                    <Empty>Không tìm thấy ứng viên phù hợp.</Empty>
+                  )}
+                </>
+              )}
+            </>
+          ) : !state.request ? (
+            <Empty>Nhập từ khóa hoặc chọn bộ lọc để tìm ứng viên</Empty>
+          ) : (
+            <>
+              {pages.some((page) => page.isPending) && <Loading />}
+              {error && (
+                <ErrorNotice
+                  error={error}
+                  retry={() => {
+                    void pages.forEach((page) => page.refetch());
+                  }}
+                />
+              )}
+              {error instanceof RequestError &&
+                error.status === 400 &&
+                error.fields.map((field) => (
+                  <p key={field} className="field-row__issue">
+                    {searchFieldError(field)}
+                  </p>
+                ))}
+              <SearchV2Results
+                rows={results}
+                describedBy={dirty ? previousResultsId : undefined}
+              />
+              {!error &&
+                pages.every((page) => !page.isPending) &&
+                results.length === 0 && (
                   <Empty>Không tìm thấy ứng viên phù hợp.</Empty>
                 )}
-              </>
-            )}
-          </>
-        ) : !state.request ? (
-          <Empty>Nhập từ khóa hoặc chọn bộ lọc để tìm ứng viên</Empty>
-        ) : (
-          <>
-            {pages.some((page) => page.isPending) && <Loading />}
-            {error && (
-              <ErrorNotice
-                error={error}
-                retry={() => {
-                  void pages.forEach((page) => page.refetch());
-                }}
-              />
-            )}
-            <ul
-              className="search-v2__results"
-              aria-describedby={dirty ? previousResultsId : undefined}
-            >
-              {results.map((row) => (
-                <li key={row.id}>
-                  <Link to={`/candidates/${row.id}`}>
-                    {row.fullName ?? `Ứng viên #${row.id}`}
-                  </Link>
-                  <p>
-                    Nhóm:{" "}
-                    {
-                      {
-                        EXACT: "Khớp chính xác",
-                        EQUIVALENT: "Tương đương",
-                        UNKNOWN: "Thiếu thông tin",
-                      }[row.group]
-                    }{" "}
-                    · Điểm: {row.score.toLocaleString("vi-VN")}
-                  </p>
-                  <p>
-                    Vị trí tốt nhất:{" "}
-                    {row.bestExperience
-                      ? `${row.bestExperience.titleName ?? row.bestExperience.titleRaw ?? "Chưa rõ chức danh"} · ${row.bestExperience.companyName ?? row.bestExperience.companyRaw ?? "Chưa rõ công ty"}`
-                      : "Chưa có thông tin"}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            {!error &&
-              pages.every((page) => !page.isPending) &&
-              results.length === 0 && (
-                <Empty>Không tìm thấy ứng viên phù hợp.</Empty>
+              {lastPage?.data?.hasNext && lastPage.data.nextCursor && (
+                <Button
+                  variant="secondary"
+                  disabled={lastPage.isFetching}
+                  onClick={() =>
+                    save({
+                      ...state,
+                      cursors: [...state.cursors, lastPage.data!.nextCursor],
+                    })
+                  }
+                >
+                  Xem thêm
+                </Button>
               )}
-            {lastPage?.data?.hasNext && lastPage.data.nextCursor && (
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  save({
-                    ...state,
-                    cursors: [...state.cursors, lastPage.data!.nextCursor],
-                  })
-                }
-              >
-                Xem thêm
-              </Button>
-            )}
-          </>
-        )}
-      </Panel>
+            </>
+          )}
+        </Panel>
+      </div>
     </>
   );
+}
+
+function searchFieldError(field: string) {
+  const label = field.startsWith("filters.provinces")
+    ? "Tỉnh/TP"
+    : field.startsWith("filters.birthYear")
+      ? "Năm sinh"
+      : field.startsWith("filters.gender")
+        ? "Giới tính"
+        : field.startsWith("filters.languages")
+          ? "Ngôn ngữ"
+          : field.startsWith("position.titles")
+            ? "Chức danh"
+            : field.startsWith("position.companies")
+              ? "Công ty"
+              : field.startsWith("position.products")
+                ? "Sản phẩm / lĩnh vực"
+                : field === "cursor"
+                  ? "Trang kết quả"
+                  : "Điều kiện tìm kiếm";
+  return label + ": giá trị chưa hợp lệ. Vui lòng kiểm tra và tìm lại.";
 }

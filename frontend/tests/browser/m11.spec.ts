@@ -1,6 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { ExperienceSummary } from "../../src/features/candidates/schema";
 import { m11Pdf } from "../fixtures/m11-pdf";
+import { searchV2BrowserTests } from "./search-v2-scenarios";
+
+searchV2BrowserTests(setup);
 test("document association conflict keeps its own safe message", async ({
   page,
 }) => {
@@ -115,6 +118,15 @@ const experience = {
   },
   title: {
     raw: "Engineering Manager",
+    evidence: [
+      {
+        extractionId: 8,
+        page: 3,
+        start: 0,
+        end: 16,
+        text: "Synthetic quote page three",
+      },
+    ],
     functionCodes: ["ENGINEERING"],
     seniorityCode: "MANAGER",
   },
