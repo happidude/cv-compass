@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import sys
 from .config import Config
-from .contracts import fit_result, validate_request
+from .contracts import V20, V21, fit_result, validate_request
 from .pipeline import empty_result, process, publish
 from .sandbox import isolation_report
 
@@ -25,7 +25,7 @@ class SafeParser(argparse.ArgumentParser):
 
 
 def validated_identity(request: object) -> bool:
-    if not isinstance(request, dict) or request.get('schema_version') != 'cv-compass.ocr/2.0':
+    if not isinstance(request, dict) or request.get('schema_version') not in (V20, V21):
         return False
     return all(
         isinstance(request.get(k), str)

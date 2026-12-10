@@ -227,5 +227,56 @@ class ContractChecks(unittest.TestCase):
         semantic_check(blank)
         Draft202012Validator(SCHEMA).validate(blank)
 
+class ContractV21Checks(unittest.TestCase):
+    """2.1 = 2.0 plus required per-page `links`; the 2.0 files above stay frozen."""
+
+    def setUp(self):
+        self.schema = json.loads((ROOT / 'ocr-v2.1.schema.json').read_text(encoding='utf-8'))
+        self.limits = json.loads((ROOT / 'ocr-v2.1.limits.json').read_text(encoding='utf-8'))
+
+    def v21(self, name):
+        value = example(name)
+        value['schema_version'] = 'cv-compass.ocr/2.1'
+        for page in value.get('pages', []):
+            page['links'] = []
+        return value
+
+    def test_limits_match_v2_except_version(self):
+        self.assertEqual(self.limits, LIMITS | {'schema_version': 'cv-compass.ocr/2.1'})
+
+    def test_examples_validate_as_v21_and_not_as_v20(self):
+        from jsonschema import Draft202012Validator
+        Draft202012Validator.check_schema(self.schema)
+        v21, v20 = Draft202012Validator(self.schema), Draft202012Validator(SCHEMA)
+        for path in sorted((ROOT / 'examples-v2').glob('*.json')):
+            with self.subTest(example=path.name):
+                value = self.v21(path.name)
+                v21.validate(value)
+                if path.name.startswith('result-'):
+                    semantic_check(value)
+                self.assertTrue(list(v20.iter_errors(value)))
+
+    def test_links_required_and_bounded(self):
+        from jsonschema import Draft202012Validator
+        v = Draft202012Validator(self.schema)
+        value = self.v21('result-success.json')
+        del value['pages'][0]['links']
+        self.assertTrue(list(v.iter_errors(value)))
+        for links in ([{'uri': '', 'text': None}], [{'uri': 'x' * 2049, 'text': None}],
+                      [{'uri': 'https://a.invalid', 'text': ''}],
+                      [{'uri': 'https://a.invalid', 'text': 'x' * 501}],
+                      [{'uri': 'https://a.invalid'}],
+                      [{'uri': 'https://a.invalid', 'text': None, 'extra': 1}],
+                      [{'uri': 'https://a.invalid', 'text': None}] * 201):
+            with self.subTest(links=str(links)[:40]):
+                value = self.v21('result-success.json')
+                value['pages'][0]['links'] = links
+                self.assertTrue(list(v.iter_errors(value)))
+        value = self.v21('result-success.json')
+        value['pages'][0]['links'] = [{'uri': 'x' * 2048, 'text': 'y' * 500}] * 200
+        value['pages'][0]['warnings'] = ['LINKS_TRUNCATED']
+        v.validate(value)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
