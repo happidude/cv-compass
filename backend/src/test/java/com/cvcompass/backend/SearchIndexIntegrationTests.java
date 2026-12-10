@@ -888,6 +888,8 @@ class SearchIndexIntegrationTests {
                 id,
                 UUID.randomUUID());
         assertThat(experienceIndexCount(id)).isEqualTo(1);
+        for (String table : List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
+            jdbc.update("DELETE FROM \"CANDIDATE\".\"" + table + "\" WHERE \"CANDIDATE_ID\"=?", id);
         jdbc.update("DELETE FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?", id);
         indexer.rebuild(id);
         assertThat(indexCount(id)).isZero();

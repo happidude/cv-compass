@@ -41,7 +41,7 @@ class DiskImportIntegrationTests {
     }
     @BeforeEach void prepare() throws Exception {
         now.set(Instant.now().plusSeconds(3600)); when(clock.instant()).thenAnswer(call -> now.get());
-        for(String table:List.of("INGESTION.DISK_IMPORT_FILES","INGESTION.DISK_OBSERVATIONS","INGESTION.IMPORT_ITEMS","INGESTION.DOCUMENTS","INGESTION.IMPORT_BATCHES")) jdbc.execute("DELETE FROM \""+table.replace(".", "\".\"")+"\"");
+        for(String table:List.of("CANDIDATE.REFERENCES","CANDIDATE.ACHIEVEMENTS","CANDIDATE.SALARIES","CANDIDATE.LINKS","INGESTION.DISK_IMPORT_FILES","INGESTION.DISK_OBSERVATIONS","INGESTION.IMPORT_ITEMS","INGESTION.DOCUMENTS","INGESTION.IMPORT_BATCHES")) jdbc.execute("DELETE FROM \""+table.replace(".", "\".\"")+"\"");
         for(Path root:List.of(INBOX.resolve("processed"),INBOX.resolve("failed"),DATABASE.storageRoot())) {
             try(var files=Files.list(root)) { for(var file:files.toList()) Files.delete(file); }
         }

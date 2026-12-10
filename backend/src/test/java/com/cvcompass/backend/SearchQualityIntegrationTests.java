@@ -83,6 +83,8 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
         jdbc.update("DELETE FROM \"CANDIDATE\".\"LANGUAGES\"");
         jdbc.update("DELETE FROM \"CANDIDATE\".\"EXPERIENCES\"");
         jdbc.update("DELETE FROM \"SEARCH\".\"CANDIDATE_INDEX\"");
+        for (String table : List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
+            jdbc.update("DELETE FROM \"CANDIDATE\".\"" + table + "\"");
         jdbc.update("DELETE FROM \"CANDIDATE\".\"PROFILES\"");
         jdbc.update("DELETE FROM \"CANDIDATE\".\"CANDIDATES\"");
         var products =
