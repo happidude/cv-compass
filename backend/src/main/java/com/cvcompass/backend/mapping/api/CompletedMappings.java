@@ -3,8 +3,10 @@ package com.cvcompass.backend.mapping.api;
 import com.cvcompass.backend.mapping.dto.ExperienceMappingResult;
 import com.cvcompass.backend.mapping.dto.ExtendedMappingResult;
 import com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition;
+import com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition;
 import com.cvcompass.backend.mapping.dto.MappingVersions;
 import com.cvcompass.backend.mapping.dto.PersonalInfoMappingResult;
+import com.cvcompass.backend.mapping.dto.TemplateMappingResult;
 import com.cvcompass.backend.mapping.repository.CompletedMappingRepository;
 import com.cvcompass.backend.mapping.service.ExperienceEngine;
 import java.util.List;
@@ -53,7 +55,9 @@ public class CompletedMappings {
             return result.schemaVersion() == 2 && ExperienceEngine.VERSION.equals(engine)
                     || result.schemaVersion() == 3 && MappingVersions.personalResultEngine(engine)
                     || result.schemaVersion() == 4
-                            && LlmExtractionV2Definition.ENGINE_VERSION.equals(engine);
+                            && LlmExtractionV2Definition.ENGINE_VERSION.equals(engine)
+                    || result.schemaVersion() == 5
+                            && LlmExtractionV3Definition.ENGINE_VERSION.equals(engine);
         } catch (IllegalArgumentException | JacksonException invalid) {
             return false;
         }
@@ -68,6 +72,8 @@ public class CompletedMappings {
                     && ExperienceEngine.VERSION.equals(experience.engineVersion()))
                 return Optional.of(
                         new PublishableMapping(2, experience.engineVersion(), false, false));
+            if (parsed instanceof TemplateMappingResult template)
+                return Optional.of(new PublishableMapping(5, template.engineVersion(), true, true));
             if (parsed instanceof ExtendedMappingResult extended)
                 return Optional.of(new PublishableMapping(4, extended.engineVersion(), true, true));
             if (parsed instanceof PersonalInfoMappingResult personal)

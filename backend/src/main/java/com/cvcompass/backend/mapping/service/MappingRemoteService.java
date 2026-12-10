@@ -81,7 +81,8 @@ public class MappingRemoteService {
                         && engines.get(0).isString()
                         && Set.of(
                                         LlmExtractionDefinition.ENGINE_VERSION,
-                                        LlmExtractionV2Definition.ENGINE_VERSION)
+                                        LlmExtractionV2Definition.ENGINE_VERSION,
+                                        LlmExtractionV3Definition.ENGINE_VERSION)
                                 .contains(engines.get(0).asString()),
                 422,
                 "INVALID_RESULT");

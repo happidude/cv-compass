@@ -70,6 +70,44 @@ public final class MappingRemoteFixtures {
                 MappingVersions.config(node.toString(), JSON);
     }
 
+    public static com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition definitionV3() {
+        var node = (ObjectNode) JSON.readTree(MappingDigests.canonical(definitionV2()));
+        node.put("schemaVersion", 6);
+        node.put("engineCompatibility", "llm-extraction/3.0");
+        node.put("revision", "synthetic-llm-v3");
+        var template = node.putObject("template");
+        for (String field :
+                com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition.TEMPLATE_FIELDS)
+            template.putObject(field).put("enabled", true).put("maxItems", 300);
+        return (com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition)
+                MappingVersions.config(node.toString(), JSON);
+    }
+
+    public static MappingClaim claimV3(
+            com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition definition) {
+        return new MappingClaim(
+                1,
+                11,
+                13,
+                definition.revision(),
+                definition.engineCompatibility(),
+                1,
+                UUID.randomUUID(),
+                Instant.MAX,
+                definition);
+    }
+
+    public static ObjectNode resultV3(String hash) {
+        var node = resultV2(hash);
+        var template = node.putObject("template");
+        template.putNull("objective").putNull("hometown").putNull("referencesOnRequest");
+        template.putArray("references");
+        template.putArray("achievements");
+        template.putObject("salary").putNull("current").putNull("expected");
+        template.putArray("links");
+        return node;
+    }
+
     public static MappingClaim claimV2(
             com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition definition) {
         return new MappingClaim(
