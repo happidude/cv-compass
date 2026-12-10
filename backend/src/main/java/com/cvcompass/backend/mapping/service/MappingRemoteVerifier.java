@@ -179,12 +179,18 @@ public class MappingRemoteVerifier {
             PersonalInfoMappingResult core,
             Extended extended,
             List<Issue> issues) {
-        var template =
+        var fullName = core.personalInfo().get("fullName");
+        var outcome =
                 MappingRemoteTemplateVerifier.verify(
-                        input, body.path("template"), definition, issues);
+                        input,
+                        body.path("template"),
+                        definition,
+                        fullName == null ? List.of() : fullName.evidence(),
+                        issues);
+        var template = outcome.template();
         // Applied after verifyCore: a reference person's contacts must never become the
         // candidate's.
-        var spans = template.references().stream().map(r -> r.span()).toList();
+        var spans = outcome.spans();
         var personal = new TreeMap<>(core.personalInfo());
         for (String field : List.of("email", "phone")) {
             var current = personal.get(field);

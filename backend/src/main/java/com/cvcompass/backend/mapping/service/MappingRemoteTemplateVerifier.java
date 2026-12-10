@@ -34,10 +34,16 @@ final class MappingRemoteTemplateVerifier {
 
     private MappingRemoteTemplateVerifier() {}
 
-    static Template verify(
+    /** `spans` are every structurally valid reference span, including those of dropped rows. */
+    record Outcome(Template template, List<Evidence> spans) {}
+
+    private static final int MAX_SPAN = 1500;
+
+    static Outcome verify(
             Extraction input,
             JsonNode node,
             LlmExtractionV3Definition definition,
+            List<Evidence> candidateName,
             List<Issue> issues) {
         exact(
                 node,
@@ -50,6 +56,11 @@ final class MappingRemoteTemplateVerifier {
                         "salary",
                         "links"));
         shape(node);
+        var spans = new java.util.IdentityHashMap<JsonNode, Evidence>();
+        for (JsonNode row : node.path("references")) {
+            Evidence span = validSpan(input, row, candidateName);
+            if (span != null) spans.put(row, span);
+        }
         var config = definition.template();
         var references = config.get("references");
         JsonNode onRequest = node.path("referencesOnRequest");
@@ -64,29 +75,72 @@ final class MappingRemoteTemplateVerifier {
                                 "references",
                                 () -> evidence(input, onRequest.path("evidence"), null));
         }
-        return new Template(
-                single(
-                        config.get("objective").enabled(),
-                        node.path("objective"),
-                        "objective",
-                        issues,
-                        row -> objective(input, row)),
-                single(
-                        config.get("hometown").enabled(),
-                        node.path("hometown"),
-                        "hometown",
-                        issues,
-                        row -> text(input, row)),
-                items(node, "references", references, issues, row -> reference(input, row, issues)),
-                requested,
-                items(
-                        node,
-                        "achievements",
-                        config.get("achievements"),
-                        issues,
-                        row -> achievement(input, row)),
-                salary(input, node.path("salary"), config.get("salary").enabled(), issues),
-                items(node, "links", config.get("links"), issues, row -> link(input, row)));
+        var template =
+                new Template(
+                        single(
+                                config.get("objective").enabled(),
+                                node.path("objective"),
+                                "objective",
+                                issues,
+                                row -> objective(input, row)),
+                        single(
+                                config.get("hometown").enabled(),
+                                node.path("hometown"),
+                                "hometown",
+                                issues,
+                                row -> text(input, row)),
+                        items(
+                                node,
+                                "references",
+                                references,
+                                issues,
+                                row -> reference(input, row, spans.get(row), issues)),
+                        requested,
+                        items(
+                                node,
+                                "achievements",
+                                config.get("achievements"),
+                                issues,
+                                row -> achievement(input, row)),
+                        salary(input, node.path("salary"), config.get("salary").enabled(), issues),
+                        items(node, "links", config.get("links"), issues, row -> link(input, row)));
+        return new Outcome(template, List.copyOf(spans.values()));
+    }
+
+    // A span may exclude contacts only if it plausibly encloses one reference person.
+    private static Evidence validSpan(
+            Extraction input, JsonNode row, List<Evidence> candidateName) {
+        Evidence span;
+        try {
+            span = evidence(input, row.path("span"), null);
+        } catch (MappingRemoteException invalid) {
+            return null;
+        }
+        boolean overlapsCandidate =
+                candidateName.stream()
+                        .anyMatch(
+                                e ->
+                                        e.page() == span.page()
+                                                && e.start() < span.end()
+                                                && span.start() < e.end());
+        if (span.end() - span.start() > MAX_SPAN || overlapsCandidate) return null;
+        Evidence name = provenEvidence(input, row, "name");
+        if (name != null) return inside(name, span) ? span : null;
+        for (String key : List.of("title", "company")) {
+            Evidence other = provenEvidence(input, row, key);
+            if (other != null && inside(other, span)) return span;
+        }
+        return null;
+    }
+
+    private static Evidence provenEvidence(Extraction input, JsonNode row, String key) {
+        JsonNode value = row.path(key);
+        if (!value.isString()) return null;
+        try {
+            return evidence(input, row.path("evidence").path(key), value.asString());
+        } catch (MappingRemoteException invalid) {
+            return null;
+        }
     }
 
     // Shapes are checked for every row first so truncated or disabled tails cannot hide bad input.
@@ -261,8 +315,9 @@ final class MappingRemoteTemplateVerifier {
         return current == null && expected == null ? null : new Salary(current, expected);
     }
 
-    private static Reference reference(Extraction input, JsonNode row, List<Issue> issues) {
-        Evidence span = evidence(input, row.path("span"), null);
+    private static Reference reference(
+            Extraction input, JsonNode row, Evidence span, List<Issue> issues) {
+        require(span != null, 422, "INVALID_EVIDENCE");
         var evidence = new TreeMap<String, Evidence>();
         var values = new TreeMap<String, String>();
         for (String key : List.of("name", "title", "company", "relation", "email", "phone")) {
@@ -372,15 +427,20 @@ final class MappingRemoteTemplateVerifier {
         return text.strip().replaceFirst("[.,;:!?)\\]}>'\"]+$", "");
     }
 
-    // A scheme is a ":" before any "." or "/"; scheme-less hosts (github.com/x) are normalized at
-    // publish.
+    // Only http(s):// or a scheme-less host (optionally host:port) passes; "//host" is rejected.
     private static boolean httpUrl(String url) {
-        if (url.isBlank() || url.length() > 2048 || url.matches("(?s).*[\\s\\p{Cntrl}].*"))
-            return false;
-        var scheme = java.util.regex.Pattern.compile("^([A-Za-z][A-Za-z0-9+.-]*):").matcher(url);
+        if (url.isBlank()
+                || url.length() > 2048
+                || url.matches("(?s).*[\\s\\p{Cntrl}].*")
+                || !Character.isLetterOrDigit(url.charAt(0))) return false;
+        var scheme =
+                java.util.regex.Pattern.compile("^([A-Za-z][A-Za-z0-9+.-]*):(.*)$").matcher(url);
         if (!scheme.find()) return true;
         String name = scheme.group(1).toLowerCase(java.util.Locale.ROOT);
-        return name.equals("http") || name.equals("https") || name.contains(".");
+        String rest = scheme.group(2);
+        if (name.equals("http") || name.equals("https"))
+            return rest.startsWith("//") && rest.length() > 2;
+        return name.contains(".") && rest.matches("[0-9]{1,5}(?:[/?#].*)?");
     }
 
     private static boolean inside(Evidence inner, Evidence outer) {

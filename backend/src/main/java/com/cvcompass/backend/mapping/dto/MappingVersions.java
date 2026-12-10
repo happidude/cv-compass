@@ -4,6 +4,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 public final class MappingVersions {
+    /** Engines executed by remote workers; the in-process reaper must never touch their jobs. */
+    public static final java.util.List<String> REMOTE_ENGINES =
+            java.util.List.of(
+                    LlmExtractionDefinition.ENGINE_VERSION,
+                    LlmExtractionV2Definition.ENGINE_VERSION,
+                    LlmExtractionV3Definition.ENGINE_VERSION);
+
     private MappingVersions() {}
 
     public static MappingConfig config(String body, ObjectMapper json) {

@@ -536,6 +536,51 @@ class ExperiencePublicationIntegrationTests {
     }
 
     @Test
+    void envelopeFivePublishesLikeEnvelopeFourAndWritesNoTemplateRows() throws Exception {
+        var four = imported();
+        var five = imported();
+        publishExtended(four, raw(), content("Kotlin", "Ví Mây"));
+        extendedFactory = (body, extended) -> content("Kotlin", "Ví Mây").fill(body, extended);
+        long result = publish(five, raw(), 5);
+        assertThat(ledger(result)).isEqualTo("PUBLISHED");
+        long a = profile(four).id();
+        long b = profile(five).id();
+        for (String table :
+                List.of(
+                        "SKILLS",
+                        "EDUCATIONS",
+                        "LANGUAGES",
+                        "CERTIFICATES",
+                        "EXPERIENCE_PRODUCTS")) {
+            assertThat(shape(rows(table, a))).as(table).isEqualTo(shape(rows(table, b)));
+        }
+        assertThat(profile(four).experiences()).hasSameSizeAs(profile(five).experiences());
+        for (String table : List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
+            assertThat(rows(table, b)).as(table).isEmpty();
+    }
+
+    private static List<Map<String, Object>> shape(List<Map<String, Object>> rows) {
+        var keep =
+                List.of(
+                        "STATE",
+                        "ORIGIN",
+                        "NAME_FOLDED",
+                        "SCHOOL_FOLDED",
+                        "LANGUAGE_KEY",
+                        "YEAR",
+                        "DOMAIN_CODE");
+        return rows.stream()
+                .map(
+                        r ->
+                                r.entrySet().stream()
+                                        .filter(e -> keep.contains(e.getKey()))
+                                        .collect(
+                                                java.util.stream.Collectors.toMap(
+                                                        Map.Entry::getKey, Map.Entry::getValue)))
+                .toList();
+    }
+
+    @Test
     void secondImportedDocumentInsertsWithoutProposalAndMergesOnRead() throws Exception {
         var first = imported();
         publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
@@ -991,7 +1036,9 @@ class ExperiencePublicationIntegrationTests {
             body.put("schemaVersion", schema)
                     .put(
                             "engineVersion",
-                            schema == 3 ? "llm-extraction/1.0" : "llm-extraction/2.0");
+                            schema == 3
+                                    ? "llm-extraction/1.0"
+                                    : schema == 4 ? "llm-extraction/2.0" : "llm-extraction/3.0");
             var personal = body.putObject("personalInfo");
             for (String field :
                     com.cvcompass.backend.mapping.dto.MappingVersions.personalResultFields(
@@ -1004,12 +1051,20 @@ class ExperiencePublicationIntegrationTests {
                 value.putArray("issues");
                 value.putArray("alternatives");
             }
-            if (schema == 4) {
+            if (schema >= 4) {
                 var extended = body.putObject("extended");
                 for (String section :
                         List.of("products", "skills", "education", "languages", "certificates"))
                     extended.putArray(section);
                 if (extendedFactory != null) extendedFactory.accept(body, extended);
+                if (schema == 5) {
+                    var template = body.putObject("template");
+                    template.putNull("objective").putNull("hometown").putNull("salary");
+                    template.putNull("referencesOnRequest");
+                    template.putArray("references");
+                    template.putArray("achievements");
+                    template.putArray("links");
+                }
             }
         }
         return body;

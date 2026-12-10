@@ -149,8 +149,14 @@ class MappingRemoteIntegrationTests {
         String revision =
                 definition instanceof LlmExtractionDefinition v1
                         ? v1.revision()
-                        : ((com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition) definition)
-                                .revision();
+                        : definition
+                                        instanceof
+                                        com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition
+                                                v3
+                                ? v3.revision()
+                                : ((com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition)
+                                                definition)
+                                        .revision();
         long config = mapping.register(revision, definition);
         return jdbc.queryForObject(
                 """
@@ -222,6 +228,15 @@ class MappingRemoteIntegrationTests {
                                 String.class,
                                 id(second)))
                 .isEqualTo("EXPIRED");
+    }
+
+    @Test
+    void engineThreeJobsAreReapedOnlyByTheRemoteReaper() {
+        long job = seed(null, MappingRemoteFixtures.definitionV3());
+        var claim = claimEngine("llm-extraction/3.0");
+        expire(id(claim), job);
+        assertThat(mapping.reap()).isZero();
+        assertThat(remote.reap()).isEqualTo(1);
     }
 
     @Test

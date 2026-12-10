@@ -364,14 +364,20 @@ public class MappingRepository {
     }
 
     public List<Long> expired(int limit) {
+        var remote = MappingVersions.REMOTE_ENGINES;
+        var binds = new java.util.ArrayList<Object>(remote);
+        binds.add(limit);
         return jdbc.query(
                 """
                 SELECT "ID" FROM "MAPPING"."JOBS"
-                WHERE "STATUS"='PROCESSING' AND "ENGINE_VERSION" NOT IN ('llm-extraction/1.0','llm-extraction/2.0') AND "LEASE_EXPIRES_AT"<=clock_timestamp()
+                WHERE "STATUS"='PROCESSING' AND "ENGINE_VERSION" NOT IN (%s) AND "LEASE_EXPIRES_AT"<=clock_timestamp()
                 ORDER BY "LEASE_EXPIRES_AT","ID" LIMIT ? FOR UPDATE SKIP LOCKED
-                """,
+                """
+                        .formatted(
+                                String.join(
+                                        ",", java.util.Collections.nCopies(remote.size(), "?"))),
                 (rs, n) -> rs.getLong(1),
-                limit);
+                binds.toArray());
     }
 
     public boolean pinInput(long id, String digest) {

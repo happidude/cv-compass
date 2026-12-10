@@ -42,6 +42,12 @@ không đổi (cùng payload bỏ `template` cho kết quả lõi/extended giố
   `ANNOTATION`: evidence `{page, index}` phải tồn tại trong `pages[].links` của claim input và url = uri đó.
   Chỉ http(s) (hoặc không scheme, chuẩn hóa lúc publish); scheme khác bị bỏ với `LINK_INVALID`.
 
+Quy tắc link: dấu câu cuối bị bỏ khi so khớp url TEXT là tập `. , ; : ! ? ) ] } > ' "`. Url phải bắt đầu bằng chữ/số, không
+chứa khoảng trắng/ký tự điều khiển, dài tối đa 2048. Có scheme thì chỉ `http://` hoặc `https://`; không `//` thì dấu `:`
+chỉ hợp lệ khi là `host:port` (host có dấu chấm, cổng 1..5 chữ số). `//host` (protocol-relative), `mailto:`, `tel:`,
+`javascript:` đều là `LINK_INVALID`; host trần (`github.com/x`) được chấp nhận và chuẩn hóa lúc publish.
+Engine remote chung hằng `MappingVersions.REMOTE_ENGINES` cho allowlist claim và loại trừ khỏi reaper nội bộ.
+
 Span là `{page, start, end, text}`, offset theo code point, `text` bằng đúng đoạn raw text.
 
 ## Lỗi và issue
@@ -51,6 +57,13 @@ Lỗi giá trị bỏ mục/trường kèm issue (field `objective|hometown|refe
 `TEMPLATE_EVIDENCE_INVALID`, `TEMPLATE_VALUE_INVALID`, `TEMPLATE_TRUNCATED` (vượt maxItems, cắt đuôi),
 `LINK_INVALID`, `CONTACT_IN_REFERENCE`, `FIELD_DISABLED` (mục tắt có dữ liệu). Các mã này do server sở hữu;
 worker báo chúng trong `issues` bị 422.
+
+**Span reference hợp lệ** (dùng để loại liên hệ, độc lập với việc mục có được giữ hay không):
+`references[].span` đúng offset; dài tối đa 1500 code point; không giao với evidence `fullName` ứng viên đã chấp nhận;
+evidence `name` của mục (nếu đúng offset) nằm trong span, hoặc nếu `name` null/sai offset thì ít nhất một evidence
+`title`/`company` đúng offset nằm trong span. Span không hợp lệ ⇒ mục bị bỏ kèm `TEMPLATE_EVIDENCE_INVALID`
+và span đó không được dùng để loại liên hệ. Span của mọi mục hợp lệ cấu trúc đều được dùng, kể cả mục bị bỏ vì lỗi giá trị
+khác, bị cắt `maxItems` hoặc khi `references` bị tắt.
 
 Siết liên hệ: email/phone (primary và `other`) có evidence nằm trong `span` của một reference bị bỏ khỏi
 liên hệ ứng viên kèm `CONTACT_IN_REFERENCE` (field `references`), áp sau `verifyCore`.

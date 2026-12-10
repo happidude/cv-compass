@@ -18,10 +18,14 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 class MappingRemoteTemplateVerifierTests {
+    private static final String LONG = "Lê Văn Mẫu lv@example.invalid " + "y".repeat(1500);
     private static final String EXTRA =
             "\nMục tiêu: Phát triển hệ thống\nQuê quán: Xã Hư Cấu\nNguyễn Mẫu, Trưởng phòng,"
                     + " ref@example.invalid, 0900 000 000\nKhóa học Mẫu 2021\nLương: 15-18 triệu\n"
-                    + "https://example.invalid/u/an.\njavascript:void0\n";
+                    + "https://example.invalid/u/an.\njavascript:void0\n//example.invalid/x\n"
+                    + "example.invalid:8080/p\nLê Mẫu, Giám đốc, ref2@example.invalid\n"
+                    + LONG
+                    + "\n";
     private static final String RAW = MappingRemoteFixtures.RAW + EXTRA;
     private final MappingRemoteVerifier verifier = new MappingRemoteVerifier();
     private final Extraction input =
@@ -39,7 +43,8 @@ class MappingRemoteTemplateVerifierTests {
                                     List.of(),
                                     List.of(
                                             new Link("https://example.invalid/p/demo", "Hồ sơ"),
-                                            new Link("mailto:x@example.invalid", null)))),
+                                            new Link("mailto:x@example.invalid", null),
+                                            new Link("tel:+84000000000", null)))),
                     "synthetic-profile",
                     List.of());
     private final String hash = MappingDigests.sha256(MappingDigests.canonical(input));
@@ -134,6 +139,36 @@ class MappingRemoteTemplateVerifierTests {
         assertThatThrownBy(() -> verify(body))
                 .isInstanceOfSatisfying(
                         MappingRemoteException.class, e -> assertThat(e.status()).isEqualTo(422));
+    }
+
+    private ObjectNode personalEmail(ObjectNode body, String email) {
+        ((ObjectNode) body.path("personal"))
+                .putObject("email")
+                .put("value", email)
+                .set("evidence", ev(email));
+        return body;
+    }
+
+    private ObjectNode referenceRow(ObjectNode body, String span, String name, String title) {
+        var row = ((ArrayNode) template(body).path("references")).addObject();
+        row.put("name", name).put("title", title).putNull("company").putNull("relation");
+        row.putNull("email").putNull("phone");
+        row.set("span", ev(span));
+        var proof = row.putObject("evidence");
+        if (name != null) proof.set("name", ev(name));
+        if (title != null) proof.set("title", ev(title));
+        return row;
+    }
+
+    private ObjectNode onlyReference(ObjectNode body) {
+        ((ArrayNode) template(body).path("references")).removeAll();
+        return body;
+    }
+
+    private void contactExcluded(TemplateMappingResult result, String email, boolean excluded) {
+        assertThat(result.personalInfo().get("email").raw()).isEqualTo(excluded ? null : email);
+        assertThat(result.issues().stream().anyMatch(i -> i.code().equals("CONTACT_IN_REFERENCE")))
+                .isEqualTo(excluded);
     }
 
     @Test
@@ -387,5 +422,126 @@ class MappingRemoteTemplateVerifierTests {
             ((ArrayNode) body.path("issues")).addObject().put("code", code).putNull("field");
             rejected(body);
         }
+    }
+
+    @Test
+    void spanOfADroppedRowStillExcludesTheContact() {
+        var body = personalEmail(onlyReference(body()), "ref2@example.invalid");
+        var row =
+                referenceRow(body, "Lê Mẫu, Giám đốc, ref2@example.invalid", "Lê Mẫu", "Giám đốc");
+        ((ObjectNode) row.path("evidence")).set("title", ev("Giám"));
+        var result = verify(body);
+        assertThat(result.template().references()).isEmpty();
+        assertThat(result.issues()).extracting("code").contains("TEMPLATE_EVIDENCE_INVALID");
+        contactExcluded(result, "ref2@example.invalid", true);
+    }
+
+    @Test
+    void spanOfATruncatedRowAndOfDisabledReferencesStillExcludeTheContact() {
+        var body = personalEmail(onlyReference(body()), "ref2@example.invalid");
+        referenceRow(body, "Nguyễn Mẫu, Trưởng phòng", "Nguyễn Mẫu", "Trưởng phòng");
+        referenceRow(body, "Lê Mẫu, Giám đốc, ref2@example.invalid", "Lê Mẫu", "Giám đốc");
+        var result = verify(body, config("references", true, 1));
+        assertThat(result.template().references()).hasSize(1);
+        contactExcluded(result, "ref2@example.invalid", true);
+        result = verify(body, config("references", false, 0));
+        assertThat(result.template().references()).isEmpty();
+        contactExcluded(result, "ref2@example.invalid", true);
+    }
+
+    @Test
+    void referencesWithMaxItemsZeroAreTruncatedEntirely() {
+        var result = verify(body(), config("references", true, 0));
+        assertThat(result.template().references()).isEmpty();
+        assertThat(result.issues()).extracting("code").contains("TEMPLATE_TRUNCATED");
+    }
+
+    @Test
+    void wrongNameOffsetKeepsSpanValidWhenTitleIsInsideIt() {
+        var body = personalEmail(onlyReference(body()), "ref2@example.invalid");
+        var row =
+                referenceRow(body, "Lê Mẫu, Giám đốc, ref2@example.invalid", "Lê Mẫu", "Giám đốc");
+        ((ObjectNode) row.path("evidence")).set("name", ev("Mục tiêu"));
+        var result = verify(body);
+        assertThat(result.template().references()).isEmpty();
+        contactExcluded(result, "ref2@example.invalid", true);
+    }
+
+    @Test
+    void spanLengthIsCappedAtFifteenHundredCodePoints() {
+        for (int length : List.of(1500, 1501)) {
+            var body = personalEmail(onlyReference(body()), "lv@example.invalid");
+            referenceRow(body, LONG.substring(0, length), "Lê Văn Mẫu", null);
+            var result = verify(body);
+            boolean valid = length == 1500;
+            assertThat(result.template().references()).hasSize(valid ? 1 : 0);
+            contactExcluded(result, "lv@example.invalid", valid);
+            if (!valid)
+                assertThat(result.issues())
+                        .extracting("code")
+                        .contains("TEMPLATE_EVIDENCE_INVALID");
+        }
+    }
+
+    @Test
+    void spanOverlappingTheCandidateNameIsRejectedAndNotUsed() {
+        var body = onlyReference(body());
+        referenceRow(body, "Synthetic Person", "Synthetic Person", null);
+        var result = verify(body);
+        assertThat(result.template().references()).isEmpty();
+        assertThat(result.issues()).extracting("code").contains("TEMPLATE_EVIDENCE_INVALID");
+        assertThat(result.issues()).extracting("code").doesNotContain("CONTACT_IN_REFERENCE");
+    }
+
+    @Test
+    void spanWithoutNameTitleOrCompanyProofIsRejectedAndNotUsed() {
+        var body = personalEmail(onlyReference(body()), "ref2@example.invalid");
+        referenceRow(body, "Lê Mẫu, Giám đốc, ref2@example.invalid", null, null);
+        var result = verify(body);
+        assertThat(result.template().references()).isEmpty();
+        contactExcluded(result, "ref2@example.invalid", false);
+        var outside = personalEmail(onlyReference(body()), "ref2@example.invalid");
+        referenceRow(outside, "Lê Mẫu, Giám đốc, ref2@example.invalid", "Mục tiêu", null);
+        result = verify(outside);
+        assertThat(result.template().references()).isEmpty();
+        contactExcluded(result, "ref2@example.invalid", false);
+    }
+
+    @Test
+    void annotationWithMailtoOrTelIsInvalid() {
+        for (int index : List.of(1, 2)) {
+            var body = body();
+            var row = (ObjectNode) template(body).path("links").get(1);
+            ((ObjectNode) row.path("evidence")).put("index", index);
+            row.put("url", index == 1 ? "mailto:x@example.invalid" : "tel:+84000000000");
+            onlyIssue(verify(body), "links", "LINK_INVALID");
+        }
+    }
+
+    @Test
+    void objectiveWithNineSpansIsInvalid() {
+        var body = body();
+        var spans = (ArrayNode) template(body).path("objective").path("evidence");
+        spans.removeAll();
+        for (int i = 0; i < 9; i++) spans.add(ev("Phát triển hệ thống"));
+        var result = verify(body);
+        assertThat(result.template().objective()).isNull();
+        onlyIssue(result, "objective", "TEMPLATE_EVIDENCE_INVALID");
+    }
+
+    @Test
+    void protocolRelativeAndPortLinksFollowTheSchemeRule() {
+        var relative = body();
+        var row = (ObjectNode) template(relative).path("links").get(0);
+        row.put("url", "//example.invalid/x");
+        row.set("evidence", ev("//example.invalid/x"));
+        onlyIssue(verify(relative), "links", "LINK_INVALID");
+        var port = body();
+        row = (ObjectNode) template(port).path("links").get(0);
+        row.put("url", "example.invalid:8080/p");
+        row.set("evidence", ev("example.invalid:8080/p"));
+        var result = verify(port);
+        assertThat(result.issues()).isEmpty();
+        assertThat(result.template().links().getFirst().url()).isEqualTo("example.invalid:8080/p");
     }
 }
