@@ -8,6 +8,7 @@ import com.cvcompass.backend.candidate.dto.ExtendedStoredRow;
 import com.cvcompass.backend.candidate.dto.Proposal;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.mapping.ExtendedItems;
+import com.cvcompass.backend.candidate.mapping.TemplateItems;
 import com.cvcompass.backend.candidate.repository.ExtendedWriteRepository;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
 import java.util.ArrayList;
@@ -32,7 +33,11 @@ public class ExtendedPublication {
                     ExtendedSection.SKILLS,
                     ExtendedSection.EDUCATION,
                     ExtendedSection.LANGUAGES,
-                    ExtendedSection.CERTIFICATES);
+                    ExtendedSection.CERTIFICATES,
+                    ExtendedSection.REFERENCES,
+                    ExtendedSection.ACHIEVEMENTS,
+                    ExtendedSection.SALARIES,
+                    ExtendedSection.LINKS);
     private static final ExtendedPlan NONE = new ExtendedPlan(List.of(), 0);
     private final ExtendedWriteRepository repository;
     private final ObjectMapper json;
@@ -133,6 +138,14 @@ public class ExtendedPublication {
                                 "UNVERIFIED",
                                 result.documentId(),
                                 result.id()));
+    }
+
+    /** Envelope 5: the {@code extended} block plus the template list sections as extended ones. */
+    public static JsonNode withTemplate(JsonNode extended, JsonNode template) {
+        if (extended == null || !extended.isObject() || !template.isObject()) return extended;
+        var merged = (ObjectNode) extended.deepCopy();
+        merged.setAll(TemplateItems.sections(template));
+        return merged;
     }
 
     public static boolean hasItems(JsonNode extended) {

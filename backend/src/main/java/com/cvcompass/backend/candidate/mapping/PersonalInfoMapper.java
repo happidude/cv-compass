@@ -10,7 +10,16 @@ import tools.jackson.databind.node.ObjectNode;
 public final class PersonalInfoMapper {
     private static final ObjectMapper JSON = new ObjectMapper();
     public static final Set<String> FIELDS =
-            Set.of("fullName", "email", "phone", "location", "summary", "gender", "dateOfBirth");
+            Set.of(
+                    "fullName",
+                    "email",
+                    "phone",
+                    "location",
+                    "summary",
+                    "gender",
+                    "dateOfBirth",
+                    "objective",
+                    "hometown");
     // From 3.3 the profile keeps the canonical province and ISO date; the full source text
     // stays in the field metadata (raw + evidence) for review.
     private static final Set<String> V33_NORMALIZED = Set.of("location", "dateOfBirth");
@@ -42,7 +51,7 @@ public final class PersonalInfoMapper {
     }
 
     private static String canonical(String name, String value) {
-        if (name.equals("summary"))
+        if (name.equals("summary") || name.equals("objective"))
             return Normalizer.normalize(value, Normalizer.Form.NFC)
                     .replace("\r\n", "\n")
                     .replace("\r", "\n")

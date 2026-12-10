@@ -410,10 +410,12 @@ class ExperiencePublicationIntegrationTests {
     // ---- P-V3 extended publication (envelope 4); synthetic data only ----
 
     private java.util.function.BiConsumer<ObjectNode, ObjectNode> extendedFactory;
+    private java.util.function.BiConsumer<ObjectNode, ObjectNode> templateFactory;
 
     @AfterEach
     void resetExtended() {
         extendedFactory = null;
+        templateFactory = null;
     }
 
     private long publishExtended(CvDocument doc, String raw, Extended fill) throws Exception {
@@ -557,6 +559,128 @@ class ExperiencePublicationIntegrationTests {
         assertThat(profile(four).experiences()).hasSameSizeAs(profile(five).experiences());
         for (String table : List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
             assertThat(rows(table, b)).as(table).isEmpty();
+    }
+
+    // ---- TF-11a template publication (envelope 5); synthetic data only ----
+
+    private void template(ObjectNode body, ObjectNode t, String link, String salary, String ref) {
+        t.set("objective", new ObjectMapper().createObjectNode().put("value", "Muc tieu thu"));
+        ((ObjectNode) t.get("objective")).putArray("evidence").add(evidence(body, "Muc tieu thu"));
+        var hometown = t.putObject("hometown").put("value", "Nghệ An");
+        hometown.set("evidence", evidence(body, "Nghệ An"));
+        t.set("referencesOnRequest", evidence(body, "Co the cung cap"));
+        var r = t.withArray("references").addObject().put("name", ref);
+        r.put("relation", "Quản lý trực tiếp").put("email", "ref@example.test");
+        r.putObject("evidence").set("name", evidence(body, ref));
+        r.set("span", evidence(body, ref));
+        var a = t.withArray("achievements").addObject().put("kind", "TRAINING");
+        a.put("name", "Khoa Gia Lap").put("organization", "Vien X").put("year", 2021);
+        a.putObject("evidence").set("name", evidence(body, "Khoa Gia Lap"));
+        var s = t.putObject("salary").putObject("current").put("value", salary);
+        s.set("evidence", evidence(body, salary));
+        var l = t.withArray("links").addObject().put("url", link).put("source", "TEXT");
+        l.set("evidence", evidence(body, link));
+        t.withArray("links").addObject().put("url", "http://").put("source", "TEXT");
+    }
+
+    private long publishTemplate(CvDocument doc, String link, String salary, String ref)
+            throws Exception {
+        templateFactory = (body, t) -> template(body, t, link, salary, ref);
+        return publish(doc, raw(), 5);
+    }
+
+    @Test
+    void templateImportWritesAllFourTablesAndBasicFields() throws Exception {
+        var doc = imported();
+        long result = publishTemplate(doc, "github.com/abc", "15 triệu + thưởng", "Nguyen Thu");
+        long c = profile(doc).id();
+        assertThat(ledger(result)).isEqualTo("PUBLISHED");
+        assertThat(active("REFERENCES", c))
+                .singleElement()
+                .satisfies(
+                        r -> {
+                            assertThat(r.get("RELATION_CODE")).isEqualTo("DIRECT_MANAGER");
+                            assertThat(r.get("NAME_FOLDED")).isEqualTo("nguyen thu");
+                        });
+        assertThat(active("ACHIEVEMENTS", c))
+                .singleElement()
+                .satisfies(r -> assertThat(r.get("KIND")).isEqualTo("TRAINING"));
+        assertThat(active("SALARIES", c))
+                .singleElement()
+                .satisfies(
+                        r -> {
+                            assertThat(r.get("KIND")).isEqualTo("CURRENT");
+                            assertThat(r.get("CURRENCY")).isEqualTo("VND");
+                        });
+        assertThat(active("LINKS", c))
+                .singleElement()
+                .satisfies(
+                        r -> {
+                            assertThat(r.get("URL_NORMALIZED")).isEqualTo("https://github.com/abc");
+                            assertThat(r.get("KIND")).isEqualTo("GITHUB");
+                        });
+        var basic = profile(doc).basic();
+        assertThat(basic.path("objective").asString()).isEqualTo("Muc tieu thu");
+        assertThat(basic.path("hometown").asString()).isEqualTo("Nghệ An");
+        assertThat(
+                        jdbc.queryForMap(
+                                "SELECT \"HOMETOWN_PROVINCE\" h,\"REFERENCES_ON_REQUEST\" r FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                c))
+                .containsEntry("h", "Nghệ An")
+                .containsEntry("r", true);
+        var codes =
+                jdbc.queryForList(
+                        "SELECT i->>'code' FROM \"CANDIDATE\".\"PROFILES\", jsonb_array_elements(\"EXTENSIONS\"->'mapping'->'issues') i WHERE \"CANDIDATE_ID\"=?",
+                        String.class,
+                        c);
+        assertThat(codes).contains("SALARY_UNPARSED", "LINK_INVALID");
+    }
+
+    @Test
+    void templateRepublishSupersedesProtectsHrRowsAndKeepsTombstones() throws Exception {
+        var doc = imported();
+        publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long c = profile(doc).id();
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"LINKS\" SET \"STATE\"='CONFIRMED' WHERE \"CANDIDATE_ID\"=?",
+                c);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"REFERENCES\" SET \"DELETED\"=true,\"STATE\"='EDITED',\"ORIGIN\"='USER' WHERE \"CANDIDATE_ID\"=?",
+                c);
+        publishTemplate(doc, "github.com/abc", "20 triệu/tháng", "Nguyen  Thu");
+        assertThat(active("LINKS", c))
+                .singleElement()
+                .satisfies(r -> assertThat(r.get("STATE")).isEqualTo("CONFIRMED"));
+        assertThat(active("REFERENCES", c)).isEmpty();
+        assertThat(active("SALARIES", c))
+                .singleElement()
+                .satisfies(r -> assertThat(r.get("MIN_AMOUNT").toString()).startsWith("20000000"));
+        assertThat(rows("SALARIES", c)).hasSize(2);
+    }
+
+    @Test
+    void templateUploadProposesNewSectionsAndAcceptWritesRows() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long c = profile(first).id();
+        var second = document();
+        attach(second, c);
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        assertThat(rows("LINKS", c)).isEmpty();
+        var proposals =
+                queries.proposals(c, null, 100).stream()
+                        .filter(p -> p.kind().equals("EXTENDED"))
+                        .toList();
+        assertThat(proposals)
+                .extracting(p -> p.data().path("section").asString())
+                .contains("references", "achievements", "salaries", "links");
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        assertThat(queries.proposals(c, null, 100)).hasSameSizeAs(queries.proposals(c, null, 100));
+        for (var p : proposals) decide(c, p.id(), "ACCEPT", null);
+        assertThat(active("LINKS", c)).hasSize(1);
+        assertThat(active("SALARIES", c)).hasSize(1);
+        assertThat(active("REFERENCES", c)).hasSize(1);
+        assertThat(active("ACHIEVEMENTS", c)).hasSize(1);
     }
 
     private static List<Map<String, Object>> shape(List<Map<String, Object>> rows) {
@@ -1064,6 +1188,7 @@ class ExperiencePublicationIntegrationTests {
                     template.putArray("references");
                     template.putArray("achievements");
                     template.putArray("links");
+                    if (templateFactory != null) templateFactory.accept(body, template);
                 }
             }
         }

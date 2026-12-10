@@ -104,6 +104,76 @@ public final class ExtendedItems {
                         Arrays.asList(language, Fold.fold(language), code, text(node, "level")));
                 key = ExtendedKeys.language(code, Fold.fold(language));
             }
+            case REFERENCES -> {
+                var name = text(node, "name");
+                var title = text(node, "title");
+                var company = text(node, "company");
+                var email = text(node, "email");
+                var phone = text(node, "phone");
+                if (name == null
+                        && title == null
+                        && company == null
+                        && email == null
+                        && phone == null) return null;
+                var relation = text(node, "relation");
+                values.addAll(
+                        Arrays.asList(
+                                name,
+                                Fold.fold(name),
+                                title,
+                                Fold.fold(title),
+                                company,
+                                Fold.fold(company),
+                                relation,
+                                RelationCodes.code(relation),
+                                email,
+                                phone));
+                key = ExtendedKeys.reference(Fold.fold(name), Fold.fold(title), Fold.fold(company));
+            }
+            case ACHIEVEMENTS -> {
+                var kind = text(node, "kind");
+                var name = text(node, "name");
+                if (name == null || !"ACHIEVEMENT".equals(kind) && !"TRAINING".equals(kind))
+                    return null;
+                int year = node.path("year").asInt(0);
+                values.addAll(
+                        Arrays.asList(
+                                kind,
+                                name,
+                                Fold.fold(name),
+                                text(node, "organization"),
+                                node.path("year").isIntegralNumber() && year >= 1950 && year <= 2100
+                                        ? year
+                                        : null));
+                key = ExtendedKeys.achievement(kind, Fold.fold(name));
+            }
+            case SALARIES -> {
+                var kind = text(node, "kind");
+                var raw = text(node, "raw");
+                if (raw == null || !"CURRENT".equals(kind) && !"EXPECTED".equals(kind)) return null;
+                var parsed = SalaryParser.parse(raw);
+                values.addAll(
+                        Arrays.asList(
+                                kind,
+                                raw,
+                                parsed.min(),
+                                parsed.max(),
+                                parsed.currency(),
+                                parsed.period(),
+                                parsed.taxBasis(),
+                                parsed.negotiable()));
+                key = ExtendedKeys.single(kind);
+            }
+            case LINKS -> {
+                var url = text(node, "url");
+                var source = text(node, "source");
+                if (url == null || !"TEXT".equals(source) && !"ANNOTATION".equals(source))
+                    return null;
+                var normalized = UrlNormalizer.normalize(url).orElse(null);
+                if (normalized == null) return null;
+                values.addAll(Arrays.asList(url, normalized, LinkKinds.kind(normalized), source));
+                key = ExtendedKeys.single(normalized);
+            }
             default -> throw new IllegalStateException();
         }
         return new ExtendedDraft(key, values, evidence, node);

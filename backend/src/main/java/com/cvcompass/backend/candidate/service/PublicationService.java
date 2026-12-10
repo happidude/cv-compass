@@ -6,6 +6,7 @@ import com.cvcompass.backend.candidate.events.CandidateChanged;
 import com.cvcompass.backend.candidate.mapper.CandidateValueMapper;
 import com.cvcompass.backend.candidate.mapping.ExperienceKey;
 import com.cvcompass.backend.candidate.mapping.PersonalInfoMapper;
+import com.cvcompass.backend.candidate.mapping.TemplateItems;
 import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
 import com.cvcompass.backend.candidate.repository.PublicationRepository;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
@@ -22,6 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class PublicationService {
@@ -90,10 +93,19 @@ public class PublicationService {
         }
         var body = json.readTree(result.body());
         boolean v3 = mapping.personalInfo();
-        var extendedBody = mapping.schemaVersion() >= 4 ? body.path("extended") : null;
+        var template = mapping.schemaVersion() >= 5 ? body.path("template") : null;
+        var extendedBody =
+                mapping.schemaVersion() >= 4
+                        ? template == null
+                                ? body.path("extended")
+                                : ExtendedPublication.withTemplate(body.path("extended"), template)
+                        : null;
+        // Objective and hometown follow the personal-field rules, so they join personalInfo here.
+        var personalBody = template == null ? body : withPersonal(body, template);
+        boolean referencesOnRequest = TemplateItems.referencesOnRequest(template);
         var personal =
                 PersonalInfoMapper.patch(
-                        body, json.createObjectNode(), mapping.canonicalPersonalValues());
+                        personalBody, json.createObjectNode(), mapping.canonicalPersonalValues());
         boolean usable =
                 "NEEDS_REVIEW".equals(result.quality())
                         && body.path("documentId").asLong() == result.documentId()
@@ -101,6 +113,7 @@ public class PublicationService {
                         && body.path("experiences").isArray()
                         && (!body.path("experiences").isEmpty()
                                 || (v3 && !personal.isEmpty())
+                                || referencesOnRequest
                                 || ExtendedPublication.hasItems(extendedBody));
         if (!usable) {
             publications.ledger(result, null, "SKIPPED", skipReason(result, body));
@@ -134,7 +147,7 @@ public class PublicationService {
         var patch =
                 v3
                         ? PersonalInfoMapper.patch(
-                                body, before.basic(), mapping.canonicalPersonalValues())
+                                personalBody, before.basic(), mapping.canonicalPersonalValues())
                         : json.createObjectNode();
         boolean direct =
                 initial
@@ -248,7 +261,8 @@ public class PublicationService {
                         || extendedPlan.changed();
         if (v3) {
             if (!patch.isEmpty()) {
-                var metadata = PersonalInfoMapper.metadata(body, result.documentId(), result.id());
+                var metadata =
+                        PersonalInfoMapper.metadata(personalBody, result.documentId(), result.id());
                 if (replaceBasic) {
                     var merged = PersonalInfoMapper.merge(before.basic(), patch);
                     repository.mappedBasic(
@@ -273,13 +287,33 @@ public class PublicationService {
                                             .set("metadata", metadata));
             }
         }
+        if (referencesOnRequest && (directPolicy || replaceBasic))
+            changed |= repository.referencesOnRequest(id);
         if (!changed) return true;
         publications.extensions(
                 id,
-                json.createObjectNode().put("schemaVersion", 1).set("mapping", body).toString());
+                json.createObjectNode()
+                        .put("schemaVersion", 1)
+                        .set("mapping", template == null ? body : withIssues(body, template))
+                        .toString());
         revisions.revision(id, version, "SYSTEM", "PUBLISH_MAPPING", before, queries.detail(id));
         events.publishEvent(new CandidateChanged(id));
         return true;
+    }
+
+    private JsonNode withPersonal(JsonNode body, JsonNode template) {
+        var copy = (ObjectNode) body.deepCopy();
+        if (copy.path("personalInfo").isObject())
+            ((ObjectNode) copy.path("personalInfo")).setAll(TemplateItems.personal(template));
+        return copy;
+    }
+
+    /** Stored mapping body with codes of template values dropped or only partly normalized. */
+    private JsonNode withIssues(JsonNode body, JsonNode template) {
+        var copy = (ObjectNode) body.deepCopy();
+        if (copy.path("issues").isArray())
+            TemplateItems.issues(template).forEach(((ArrayNode) copy.path("issues"))::add);
+        return copy;
     }
 
     private void logPublication(CompletedMappings.Result result, String status, String code) {

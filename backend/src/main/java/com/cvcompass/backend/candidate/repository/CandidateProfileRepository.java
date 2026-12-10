@@ -8,6 +8,7 @@ import com.cvcompass.backend.candidate.dto.History;
 import com.cvcompass.backend.candidate.dto.ProfileCore;
 import com.cvcompass.backend.candidate.dto.Proposal;
 import com.cvcompass.backend.candidate.dto.Summary;
+import com.cvcompass.backend.mapping.api.Provinces;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -177,12 +178,26 @@ public class CandidateProfileRepository {
             String origin,
             JsonNode extensions) {
         basic(id, value, fields);
+        // Hometown province is derived from BASIC.hometown like LOCATION_PROVINCE; the CV's own
+        // name.
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"HOMETOWN_PROVINCE\"=? WHERE \"CANDIDATE_ID\"=?",
+                Provinces.canonical(value.path("hometown").asString(null)),
+                id);
         jdbc.update(
                 "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"BASIC_STATE\"=?,\"BASIC_ORIGIN\"=?,\"EXTENSIONS\"=?::jsonb WHERE \"CANDIDATE_ID\"=?",
                 state,
                 origin,
                 extensions.toString(),
                 id);
+    }
+
+    /** Sets the "references on request" flag; never lowers it. True when the flag changed. */
+    public boolean referencesOnRequest(long id) {
+        return jdbc.update(
+                        "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"REFERENCES_ON_REQUEST\"=true WHERE \"CANDIDATE_ID\"=? AND NOT \"REFERENCES_ON_REQUEST\"",
+                        id)
+                > 0;
     }
 
     public void confirmBasic(long id) {

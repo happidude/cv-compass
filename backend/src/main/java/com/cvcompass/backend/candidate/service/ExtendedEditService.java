@@ -136,6 +136,8 @@ public class ExtendedEditService {
                     case EDUCATION -> extended.educations();
                     case LANGUAGES -> extended.languages();
                     case CERTIFICATES -> extended.certificates();
+                    // Template sections are not HR-editable through this API yet.
+                    default -> throw new IllegalStateException();
                 };
         return items.stream()
                 .filter(i -> i.sources().stream().anyMatch(s -> s.id() == itemId))
@@ -155,6 +157,7 @@ public class ExtendedEditService {
             case EDUCATION -> "EDUCATION";
             case LANGUAGES -> "LANGUAGE";
             case CERTIFICATES -> "CERTIFICATE";
+            default -> throw new IllegalStateException();
         };
     }
 }
