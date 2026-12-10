@@ -259,10 +259,12 @@ public class PublicationService {
                         || !inserted.isEmpty()
                         || !proposed.isEmpty()
                         || extendedPlan.changed();
-        if (v3 && (!patch.isEmpty() || referencesOnRequest)) {
+        // A flag the profile already has is not news: no proposal, metadata or revision for it.
+        boolean newFlag = referencesOnRequest && !repository.referencesOnRequestEnabled(id);
+        if (v3 && (!patch.isEmpty() || newFlag)) {
             var metadata =
                     PersonalInfoMapper.metadata(personalBody, result.documentId(), result.id());
-            boolean flagDirect = referencesOnRequest && patch.isEmpty() && directPolicy;
+            boolean flagDirect = newFlag && patch.isEmpty() && directPolicy;
             if (replaceBasic && !patch.isEmpty()) {
                 var merged = PersonalInfoMapper.merge(before.basic(), patch);
                 repository.mappedBasic(
@@ -276,24 +278,26 @@ public class PublicationService {
                                 metadata,
                                 metadata.path("fields").propertyNames(),
                                 false));
-                if (referencesOnRequest) repository.referencesOnRequest(id);
+                if (newFlag) repository.referencesOnRequest(id);
                 changed = true;
             } else if (flagDirect) {
-                repository.personalExtensions(
-                        id,
-                        PersonalInfoMapper.extensions(
-                                before.extensions(),
-                                metadata,
-                                java.util.List.of("referencesOnRequest"),
-                                false));
-                repository.referencesOnRequest(id);
-                changed = true;
+                // The flag only counts as a change (revision, event) when it really flips.
+                if (repository.referencesOnRequest(id)) {
+                    repository.personalExtensions(
+                            id,
+                            PersonalInfoMapper.extensions(
+                                    before.extensions(),
+                                    metadata,
+                                    java.util.List.of("referencesOnRequest"),
+                                    false));
+                    changed = true;
+                }
             } else {
                 // The flag rides along with its personal proposal; ACCEPT sets it.
                 var data = json.createObjectNode();
                 data.set("patch", patch);
                 data.set("metadata", metadata);
-                if (referencesOnRequest) data.put("referencesOnRequest", true);
+                if (newFlag) data.put("referencesOnRequest", true);
                 changed |= publications.proposePersonal(id, result, data);
             }
         }

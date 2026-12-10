@@ -199,6 +199,14 @@ public class CandidateProfileRepository {
                 id);
     }
 
+    public boolean referencesOnRequestEnabled(long id) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        "SELECT \"REFERENCES_ON_REQUEST\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                        Boolean.class,
+                        id));
+    }
+
     /** Sets the "references on request" flag; never lowers it. True when the flag changed. */
     public boolean referencesOnRequest(long id) {
         return jdbc.update(

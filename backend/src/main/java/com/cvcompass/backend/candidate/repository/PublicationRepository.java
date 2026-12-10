@@ -149,11 +149,12 @@ public class PublicationRepository {
     public boolean proposePersonal(long id, CompletedMappings.Result result, JsonNode data) {
         var existing =
                 jdbc.queryForList(
-                        "SELECT \"DATA\"->'patch' AS patch FROM \"CANDIDATE\".\"PROPOSALS\" WHERE \"CANDIDATE_ID\"=? AND \"KIND\"='PERSONAL_INFO' AND \"STATUS\"='OPEN'",
-                        String.class,
+                        "SELECT \"ID\",\"DATA\"::text AS data FROM \"CANDIDATE\".\"PROPOSALS\" WHERE \"CANDIDATE_ID\"=? AND \"KIND\"='PERSONAL_INFO' AND \"STATUS\"='OPEN'",
                         id);
-        for (String value : existing) {
-            var previous = json.readTree(value);
+        boolean flag = data.path("referencesOnRequest").asBoolean();
+        for (var row : existing) {
+            var stored = json.readTree((String) row.get("data"));
+            var previous = stored.path("patch");
             var patch = data.path("patch");
             if (!new java.util.HashSet<>(previous.propertyNames())
                     .equals(new java.util.HashSet<>(patch.propertyNames()))) continue;
@@ -163,7 +164,20 @@ public class PublicationRepository {
                         patch.path(field).isString()
                                 && com.cvcompass.backend.candidate.mapping.PersonalInfoMapper.same(
                                         field, previous.path(field), patch.path(field).asString());
-            if (equal) return false;
+            if (!equal) continue;
+            if (!flag || stored.path("referencesOnRequest").asBoolean()) return false;
+            // Same patch is already open without the flag: add the flag instead of a new proposal.
+            var merged = (tools.jackson.databind.node.ObjectNode) stored.deepCopy();
+            merged.put("referencesOnRequest", true);
+            var fields = data.path("metadata").path("fields").path("referencesOnRequest");
+            if (fields.isObject() && merged.path("metadata").path("fields").isObject())
+                ((tools.jackson.databind.node.ObjectNode) merged.path("metadata").path("fields"))
+                        .set("referencesOnRequest", fields);
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"PROPOSALS\" SET \"DATA\"=?::jsonb WHERE \"ID\"=?",
+                    merged.toString(),
+                    row.get("ID"));
+            return true;
         }
         jdbc.update(
                 "INSERT INTO \"CANDIDATE\".\"PROPOSALS\" (\"ID\",\"CANDIDATE_ID\",\"RESULT_ID\",\"DOCUMENT_ID\",\"DATA\",\"KIND\") VALUES (?,?,?,?,?::jsonb,'PERSONAL_INFO')",

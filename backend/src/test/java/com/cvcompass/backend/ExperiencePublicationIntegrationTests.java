@@ -809,6 +809,88 @@ class ExperiencePublicationIntegrationTests {
                 .isEqualTo("Hà Nội");
     }
 
+    @Test
+    void emptyTemplateListsSupersedeOldMappingRowsOfTheSameDocument() throws Exception {
+        var doc = imported();
+        publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long c = profile(doc).id();
+        templateFactory = null;
+        publish(doc, raw(), 5);
+        for (String table : List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
+            assertThat(active(table, c)).as(table).isEmpty();
+    }
+
+    private void withoutFlag(CvDocument doc) throws Exception {
+        templateFactory =
+                (body, t) -> {
+                    template(body, t, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+                    t.putNull("referencesOnRequest");
+                };
+        publish(doc, raw(), 5);
+    }
+
+    @Test
+    void openPersonalProposalGainsTheFlagInsteadOfANewProposalAndEditCanDropIt() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long c = profile(first).id();
+        var second = document();
+        attach(second, c);
+        withoutFlag(second);
+        assertThat(personalProposal(c).has("referencesOnRequest")).isFalse();
+        long personal =
+                queries.proposals(c, null, 100).stream()
+                        .filter(p -> p.kind().equals("PERSONAL_INFO"))
+                        .count();
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        assertThat(
+                        queries.proposals(c, null, 100).stream()
+                                .filter(p -> p.kind().equals("PERSONAL_INFO"))
+                                .count())
+                .isEqualTo(personal);
+        assertThat(personalProposal(c).path("referencesOnRequest").asBoolean()).isTrue();
+        var proposal =
+                queries.proposals(c, null, 100).stream()
+                        .filter(p -> p.kind().equals("PERSONAL_INFO"))
+                        .findFirst()
+                        .orElseThrow();
+        var edited =
+                new ObjectMapper()
+                        .createObjectNode()
+                        .put("objective", "Muc tieu sua")
+                        .put("referencesOnRequest", false);
+        decide(c, proposal.id(), "EDIT", edited);
+        assertThat(flag(c)).isFalse();
+        assertThat(queries.detail(c).basic().path("objective").asString())
+                .isEqualTo("Muc tieu sua");
+    }
+
+    @Test
+    void enabledFlagIsNotNewsForALaterPublication() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long c = profile(first).id();
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"REFERENCES_ON_REQUEST\"=true WHERE \"CANDIDATE_ID\"=?",
+                c);
+        var second = imported();
+        attach(second, c);
+        templateFactory =
+                (body, t) -> t.set("referencesOnRequest", evidence(body, "Co the cung cap"));
+        publish(second, raw(), 5);
+        assertThat(
+                        queries.detail(c)
+                                .extensions()
+                                .path("personalInfo")
+                                .path("fields")
+                                .has("referencesOnRequest"))
+                .isFalse();
+        assertThat(
+                        queries.proposals(c, null, 100).stream()
+                                .filter(p -> p.kind().equals("PERSONAL_INFO")))
+                .isEmpty();
+    }
+
     private static List<Map<String, Object>> shape(List<Map<String, Object>> rows) {
         var keep =
                 List.of(
