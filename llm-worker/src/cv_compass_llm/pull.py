@@ -336,7 +336,7 @@ def run_attempt(client, config, provider, claim, token, provenance, counts) -> N
                 )
                 if status != 200:
                     raise ValueError('INVALID_INPUT')
-                document = input_document(data)
+                document = input_document(data, links=claim['engineVersion'] == ENGINE_V3)
                 del data
                 event(
                     'input_fetched',

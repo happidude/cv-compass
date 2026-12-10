@@ -12,23 +12,16 @@ from contextlib import redirect_stdout
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from cv_compass_llm.backend_client import BackendClient
-from cv_compass_llm.ocr_input import Document, Page
-from cv_compass_llm.pipeline import extract
-from cv_compass_llm.providers.fake import FakeProvider
-from cv_compass_llm.schema import (
-    Evidence,
-    ExtractionResult,
-    FieldValue,
-    Reference,
-    Template,
-)
 from test_o4_quick_wins import settings as llm_settings
 from test_pull import claim, config
 from test_pull_v3 import pinned_v3
 from test_tf08_template import HEADER, LINES, OPTIONS, tf_response
 
+from cv_compass_llm.backend_client import BackendClient
 from cv_compass_llm.links import LinkedDocument, extract_links
+from cv_compass_llm.ocr_input import Document, Page
+from cv_compass_llm.pipeline import extract
+from cv_compass_llm.providers.fake import FakeProvider
 from cv_compass_llm.pull import _definition, run_attempt, run_pull
 from cv_compass_llm.pull_payload import (
     ENGINE_V2,
@@ -37,6 +30,13 @@ from cv_compass_llm.pull_payload import (
     TEMPLATE,
     compact_result,
     input_document,
+)
+from cv_compass_llm.schema import (
+    Evidence,
+    ExtractionResult,
+    FieldValue,
+    Reference,
+    Template,
 )
 
 PROVENANCE = {'model': 'synthetic-model', 'promptVersion': 'synthetic-v3', 'workerVersion': 'dev'}
@@ -91,7 +91,7 @@ def document(pages=PAGES, **links):
     rows = [{'page': number, 'raw_text': text} for number, text in enumerate(pages, 1)]
     for number, items in links.items():
         rows[int(number[1:]) - 1]['links'] = items
-    return input_document({'pages': rows})
+    return input_document({'pages': rows}, links=True)
 
 
 def pipeline(doc, response=None):
@@ -199,9 +199,15 @@ class InputTests(unittest.TestCase):
             ),
         )
 
-    def test_older_engines_keep_the_plain_document(self):
-        doc = document()
+    def test_older_engines_keep_the_plain_document_and_ignore_links(self):
+        rows = [
+            {'page': 1, 'raw_text': PAGE1, 'links': 'not-a-list'},
+            {'page': 2, 'raw_text': PAGE2},
+        ]
+        doc = input_document({'pages': rows})
         self.assertIs(type(doc), Document)
+        with self.assertRaisesRegex(ValueError, 'INVALID_INPUT'):
+            input_document({'pages': rows}, links=True)
 
     def test_invalid_links_are_rejected(self):
         for bad in (
@@ -329,6 +335,27 @@ class TemplatePayloadTests(unittest.TestCase):
         self.assertEqual(payload['other'], [])
         self.assertNotIn('0900 000 000', json.dumps(payload['personal']))
         self.assertNotIn('mau@example.invalid', json.dumps(payload['personal']))
+        self.assertEqual(set(template['objective']), {'value', 'evidence'})
+        self.assertEqual(set(template['hometown']), {'value', 'evidence'})
+        self.assertEqual(
+            set(reference),
+            {'name', 'title', 'company', 'relation', 'email', 'phone', 'span', 'evidence'},
+        )
+        for row in template['achievements']:
+            self.assertEqual(set(row), {'kind', 'name', 'organization', 'year', 'evidence'})
+            self.assertEqual(
+                set(row['evidence']),
+                {key for key in ('name', 'organization', 'year') if row[key] is not None},
+            )
+        for key in ('current', 'expected'):
+            self.assertEqual(set(template['salary']), {'current', 'expected'})
+            self.assertEqual(set(template['salary'][key]), {'value', 'evidence'})
+            self.assertEqual(
+                set(template['salary'][key]['evidence']), {'page', 'start', 'end', 'text'}
+            )
+        for row in template['links']:
+            self.assertEqual(set(row), {'url', 'source', 'evidence'})
+            self.assertEqual(set(row['evidence']), {'page', 'start', 'end', 'text'})
         self.assertEqual(template['hometown']['value'], 'Xã Hư Cấu, tỉnh Giả Lập')
         self.assertEqual(len(template['objective']['evidence']), 1)
         self.assertEqual(len(template['achievements']), 2)
@@ -349,6 +376,7 @@ class TemplatePayloadTests(unittest.TestCase):
         result = pipeline(doc, data)
         sent = body(result, doc=doc)['template']
         self.assertEqual(sent['references'], [])
+        self.assertEqual(set(sent['referencesOnRequest']), {'evidence'})
         self.assertEqual(
             raw_slice(doc, sent['referencesOnRequest']['evidence']), LINES['on_request']
         )
@@ -447,6 +475,77 @@ class TemplatePayloadTests(unittest.TestCase):
         self.assertEqual(payload['personal']['phone'], None)
         self.assertEqual(payload['other'], [])
 
+    def test_reference_span_must_enclose_its_name_or_title_company(self):
+        text = 'Trần Văn Mẫu\nTrưởng phòng\nmau@example.invalid ĐT 0900 000 000\n'
+        name = Evidence(1, 0, 12, 'Trần Văn Mẫu')
+        title = Evidence(1, 13, 25, 'Trưởng phòng')
+        start = text.index('mau@')
+        span = Evidence(1, start, len(text) - 1, text[start:-1])
+        email = FieldValue(
+            'email', 'mau@example.invalid', Evidence(1, start, start + 19, 'mau@example.invalid')
+        )
+        cases = {
+            'name outside span': Reference('Trần Văn Mẫu', None, None, None, span, {'name': name}),
+            'title outside span, no name': Reference(
+                None, 'Trưởng phòng', None, None, span, {'title': title}
+            ),
+            # A wrong name does not rescue the row even though the title is inside.
+            'name outside, title inside': Reference(
+                'Trần Văn Mẫu',
+                'mau',
+                None,
+                None,
+                span,
+                {'name': name, 'title': Evidence(1, start, start + 3, 'mau')},
+            ),
+        }
+        for label, reference in cases.items():
+            template = replace(empty_template(), references=(reference,), reference_spans=(span,))
+            payload = body(hand_result((email,), template))
+            with self.subTest(label):
+                self.assertEqual(payload['template']['references'], [])
+                self.assertEqual(payload['personal']['email']['value'], 'mau@example.invalid')
+        inside_title = Reference(
+            None, 'mau', None, None, span, {'title': Evidence(1, start, start + 3, 'mau')}
+        )
+        template = replace(empty_template(), references=(inside_title,), reference_spans=(span,))
+        payload = body(hand_result((email,), template))
+        self.assertEqual(len(payload['template']['references']), 1)
+        self.assertIsNone(payload['personal']['email'])
+
+    def test_overlapping_reference_spans_assign_a_contact_once(self):
+        text = 'Trần Văn Mẫu Lê Thị Mẫu 0900 000 000 hết'
+        phone_at = text.index('0900')
+        phone = FieldValue(
+            'phone', '0900 000 000', Evidence(1, phone_at, phone_at + 12, '0900 000 000')
+        )
+        first = Evidence(1, 0, 40, text)
+        second = Evidence(1, 13, 40, text[13:])
+        rows = (
+            Reference(
+                'Trần Văn Mẫu', None, None, None, first, {'name': Evidence(1, 0, 12, text[:12])}
+            ),
+            Reference(
+                'Lê Thị Mẫu', None, None, None, second, {'name': Evidence(1, 13, 23, text[13:23])}
+            ),
+        )
+        template = replace(empty_template(), references=rows, reference_spans=(first, second))
+        payload = body(hand_result((phone,), template))
+        sent = payload['template']['references']
+        self.assertEqual([row['phone'] for row in sent], ['0900 000 000', None])
+        self.assertIsNone(payload['personal']['phone'])
+
+    def test_link_length_limits(self):
+        for size, expected in ((2001, 1), (2048, 1), (2049, 0)):
+            url = 'https://example.invalid/' + 'a' * (size - len('https://example.invalid/'))
+            template = empty_template()
+            doc = LinkedDocument((Page(1, 'ok', 'Xem ' + url + ' .'),))
+            payload = json.loads(
+                compact_result(hand_result((), template), pinned_tf(), PROVENANCE, doc)
+            )
+            with self.subTest(size=size):
+                self.assertEqual(len(payload['template']['links']), expected)
+
     def test_objective_over_2000_characters_is_not_rejected(self):
         part = Evidence(1, 0, 1900, 'a' * 1900)
         second = Evidence(1, 1901, 3800, 'b' * 1899)
@@ -487,8 +586,8 @@ class AttemptTests(unittest.TestCase):
                             'page': 2,
                             'raw_text': PAGE2,
                             'links': [
-                                {'index': 0, 'uri': 'https://example.invalid/p/demo', 'text': 'x'},
-                                {'index': 1, 'uri': 'mailto:mau@example.invalid', 'text': None},
+                                {'index': 0, 'uri': 'mailto:mau@example.invalid', 'text': None},
+                                {'index': 1, 'uri': 'https://example.invalid/p/demo', 'text': 'x'},
                             ],
                         },
                     ]
@@ -512,7 +611,7 @@ class AttemptTests(unittest.TestCase):
                 ('https://example.invalid/p/demo', 'ANNOTATION'),
             ],
         )
-        self.assertEqual(sent['template']['links'][1]['evidence'], {'page': 2, 'index': 0})
+        self.assertEqual(sent['template']['links'][1]['evidence'], {'page': 2, 'index': 1})
 
     def test_engine_mismatch_fails_before_input(self):
         for current, pinned in (

@@ -84,7 +84,7 @@ def _period_valid(row: dict) -> bool:
     )
 
 
-def input_document(data: dict) -> Document:
+def input_document(data: dict, *, links: bool = False) -> Document:
     """L4 input has page/raw_text, without the offline OCR status envelope."""
     rows = data.get('pages')
     if not isinstance(rows, list) or not rows:
@@ -102,10 +102,10 @@ def input_document(data: dict) -> Document:
         raw = row['raw_text']
         pages.append(Page(number, 'ok' if raw.strip() else 'blank', raw))
         # Engine 3.0 only; absent for 1.0/2.0 input, which keeps the old path.
-        links = row.get('links', [])
-        if not isinstance(links, list):
+        rows_links = row.get('links', []) if links else []
+        if not isinstance(rows_links, list):
             raise ValueError('INVALID_INPUT')
-        for link in links:
+        for link in rows_links:
             if (
                 not isinstance(link, dict)
                 or type(link.get('index')) is not int
@@ -117,7 +117,7 @@ def input_document(data: dict) -> Document:
             annotations.append((number, link['index'], link['uri']))
     if not any(page.status == 'ok' for page in pages):
         raise ValueError('INVALID_INPUT')
-    if any('links' in row for row in rows):
+    if links:
         return LinkedDocument(tuple(pages), tuple(annotations))
     return Document(tuple(pages))
 
@@ -221,6 +221,14 @@ def _reference(reference, contacts: dict) -> dict | None:
     return row
 
 
+def _span_encloses(row: dict, span: Evidence) -> bool:
+    """Backend validSpan: the name evidence, or else a title/company evidence, lies inside."""
+    found = row['evidence']
+    if row['name'] is not None:
+        return inside(Evidence(**found['name']), span)
+    return any(inside(Evidence(**found[key]), span) for key in ('title', 'company') if key in found)
+
+
 def _achievement(item) -> dict | None:
     row = {
         'kind': item.kind,
@@ -300,12 +308,29 @@ def compact_result(
     issues = []
     ordered = sorted(result.fields, key=lambda item: (item.evidence.page, item.evidence.start))
     spans = ()
+    sent = ()
     if use_tf and result.template is not None:
         name = next((f for f in ordered if f.key == 'fullName'), None)
-        spans = usable_spans(
-            result.template.reference_spans,
-            name.evidence if name is not None and switches['fullName']['enabled'] else None,
-        )
+        candidate = None
+        if name is not None and switches['fullName']['enabled']:
+            # The same narrowed evidence that personal.fullName will carry.
+            narrowed = _string_evidence(name.value, name.evidence)
+            candidate = Evidence(**narrowed) if narrowed is not None else None
+        usable = usable_spans(result.template.reference_spans, candidate)
+        valid, invalid, sent = set(), set(), []
+        if definition['template']['references']['enabled']:
+            for reference in result.template.references:
+                row = _reference(reference, {})
+                if row is None:
+                    continue
+                if reference.span in usable and _span_encloses(row, reference.span):
+                    sent.append(reference)
+                    valid.add(reference.span)
+                else:
+                    invalid.add(reference.span)
+        # A sent reference whose span fails the backend rule is dropped there, so it must not
+        # swallow contacts; spans of references that are not sent keep blocking.
+        spans = tuple(span for span in usable if span not in invalid or span in valid)
     for field in ordered:
         if field.key in personal and not switches[field.key]['enabled']:
             continue
@@ -411,11 +436,7 @@ def compact_result(
     if use_v3:
         payload['extended'] = _extended_result(result, definition, experiences, issues)
         if use_tf:
-            references = tuple(
-                reference
-                for reference in (result.template.references if result.template else ())
-                if reference.span in spans
-            )
+            references = tuple(sent)
             payload['template'] = _template_result(
                 result.template,
                 definition['template'],
@@ -458,5 +479,12 @@ def compact_result(
     # The objective may legitimately exceed 2000 characters (up to 6000, like the summary).
     bounded({key: value for key, value in payload.items() if key != 'template'})
     if use_tf:
-        bounded({key: value for key, value in payload['template'].items() if key != 'objective'})
+        # Links are capped at 2048 by http_url; the objective by its 6000 code point limit.
+        bounded(
+            {
+                key: value
+                for key, value in payload['template'].items()
+                if key not in ('objective', 'links')
+            }
+        )
     return body

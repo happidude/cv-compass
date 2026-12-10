@@ -10,7 +10,11 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
+from test_e12_b_prompt_cache import send
+from test_o4_quick_wins import settings
+
 from cv_compass_llm.cli import create_provider
+from cv_compass_llm.config import PullConfigError, load_config, load_pull_config
 from cv_compass_llm.ocr_input import Document, Page
 from cv_compass_llm.pipeline import extract
 from cv_compass_llm.prompts import (
@@ -32,10 +36,6 @@ from cv_compass_llm.schema import (
 from cv_compass_llm.segmenter import Block, Span
 from cv_compass_llm.validate_tf import validate_whole_tf
 from cv_compass_llm.validate_v3 import validate_whole_v3
-from test_e12_b_prompt_cache import send
-from test_o4_quick_wins import settings
-
-from cv_compass_llm.config import PullConfigError, load_config, load_pull_config
 
 OPTIONS = dict(dates='v3', name_trim='on', quote_match='strict', prompt_rules='v4')
 HEADER = {'personal': dict.fromkeys(('fullName', 'gender', 'location', 'dateOfBirth', 'summary'))}
