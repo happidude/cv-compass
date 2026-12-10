@@ -64,7 +64,10 @@ public class StoredOcrExtractionReader implements OcrExtractionReader {
                             JsonNode root = json.readTree(stored);
                             var pages = new ArrayList<Page>();
                             String version = root.path("schema_version").asString("");
-                            if (!List.of("cv-compass.ocr/1.0", "cv-compass.ocr/2.0")
+                            if (!List.of(
+                                                    "cv-compass.ocr/1.0",
+                                                    "cv-compass.ocr/2.0",
+                                                    OcrProtocol.RESULT_VERSION_V21)
                                             .contains(version)
                                     || !root.path("pages").isArray()
                                     || root.path("pages").size() > OcrProtocol.MAX_PAGES) {
@@ -96,7 +99,8 @@ public class StoredOcrExtractionReader implements OcrExtractionReader {
                                                 page.path("page_number").asInt(),
                                                 page.path("status").asString(),
                                                 page.path("raw_text").asString(),
-                                                warnings(page.path("warnings"))));
+                                                warnings(page.path("warnings")),
+                                                links(page.path("links"))));
                                 String raw = page.path("raw_text").asString();
                                 int count = raw.codePointCount(0, raw.length());
                                 characters += count;
@@ -119,6 +123,26 @@ public class StoredOcrExtractionReader implements OcrExtractionReader {
                         extractionId)
                 .stream()
                 .findFirst();
+    }
+
+    // Absent for 1.0/2.0 results; 2.1 results were validated on admission, re-checked defensively.
+    private static List<Link> links(JsonNode node) {
+        if (node.isMissingNode()) return List.of();
+        if (!node.isArray() || node.size() > 200) {
+            throw new IllegalArgumentException("Invalid OCR links");
+        }
+        var values = new ArrayList<Link>();
+        for (JsonNode value : node) {
+            if (!value.path("uri").isString()
+                    || !(value.path("text").isString() || value.path("text").isNull())) {
+                throw new IllegalArgumentException("Invalid OCR link");
+            }
+            values.add(
+                    new Link(
+                            value.path("uri").asString(),
+                            value.path("text").isNull() ? null : value.path("text").asString()));
+        }
+        return List.copyOf(values);
     }
 
     private static List<String> warnings(JsonNode node) {

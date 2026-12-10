@@ -8,6 +8,7 @@ import com.cvcompass.backend.mapping.config.MappingProperties;
 import com.cvcompass.backend.mapping.config.MappingRemoteProperties;
 import com.cvcompass.backend.mapping.dto.LlmExtractionDefinition;
 import com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition;
+import com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition;
 import com.cvcompass.backend.mapping.remote.MappingRemoteException;
 import com.cvcompass.backend.mapping.remote.MappingRemoteJson;
 import com.cvcompass.backend.mapping.repository.MappingRemoteRepository;
@@ -168,23 +169,38 @@ public class MappingRemoteService {
                     Attempt attempt = owned(worker, id, tokenHash);
                     live(attempt);
                     Extraction input = currentInput(attempt);
-                    var result =
-                            Map.<String, Object>of(
-                                    "pages",
-                                    input.pages().stream()
-                                            .map(
-                                                    p ->
-                                                            Map.of(
-                                                                    "page",
-                                                                    p.number(),
-                                                                    "raw_text",
-                                                                    p.rawText() == null
-                                                                            ? ""
-                                                                            : p.rawText()))
-                                            .toList());
+                    var result = inputBody(jobs.readClaim(attempt.jobId()).engineVersion(), input);
                     live(attempt);
                     return result;
                 });
+    }
+
+    // Links are sent only to engine 3.0 so engine 1.0/2.0 input bytes stay unchanged.
+    static Map<String, Object> inputBody(String engineVersion, Extraction input) {
+        boolean withLinks = LlmExtractionV3Definition.ENGINE_VERSION.equals(engineVersion);
+        return Map.of(
+                "pages",
+                input.pages().stream()
+                        .map(
+                                p -> {
+                                    var page = new java.util.LinkedHashMap<String, Object>();
+                                    page.put("page", p.number());
+                                    page.put("raw_text", p.rawText() == null ? "" : p.rawText());
+                                    if (withLinks) {
+                                        var links = new java.util.ArrayList<Map<String, Object>>();
+                                        for (int i = 0; i < p.links().size(); i++) {
+                                            var link =
+                                                    new java.util.LinkedHashMap<String, Object>();
+                                            link.put("index", i);
+                                            link.put("uri", p.links().get(i).uri());
+                                            link.put("text", p.links().get(i).text());
+                                            links.add(link);
+                                        }
+                                        page.put("links", links);
+                                    }
+                                    return page;
+                                })
+                        .toList());
     }
 
     public Map<String, Object> heartbeat(String worker, UUID id, String tokenHash, String raw) {

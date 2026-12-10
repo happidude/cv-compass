@@ -1,5 +1,6 @@
 package com.cvcompass.backend.ingestion.api;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,13 +39,27 @@ public interface OcrExtractionReader {
         }
     }
 
-    record Page(int number, String status, String rawText, List<String> warnings) {
+    /** Hyperlink annotation as stored by OCR 2.1; text is null when the annotation box is empty. */
+    record Link(String uri, String text) {}
+
+    // NON_EMPTY keeps the fingerprint of pages without links byte-identical to before OCR 2.1.
+    record Page(
+            int number,
+            String status,
+            String rawText,
+            List<String> warnings,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Link> links) {
         public Page {
             warnings = List.copyOf(warnings);
+            links = List.copyOf(links);
+        }
+
+        public Page(int number, String status, String rawText, List<String> warnings) {
+            this(number, status, rawText, warnings, List.of());
         }
 
         public Page(int number, String status, String rawText) {
-            this(number, status, rawText, List.of());
+            this(number, status, rawText, List.of(), List.of());
         }
     }
 }
