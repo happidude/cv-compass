@@ -161,7 +161,10 @@ class LlmRemoteSerializationTests {
                 .revision(eq(1L), anyLong(), anyString(), anyString(), anyString(), anyString());
         queries =
                 new CandidateQueryService(
-                        profiles, documents, new CandidateExperienceTotals(profiles, documents));
+                        profiles,
+                        mock(com.cvcompass.backend.candidate.repository.ExtendedRepository.class),
+                        documents,
+                        new CandidateExperienceTotals(profiles, documents));
         revisions = new CandidateRevisionService(profiles, queries, json);
         publication =
                 new PublicationService(
