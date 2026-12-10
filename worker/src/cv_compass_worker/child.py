@@ -2,6 +2,7 @@
 
 import json
 import math
+from typing import Any
 from pathlib import Path
 import sys
 import time
@@ -31,7 +32,7 @@ def _link_text(p, link):
     return text[:MAX_LINK_TEXT] or None
 
 
-def page_links(p) -> tuple[list[dict], bool]:
+def page_links(p: Any) -> tuple[list[dict], bool]:
     """Embedded URI annotations of one pdfplumber page as (links, truncated).
 
     URIs are kept verbatim (any scheme); invalid lengths are dropped, never rewritten.
@@ -62,6 +63,11 @@ def _process_page(path, number, config, root, result, with_links=False):
     try:
         with pdfplumber.open(path) as pdf:
             p = pdf.pages[number - 1]
+            if with_links:
+                links, truncated = page_links(p)
+                result['links'] = links
+                if truncated:
+                    result['warnings'].append('LINKS_TRUNCATED')
             raw = p.extract_text(layout=False) or ''
             area = max(1, p.width * p.height)
             image_area = sum(
@@ -71,11 +77,6 @@ def _process_page(path, number, config, root, result, with_links=False):
                 max(0, c['x1'] - c['x0']) * max(0, c['bottom'] - c['top']) for c in p.chars
             )
             image_fraction = max(0, image_area - char_area) / area
-            if with_links:
-                links, truncated = page_links(p)
-                result['links'] = links
-                if truncated:
-                    result['warnings'].append('LINKS_TRUNCATED')
     except Exception:
         result['warnings'].append('NATIVE_EXTRACTION_FAILED')
     timings['native'] = (time.monotonic() - tick) * 1000
@@ -168,7 +169,7 @@ def _process_page(path, number, config, root, result, with_links=False):
     return result
 
 
-def process_page(path, number, config, root, schema_version=None):
+def process_page(path, number, config, root, schema_version: str | None = None):
     started = time.monotonic()
     with_links = schema_version == V21
     result = page(number)

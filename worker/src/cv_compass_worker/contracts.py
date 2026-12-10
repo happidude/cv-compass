@@ -18,7 +18,7 @@ SCHEMA = SCHEMAS[V20]
 VALIDATOR = VALIDATORS[V20]
 
 
-def version_of(value):
+def version_of(value: object) -> str:
     """Schema version of a request/result; anything unknown validates (and fails) as 2.0."""
     version = value.get('schema_version') if isinstance(value, dict) else None
     return version if version in SCHEMAS else V20
@@ -72,7 +72,7 @@ def encoded(result):
     )
 
 
-def ensure_links(result):
+def ensure_links(result: dict) -> None:
     """2.1 pages always carry `links`; synthesized placeholder pages get an empty list."""
     if version_of(result) == V21:
         for item in result['pages']:

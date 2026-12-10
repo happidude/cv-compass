@@ -2,9 +2,12 @@
 
 import copy
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
+
+from cv_compass_worker.__main__ import validated_identity
 from cv_compass_worker.child import MAX_LINKS, page_links, process_page
 from cv_compass_worker.config import Config
 from cv_compass_worker.contracts import (
@@ -25,7 +28,7 @@ TEXT = (
 )
 
 
-def pdf_with_links(path, uris, rect=(50, 715, 130, 730)):
+def pdf_with_links(path, uris, rect=(50, 715, 130, 730), content=TEXT):
     """One-page PDF; each uri becomes a URI link annotation over the `Online profile` line."""
     annots = ' '.join(f'{6 + i} 0 R' for i in range(len(uris)))
     objects = [
@@ -36,7 +39,7 @@ def pdf_with_links(path, uris, rect=(50, 715, 130, 730)):
             f' /Contents 5 0 R /Annots [{annots}] >>'
         ).encode(),
         b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-        b'<< /Length ' + str(len(TEXT)).encode() + b' >>\nstream\n' + TEXT + b'\nendstream',
+        b'<< /Length ' + str(len(content)).encode() + b' >>\nstream\n' + content + b'\nendstream',
     ]
     for uri in uris:
         objects.append(
@@ -170,6 +173,32 @@ class ProcessPageTests(unittest.TestCase):
         self.assertEqual(item['links'][0]['text'], 'Online profile')
         validate_page(item, 1, config(), V21)
 
+    def test_v21_hyperlinks_failure_does_not_fail_page(self):
+        source = self.root / 'a.pdf'
+        pdf_with_links(source, ['https://example.invalid/u'])
+        with mock.patch(
+            'pdfplumber.page.Page.hyperlinks', new_callable=mock.PropertyMock
+        ) as hyperlinks:
+            hyperlinks.side_effect = RuntimeError('boom')
+            item = process_page(source, 1, config(), self.root, V21)
+        self.assertEqual(item['status'], 'ok')
+        self.assertEqual(item['links'], [])
+        self.assertNotIn('NATIVE_EXTRACTION_FAILED', item['warnings'])
+        validate_page(item, 1, config(), V21)
+
+    def test_v21_ocr_branch_keeps_pdf_links(self):
+        source = self.root / 'a.pdf'
+        pdf_with_links(source, ['https://example.invalid/u'], content=b'0 g 100 100 300 300 re f')
+        text = 'Synthetic scanned page with enough ordinary words for extraction.'
+        with (
+            mock.patch('cv_compass_worker.ocr.rotation', return_value=0),
+            mock.patch('cv_compass_worker.ocr.recognize', return_value=(text, None)),
+        ):
+            item = process_page(source, 1, config(), self.root, V21)
+        self.assertEqual((item['status'], item['method']), ('ok', 'ocr'))
+        self.assertEqual([x['uri'] for x in item['links']], ['https://example.invalid/u'])
+        validate_page(item, 1, config(), V21)
+
     def test_v21_without_annotations_has_empty_links(self):
         item = self.run_page([], V21)
         self.assertEqual(item['links'], [])
@@ -220,6 +249,15 @@ class ContractTests(unittest.TestCase):
         result['pages'][0]['links'] = []
         with self.assertRaises(Exception):
             validate_result(result, config())
+
+    def test_unknown_version_is_rejected(self):
+        request = design('examples-v2/request.json')
+        request['schema_version'] = 'cv-compass.ocr/2.2'
+        with self.assertRaises(Exception):
+            validate_request(request)
+        self.assertFalse(validated_identity(request))
+        for version in (V20, V21):
+            self.assertTrue(validated_identity(request | {'schema_version': version}))
 
     def test_v20_example_still_validates(self):
         validate_result(design('examples-v2/result-success.json'), config())
