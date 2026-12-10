@@ -2,7 +2,7 @@
 
 Ngày 10/12/2026 · Mức 3 · Base `develop` @ bbd6f55 · Nguồn: [brief TF](tf-template-fields-brief.md)
 (chủ dự án chốt 10/12/2026) + [P-V3 plan](p-v3-plan.md) §U1–U6 (đã duyệt 30/11, còn D2/D3/E1/E2a/E2b/F).
-Trạng thái: **CHỜ "duyệt plan"**. Không dependency mới (link PDF dùng `pdfplumber` đã có trong worker).
+Trạng thái: **ĐÃ DUYỆT** — chủ dự án trả lời "Duyệt plan" ngày 10/12/2026; mọi Open Questions (§10) theo khuyến nghị in đậm. Không dependency mới (link PDF dùng `pdfplumber` đã có trong worker).
 Implement: subagent Claude `implementer` → `verifier` (affected) → `reviewer` 1 lượt + 1 delta. Không dùng Codex.
 
 ## 0. Hiện trạng đã kiểm lại (khác/bổ sung so với brief)
