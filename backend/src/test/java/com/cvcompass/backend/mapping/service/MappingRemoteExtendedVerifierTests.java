@@ -173,6 +173,12 @@ class MappingRemoteExtendedVerifierTests {
     }
 
     @Test
+    void extendedEnvelopeDigestIsFrozen() {
+        assertThat(MappingDigests.sha256(MappingDigests.canonical(verify(body()))))
+                .isEqualTo("30814b80a5cd55eae6b75fa62c9da3d0d4daa320e8ae622a589f12ae3ab262e1");
+    }
+
+    @Test
     void validCollectionsRoundTripAndPublishCoreAsSchema4() {
         var body = body();
         for (String field : LlmExtractionV2Definition.EXTENDED_FIELDS)

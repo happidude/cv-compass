@@ -22,6 +22,7 @@ import com.cvcompass.backend.mapping.dto.ExtendedMappingResult.Product;
 import com.cvcompass.backend.mapping.dto.ExtendedMappingResult.Skill;
 import com.cvcompass.backend.mapping.dto.LlmExtractionDefinition;
 import com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition;
+import com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition;
 import com.cvcompass.backend.mapping.dto.MappingClaim;
 import com.cvcompass.backend.mapping.dto.MappingOutcome;
 import com.cvcompass.backend.mapping.dto.MappingResult.Evidence;
@@ -29,6 +30,7 @@ import com.cvcompass.backend.mapping.dto.MappingResult.Value;
 import com.cvcompass.backend.mapping.dto.PersonalInfoDefinition;
 import com.cvcompass.backend.mapping.dto.PersonalInfoMappingResult;
 import com.cvcompass.backend.mapping.dto.PersonalInfoMappingResult.PersonalField;
+import com.cvcompass.backend.mapping.dto.TemplateMappingResult;
 import com.cvcompass.backend.mapping.remote.MappingRemoteException;
 import com.cvcompass.backend.mapping.remote.MappingRemoteJson;
 import java.time.DateTimeException;
@@ -49,6 +51,11 @@ public class MappingRemoteVerifier {
     // OTHER_TRUNCATED is worker-owned and deliberately absent from this set.
     private static final Set<String> SERVER_ISSUE_CODES =
             Set.of(
+                    "TEMPLATE_EVIDENCE_INVALID",
+                    "TEMPLATE_VALUE_INVALID",
+                    "TEMPLATE_TRUNCATED",
+                    "LINK_INVALID",
+                    "CONTACT_IN_REFERENCE",
                     "FIELD_DISABLED",
                     "EXTENDED_EVIDENCE_INVALID",
                     "EXTENDED_VALUE_INVALID",
@@ -104,7 +111,8 @@ public class MappingRemoteVerifier {
             String inputHash,
             JsonNode body,
             JsonNode provenance) {
-        boolean v2 = LlmExtractionV2Definition.ENGINE_VERSION.equals(claim.engineVersion());
+        boolean v3 = LlmExtractionV3Definition.ENGINE_VERSION.equals(claim.engineVersion());
+        boolean v2 = v3 || LlmExtractionV2Definition.ENGINE_VERSION.equals(claim.engineVersion());
         var keys =
                 new HashSet<>(
                         Set.of(
@@ -116,11 +124,14 @@ public class MappingRemoteVerifier {
                                 "issues",
                                 "provenance"));
         if (v2) keys.add("extended");
+        if (v3) keys.add("template");
         exact(body, keys);
+        LlmExtractionV2Definition v2Definition =
+                v3
+                        ? ((LlmExtractionV3Definition) claim.definition()).v2Definition()
+                        : v2 ? (LlmExtractionV2Definition) claim.definition() : null;
         LlmExtractionDefinition definition =
-                v2
-                        ? ((LlmExtractionV2Definition) claim.definition()).coreDefinition()
-                        : (LlmExtractionDefinition) claim.definition();
+                v2 ? v2Definition.coreDefinition() : (LlmExtractionDefinition) claim.definition();
         var core = verifyCore(claim, input, inputHash, body, provenance, definition, v2);
         if (!v2) return core;
         var issues = new ArrayList<>(core.issues());
@@ -128,9 +139,17 @@ public class MappingRemoteVerifier {
                 verifyExtended(
                         input,
                         body.path("extended"),
-                        (LlmExtractionV2Definition) claim.definition(),
+                        v2Definition,
                         core.experiences().size(),
                         issues);
+        if (v3)
+            return templateResult(
+                    input,
+                    body,
+                    (LlmExtractionV3Definition) claim.definition(),
+                    core,
+                    extended,
+                    issues);
         return new ExtendedMappingResult(
                 4,
                 core.extractionId(),
@@ -151,6 +170,90 @@ public class MappingRemoteVerifier {
                 issues,
                 core.personalInfo(),
                 extended);
+    }
+
+    private TemplateMappingResult templateResult(
+            Extraction input,
+            JsonNode body,
+            LlmExtractionV3Definition definition,
+            PersonalInfoMappingResult core,
+            Extended extended,
+            List<Issue> issues) {
+        var template =
+                MappingRemoteTemplateVerifier.verify(
+                        input, body.path("template"), definition, issues);
+        // Applied after verifyCore: a reference person's contacts must never become the
+        // candidate's.
+        var spans = template.references().stream().map(r -> r.span()).toList();
+        var personal = new TreeMap<>(core.personalInfo());
+        for (String field : List.of("email", "phone")) {
+            var current = personal.get(field);
+            if (current != null && inSpans(current.evidence(), spans)) {
+                personal.put(
+                        field,
+                        new PersonalField(
+                                current.enabled(),
+                                null,
+                                null,
+                                "NOT_FOUND",
+                                List.of(),
+                                List.of(),
+                                List.of()));
+                issues.add(new Issue("CONTACT_IN_REFERENCE", "references", List.of()));
+            }
+        }
+        var values = new ArrayList<Value>();
+        for (Value value : core.values()) {
+            if (value.field().equalsIgnoreCase("other:url")) {
+                // Engine 3.0 links travel in template.links only; a stray url is dropped, not
+                // fatal.
+                issues.add(new Issue("LINK_INVALID", "links", List.of()));
+                continue;
+            }
+            if (value.field().startsWith("other:")
+                    && inSpans(List.of(value.evidence()), spans)
+                    && contactLike(value.value())) {
+                issues.add(new Issue("CONTACT_IN_REFERENCE", "references", List.of()));
+            } else values.add(value);
+        }
+        return new TemplateMappingResult(
+                5,
+                core.extractionId(),
+                core.ocrSchemaVersion(),
+                core.configId(),
+                core.configRevision(),
+                LlmExtractionV3Definition.ENGINE_VERSION,
+                core.quality(),
+                core.incompleteSource(),
+                core.reason(),
+                values,
+                core.inputSha256(),
+                core.documentId(),
+                core.profileRevision(),
+                core.rulesRevision(),
+                core.taxonomyRevision(),
+                core.experiences(),
+                issues,
+                personal,
+                extended,
+                template);
+    }
+
+    private static boolean inSpans(List<Evidence> evidence, List<Evidence> spans) {
+        return evidence.stream()
+                .anyMatch(
+                        e ->
+                                spans.stream()
+                                        .anyMatch(
+                                                s ->
+                                                        s.page() == e.page()
+                                                                && e.start() >= s.start()
+                                                                && e.end() <= s.end()));
+    }
+
+    private static boolean contactLike(String value) {
+        return PersonalInfoValidation.check("email", value).issue() == null && value.contains("@")
+                || PersonalInfoValidation.checkRemote("phone", value).issue() == null;
     }
 
     private PersonalInfoMappingResult verifyCore(
@@ -581,7 +684,7 @@ public class MappingRemoteVerifier {
                 extendedEvidence(input, row));
     }
 
-    private static Evidence evidence(Extraction input, JsonNode node, String value) {
+    static Evidence evidence(Extraction input, JsonNode node, String value) {
         exact(node, Set.of("page", "start", "end", "text"));
         for (String key : List.of("page", "start", "end"))
             require(
@@ -619,7 +722,7 @@ public class MappingRemoteVerifier {
         return new Evidence(input.id(), page, start, end, text);
     }
 
-    private static String whitespace(String value) {
+    static String whitespace(String value) {
         return value.replaceAll("(?U)\\s+", " ").strip();
     }
 
