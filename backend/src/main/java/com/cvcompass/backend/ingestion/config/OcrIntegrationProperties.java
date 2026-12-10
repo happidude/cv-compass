@@ -56,9 +56,9 @@ public class OcrIntegrationProperties {
     @Getter
     @Setter
     public static class Profile {
-        /** Existing profiles remain v1 until an operator explicitly pins a v2 profile. */
+        /** Existing profiles remain v1 until an operator explicitly pins a v2 or v2.1 profile. */
         @NotNull
-        @Pattern(regexp = "cv-compass\\.ocr/(1|2)\\.0")
+        @Pattern(regexp = "cv-compass\\.ocr/(1\\.0|2\\.0|2\\.1)")
         private String resultVersion = "cv-compass.ocr/1.0";
 
         @NotNull

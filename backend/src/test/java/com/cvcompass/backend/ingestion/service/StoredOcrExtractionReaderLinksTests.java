@@ -69,4 +69,77 @@ class StoredOcrExtractionReaderLinksTests {
                                 .links())
                 .isEmpty();
     }
+
+    @Test
+    void malformedLinksAreRejected() throws Exception {
+        String tooMany =
+                "["
+                        + "{\"uri\":\"https://example.invalid/a\",\"text\":null},".repeat(200)
+                        + "{\"uri\":\"https://example.invalid/a\",\"text\":null}]";
+        for (String links :
+                List.of(
+                        "{}",
+                        "\"x\"",
+                        tooMany,
+                        "[{\"uri\":1,\"text\":null}]",
+                        "[\"https://example.invalid/a\"]",
+                        "[{\"uri\":\"https://example.invalid/a\",\"text\":5}]")) {
+            var subject = reader(result("cv-compass.ocr/2.1", links));
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> subject.find(1))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void validatedV21ResultIsReadBackWithLinks() throws Exception {
+        var json = JsonMapper.builder().build();
+        var validator =
+                new OcrResultValidator(
+                        json,
+                        new com.cvcompass.backend.ingestion.config.OcrJobProperties(),
+                        new org.springframework.core.io.ClassPathResource("ocr/ocr-v2.schema.json"),
+                        new org.springframework.core.io.ClassPathResource("ocr/ocr-v1.schema.json"),
+                        new org.springframework.core.io.ClassPathResource(
+                                "ocr/ocr-v2.1.schema.json"));
+        String envelope =
+                "{\"protocol\":\"cv-compass.ocr-job/1.0\",\"profile_revision\":\"synthetic-v21\","
+                        + "\"exit_code\":0,\"delivered\":true,\"provenance\":{\"worker_commit\":\""
+                        + "a".repeat(40)
+                        + "\",\"image_id\":\"sha256:"
+                        + "b".repeat(64)
+                        + "\"},\"ocr_result\":{\"type\":\"result\",\"schema_version\":\"cv-compass.ocr/2.1\","
+                        + "\"request_id\":\"r1\",\"document_id\":\"1\",\"status\":\"success\",\"page_count\":1,"
+                        + "\"pages\":[{\"page_number\":1,\"status\":\"ok\",\"method\":\"native\","
+                        + "\"raw_text\":\"Synthetic\",\"links\":[{\"uri\":\"https://example.invalid/u\",\"text\":\"Profile\"}],"
+                        + "\"warnings\":[],\"error\":null,\"timings_ms\":{\"native\":1,\"render\":null,\"preprocess\":null,\"ocr\":null,\"total\":1},\"confidence\":null}],"
+                        + "\"warnings\":[],\"errors\":[],\"timings_ms\":{\"preflight\":1,\"cleanup\":1,\"total\":3},"
+                        + "\"engines\":{\"python\":null,\"pdfplumber\":null,\"pdfminer_six\":null,\"pypdfium2\":null,\"pdfium\":null,"
+                        + "\"tesseract\":null,\"leptonica\":null,\"models\":[],\"pillow\":null,\"worker_version\":null},"
+                        + "\"config_fingerprint\":null}}";
+        var stored = validator.parse(envelope).resultJson();
+        var page = reader(stored).find(1).orElseThrow().pages().get(0);
+        assertThat(page.links()).containsExactly(new Link("https://example.invalid/u", "Profile"));
+    }
+
+    @Test
+    void canonicalFingerprintOfLinklessPageIsGolden() {
+        var extraction =
+                new com.cvcompass.backend.ingestion.api.OcrExtractionReader.Extraction(
+                        1,
+                        2,
+                        "cv-compass.ocr/2.0",
+                        "success",
+                        false,
+                        List.of(
+                                new com.cvcompass.backend.ingestion.api.OcrExtractionReader.Page(
+                                        1, "ok", "Synthetic")));
+        String canonical =
+                com.cvcompass.backend.mapping.service.MappingDigests.canonical(extraction);
+        // Hand-written in record declaration order (records ignore alphabetical sorting).
+        assertThat(canonical)
+                .isEqualTo(
+                        "{\"id\":1,\"documentId\":2,\"schemaVersion\":\"cv-compass.ocr/2.0\",\"status\":\"success\",\"legacy\":false,\"pages\":[{\"number\":1,\"status\":\"ok\",\"rawText\":\"Synthetic\",\"warnings\":[]}],\"profileRevision\":null,\"warnings\":[]}");
+        assertThat(com.cvcompass.backend.mapping.service.MappingDigests.sha256(canonical))
+                .isEqualTo("834ba7fa8d082f88303eccaf392f434fd962dae12d44170f30e3684996562b23");
+    }
 }

@@ -17,6 +17,8 @@ import com.cvcompass.backend.mapping.repository.MappingRepository;
 import com.cvcompass.backend.web.OperationalLog;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -183,14 +185,13 @@ public class MappingRemoteService {
                 input.pages().stream()
                         .map(
                                 p -> {
-                                    var page = new java.util.LinkedHashMap<String, Object>();
+                                    var page = new LinkedHashMap<String, Object>();
                                     page.put("page", p.number());
                                     page.put("raw_text", p.rawText() == null ? "" : p.rawText());
                                     if (withLinks) {
-                                        var links = new java.util.ArrayList<Map<String, Object>>();
+                                        var links = new ArrayList<Map<String, Object>>();
                                         for (int i = 0; i < p.links().size(); i++) {
-                                            var link =
-                                                    new java.util.LinkedHashMap<String, Object>();
+                                            var link = new LinkedHashMap<String, Object>();
                                             link.put("index", i);
                                             link.put("uri", p.links().get(i).uri());
                                             link.put("text", p.links().get(i).text());
