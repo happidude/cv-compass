@@ -61,31 +61,34 @@ public final class RelationCodes {
     public static String code(String raw) {
         if (raw == null || raw.isBlank()) return null;
         var words = words(Fold.fold(raw));
-        var hits = new ArrayList<Hit>();
+        // Each hit is {start, end}, parallel to hitCodes.
+        var hits = new ArrayList<int[]>();
+        var hitCodes = new ArrayList<String>();
         for (var entry : PATTERNS.entrySet()) {
             for (var pattern : entry.getValue()) {
                 for (int start = 0; start + pattern.size() <= words.size(); start++) {
                     if (words.subList(start, start + pattern.size()).equals(pattern)) {
-                        hits.add(new Hit(entry.getKey(), start, start + pattern.size()));
+                        hits.add(new int[] {start, start + pattern.size()});
+                        hitCodes.add(entry.getKey());
                     }
                 }
             }
         }
         var codes = new LinkedHashSet<String>();
-        for (var hit : hits) {
-            if (hits.stream().noneMatch(other -> other != hit && other.strictlyContains(hit))) {
-                codes.add(hit.code());
+        for (int i = 0; i < hits.size(); i++) {
+            boolean nested = false;
+            for (int j = 0; j < hits.size() && !nested; j++) {
+                nested = j != i && strictlyContains(hits.get(j), hits.get(i));
             }
+            if (!nested) codes.add(hitCodes.get(i));
         }
         return codes.size() == 1 ? codes.iterator().next() : OTHER;
     }
 
-    private record Hit(String code, int start, int end) {
-        boolean strictlyContains(Hit inner) {
-            return start <= inner.start
-                    && end >= inner.end
-                    && (end - start) > (inner.end - inner.start);
-        }
+    private static boolean strictlyContains(int[] outer, int[] inner) {
+        return outer[0] <= inner[0]
+                && outer[1] >= inner[1]
+                && (outer[1] - outer[0]) > (inner[1] - inner[0]);
     }
 
     private static void add(String code, String... patterns) {

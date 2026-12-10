@@ -10,10 +10,12 @@ public final class UrlNormalizer {
     private static final String TRAILING = ".,;:)]}>\"'";
     private static final Pattern SCHEME_SLASHES =
             Pattern.compile("^([a-zA-Z][a-zA-Z0-9+.-]*)://(.*)$", Pattern.DOTALL);
-    // "scheme:" without slashes (mailto:, tel:, javascript:, data:) unless it is "host:port".
-    private static final Pattern SCHEME_ONLY =
-            Pattern.compile("^([a-zA-Z][a-zA-Z0-9+.-]*):(?!\\d+(?:[/?#]|$)).*$", Pattern.DOTALL);
     private static final Pattern DIGITS = Pattern.compile("\\d{1,5}");
+    // Unicode letter/digit labels separated by dots, or a bracketed IPv6 literal.
+    private static final Pattern HOST =
+            Pattern.compile(
+                    "(?:[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]*[\\p{L}\\p{N}])?)(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]*[\\p{L}\\p{N}])?)*"
+                            + "|\\[[0-9a-fA-F:.]+\\]");
     private static final String[] HOST_PREFIXES = {"www.", "m.", "mobile."};
 
     private UrlNormalizer() {}
@@ -24,8 +26,7 @@ public final class UrlNormalizer {
         while (!text.isEmpty() && TRAILING.indexOf(text.charAt(text.length() - 1)) >= 0) {
             text = text.substring(0, text.length() - 1);
         }
-        if (text.isEmpty() || text.length() > MAX_LENGTH || containsWhitespace(text))
-            return Optional.empty();
+        if (text.isEmpty() || text.length() > MAX_LENGTH || unsafe(text)) return Optional.empty();
 
         String scheme;
         String rest;
@@ -33,11 +34,10 @@ public final class UrlNormalizer {
         if (slashes.matches()) {
             scheme = slashes.group(1).toLowerCase(Locale.ROOT);
             rest = slashes.group(2);
-        } else if (SCHEME_ONLY.matcher(text).matches()) {
-            return Optional.empty();
         } else {
             scheme = "https";
             rest = text.startsWith("//") ? text.substring(2) : text;
+            if (!schemeless(rest)) return Optional.empty();
         }
         if (!scheme.equals("http") && !scheme.equals("https")) return Optional.empty();
 
@@ -67,10 +67,11 @@ public final class UrlNormalizer {
                 }
             }
         }
-        if (host.isEmpty() || host.startsWith(".") || host.endsWith(".")) return Optional.empty();
+        if (!HOST.matcher(host).matches()) return Optional.empty();
         if (!port.isEmpty()) {
             if (!DIGITS.matcher(port).matches()) return Optional.empty();
             int number = Integer.parseInt(port);
+            if (number < 1 || number > 65535) return Optional.empty();
             if (number == (scheme.equals("https") ? 443 : 80)) port = "";
         }
 
@@ -86,6 +87,20 @@ public final class UrlNormalizer {
         return result.length() > MAX_LENGTH ? Optional.empty() : Optional.of(result.toString());
     }
 
+    // Without "//" a colon only means host:port for dotted hosts, localhost or IP literals;
+    // anything else with a colon is a non-http scheme (tel:113, javascript:1, mailto:...).
+    private static boolean schemeless(String rest) {
+        int end = firstOf(rest, '/', '?');
+        String authority = end < 0 ? rest : rest.substring(0, end);
+        int hash = authority.indexOf('#');
+        if (hash >= 0) authority = authority.substring(0, hash);
+        if (authority.startsWith("[")) return true;
+        int colon = authority.indexOf(':');
+        if (colon < 0) return true;
+        String head = authority.substring(0, colon);
+        return head.indexOf('.') > 0 || head.equalsIgnoreCase("localhost");
+    }
+
     private static int firstOf(String value, char a, char b) {
         int first = -1;
         for (char c : new char[] {a, b}) {
@@ -95,7 +110,8 @@ public final class UrlNormalizer {
         return first;
     }
 
-    private static boolean containsWhitespace(String value) {
-        return value.codePoints().anyMatch(Character::isWhitespace);
+    private static boolean unsafe(String value) {
+        return value.codePoints()
+                .anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c) || c == '\\');
     }
 }

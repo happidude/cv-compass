@@ -32,6 +32,7 @@ Liên kết ghi trong CV của ứng viên (chữ hoặc annotation), theo từn
 | CK_LINKS_MAPPING_SOURCE | CHECK | CHECK (((("ORIGIN")::text <> 'MAPPING'::text) OR (("DOCUMENT_ID" IS NOT NULL) AND ("RESULT_ID" IS NOT NULL)))) |
 | CK_LINKS_ORIGIN | CHECK | CHECK ((("ORIGIN")::text = ANY ((ARRAY['MAPPING'::character varying, 'USER'::character varying])::text[]))) |
 | CK_LINKS_SOURCE | CHECK | CHECK ((("SOURCE")::text = ANY ((ARRAY['TEXT'::character varying, 'ANNOTATION'::character varying])::text[]))) |
+| CK_LINKS_SOURCE_ORIGIN | CHECK | CHECK (((("ORIGIN")::text = 'USER'::text) = ("SOURCE" IS NULL))) |
 | CK_LINKS_STATE | CHECK | CHECK ((("STATE")::text = ANY ((ARRAY['UNVERIFIED'::character varying, 'CONFIRMED'::character varying, 'EDITED'::character varying])::text[]))) |
 | CK_LINKS_URL_NORMALIZED | CHECK | CHECK ((("URL_NORMALIZED" ~ '[^[:space:]]'::text) AND (length("URL_NORMALIZED") <= 2048))) |
 | CK_LINKS_URL_RAW | CHECK | CHECK (("URL_RAW" ~ '[^[:space:]]'::text)) |

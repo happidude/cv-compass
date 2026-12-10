@@ -22,6 +22,7 @@ class TemplateFieldsSchemaMigrationIntegrationTests {
     private static long candidate;
     private static long document;
     private static long otherDocument;
+    private static long result;
 
     @BeforeAll
     static void migrate() throws Exception {
@@ -47,6 +48,33 @@ class TemplateFieldsSchemaMigrationIntegrationTests {
                 "INSERT INTO \"CANDIDATE\".\"PROFILES\" (\"CANDIDATE_ID\") VALUES (?)", candidate);
         document = document("a");
         otherDocument = document("b");
+        long processing =
+                jdbc.queryForObject(
+                        "INSERT INTO \"INGESTION\".\"PROCESSING_JOBS\" (\"CV_DOCUMENT_ID\",\"STATUS\") VALUES (?,'COMPLETED') RETURNING \"ID\"",
+                        Long.class,
+                        document);
+        long extraction =
+                jdbc.queryForObject(
+                        "INSERT INTO \"INGESTION\".\"EXTRACTIONS\" (\"CV_DOCUMENT_ID\",\"PROCESSING_JOB_ID\",\"RAW_TEXT\",\"STRUCTURED_DATA\",\"EXTRACTION_METHOD\") VALUES (?,?,'Synthetic template text','{}','TEXT_EXTRACTION') RETURNING \"ID\"",
+                        Long.class,
+                        document,
+                        processing);
+        long config =
+                jdbc.queryForObject(
+                        "INSERT INTO \"MAPPING\".\"CONFIGS\" (\"REVISION\",\"DEFINITION\") VALUES ('synthetic-template','{}') RETURNING \"ID\"",
+                        Long.class);
+        long job =
+                jdbc.queryForObject(
+                        "INSERT INTO \"MAPPING\".\"JOBS\" (\"EXTRACTION_ID\",\"CONFIG_ID\",\"ENGINE_VERSION\") VALUES (?,?,'synthetic/3.0') RETURNING \"ID\"",
+                        Long.class,
+                        extraction,
+                        config);
+        result =
+                jdbc.queryForObject(
+                        "INSERT INTO \"MAPPING\".\"RESULTS\" (\"JOB_ID\",\"SCHEMA_VERSION\",\"QUALITY\",\"DIGEST\",\"RESULT\") VALUES (?,5,'NEEDS_REVIEW',?,'{}') RETURNING \"ID\"",
+                        Long.class,
+                        job,
+                        "d".repeat(64));
     }
 
     @AfterAll
@@ -171,6 +199,7 @@ class TemplateFieldsSchemaMigrationIntegrationTests {
         rejected("ACHIEVEMENTS", row, "NAME_RAW", "' '", "CK_ACHIEVEMENTS_NAME_RAW");
         rejected(
                 "ACHIEVEMENTS", row, "ORGANIZATION_RAW", "' '", "CK_ACHIEVEMENTS_ORGANIZATION_RAW");
+        insert("ACHIEVEMENTS", with(row, "NAME_FOLDED", "'no-year'"));
         insert("ACHIEVEMENTS", with(with(row, "YEAR", "1950"), "KIND", "'TRAINING'"));
         insert("ACHIEVEMENTS", with(with(row, "YEAR", "2100"), "NAME_FOLDED", "'other'"));
         for (String documentId : List.of("NULL", Long.toString(document))) {
@@ -218,6 +247,18 @@ class TemplateFieldsSchemaMigrationIntegrationTests {
                                 "'EXPECTED'"),
                         "DOCUMENT_ID",
                         Long.toString(otherDocument)));
+        insert(
+                "SALARIES",
+                with(
+                        with(with(row, "MIN_AMOUNT", "5"), "KIND", "'EXPECTED'"),
+                        "DOCUMENT_ID",
+                        Long.toString(document("e"))));
+        insert(
+                "SALARIES",
+                with(
+                        with(with(row, "MAX_AMOUNT", "5"), "KIND", "'EXPECTED'"),
+                        "DOCUMENT_ID",
+                        Long.toString(document("f"))));
         for (String bad : List.of("'vnd'", "'VN'", "'V1D'")) {
             rejected("SALARIES", row, "CURRENCY", bad, "CK_SALARIES_CURRENCY");
         }
@@ -251,12 +292,22 @@ class TemplateFieldsSchemaMigrationIntegrationTests {
                 "CK_LINKS_URL_NORMALIZED");
         rejected("LINKS", row, "URL_NORMALIZED", "NULL", "URL_NORMALIZED");
         insert("LINKS", with(row, "URL_NORMALIZED", "'" + "a".repeat(2048) + "'"));
+        rejected("LINKS", row, "SOURCE", "'TEXT'", "CK_LINKS_SOURCE_ORIGIN");
+        var mapped = with(with(row, "ORIGIN", "'MAPPING'"), "DOCUMENT_ID", Long.toString(document));
+        mapped = with(mapped, "RESULT_ID", Long.toString(result));
+        rejected("LINKS", mapped, "SOURCE", "NULL", "CK_LINKS_SOURCE_ORIGIN");
         insert(
                 "LINKS",
                 with(
-                        with(row, "SOURCE", "'ANNOTATION'"),
+                        with(mapped, "SOURCE", "'ANNOTATION'"),
                         "URL_NORMALIZED",
                         "'https://example.invalid/x'"));
+        insert(
+                "LINKS",
+                with(
+                        with(mapped, "SOURCE", "'TEXT'"),
+                        "URL_NORMALIZED",
+                        "'https://example.invalid/y'"));
         for (String documentId : List.of("NULL", Long.toString(document))) {
             var keyed =
                     with(

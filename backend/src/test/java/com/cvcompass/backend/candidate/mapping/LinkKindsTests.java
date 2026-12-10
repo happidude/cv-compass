@@ -54,7 +54,11 @@ class LinkKindsTests {
                     "https://example.invalid/x?u=github.com",
                     "https://xgithub.com",
                     "https://fb.com.invalid",
-                    "https://example.invalid"
+                    "https://example.invalid",
+                    "https://xn--unknown.invalid",
+                    "https://[::1]/x",
+                    "https://hồ-sơ.example.invalid",
+                    "https://192.0.2.1/github.com"
                 }) {
             assertThat(LinkKinds.kind(url)).as(url).isEqualTo("OTHER");
         }

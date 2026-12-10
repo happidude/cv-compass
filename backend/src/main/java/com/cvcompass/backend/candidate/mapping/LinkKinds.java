@@ -2,21 +2,20 @@ package com.cvcompass.backend.candidate.mapping;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Deterministic LINKS.KIND from the host of an already normalized URL. */
 public final class LinkKinds {
     public static final String OTHER = "OTHER";
 
-    private record Rule(String kind, List<String> hosts) {}
-
     // Order matters: *.github.io is a portfolio before the github.com rule is considered.
-    private static final List<Rule> RULES =
+    private static final List<Map.Entry<String, List<String>>> RULES =
             List.of(
-                    new Rule("PORTFOLIO", List.of("github.io")),
-                    new Rule("LINKEDIN", List.of("linkedin.com", "lnkd.in")),
-                    new Rule("GITHUB", List.of("github.com")),
-                    new Rule("FACEBOOK", List.of("facebook.com", "fb.com", "fb.me")),
-                    new Rule(
+                    Map.entry("PORTFOLIO", List.of("github.io")),
+                    Map.entry("LINKEDIN", List.of("linkedin.com", "lnkd.in")),
+                    Map.entry("GITHUB", List.of("github.com")),
+                    Map.entry("FACEBOOK", List.of("facebook.com", "fb.com", "fb.me")),
+                    Map.entry(
                             "PORTFOLIO",
                             List.of(
                                     "behance.net",
@@ -33,8 +32,8 @@ public final class LinkKinds {
         String host = host(normalizedUrl);
         if (host == null) return OTHER;
         for (var rule : RULES) {
-            for (String candidate : rule.hosts()) {
-                if (host.equals(candidate) || host.endsWith("." + candidate)) return rule.kind();
+            for (String candidate : rule.getValue()) {
+                if (host.equals(candidate) || host.endsWith("." + candidate)) return rule.getKey();
             }
         }
         return OTHER;

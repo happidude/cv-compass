@@ -78,6 +78,19 @@ class UrlNormalizerTests {
                     "https://user@example.invalid/x",
                     "https://example.invalid:abc/x",
                     "https://exa mple.invalid",
+                    "https://exa\\mple.invalid/x",
+                    "https://exa%41mple.invalid",
+                    "https://exa<mple.invalid",
+                    "https://example.invalid\u0000/x",
+                    "https://example.invalid/a\u0007b",
+                    "https://example.invalid/a\\b",
+                    "tel:113",
+                    "javascript:1",
+                    "https://example.invalid:0/x",
+                    "https://example.invalid:99999/x",
+                    "https://-bad-.invalid",
+                    "https://a..invalid",
+                    "https://[::zz]/x",
                     "https://.invalid",
                     "",
                     "   ",
@@ -86,6 +99,17 @@ class UrlNormalizerTests {
                 }) {
             assertThat(n(raw)).as(String.valueOf(raw)).isEmpty();
         }
+    }
+
+    @Test
+    void acceptsSchemeRelativeIpv6LocalhostAndPorts() {
+        assertThat(n("//example.invalid/x")).contains("https://example.invalid/x");
+        assertThat(n("[::1]:443")).contains("https://[::1]");
+        assertThat(n("http://[::1]:8080/a")).contains("http://[::1]:8080/a");
+        assertThat(n("localhost:3000/a")).contains("https://localhost:3000/a");
+        assertThat(n("127.0.0.1:8080")).contains("https://127.0.0.1:8080");
+        assertThat(n("https://example.invalid:65535")).contains("https://example.invalid:65535");
+        assertThat(n("https://example.invalid:1")).contains("https://example.invalid:1");
     }
 
     @Test
