@@ -8,7 +8,7 @@ Hồ sơ ứng viên có phiên bản và trạng thái xác nhận thông tin.
 
 | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
-| CANDIDATE_ID | bigint |  | false |  | [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CANDIDATE.PUBLICATIONS](CANDIDATE.PUBLICATIONS.md) [CANDIDATE.PROPOSALS](CANDIDATE.PROPOSALS.md) [CANDIDATE.HISTORY](CANDIDATE.HISTORY.md) [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) [CANDIDATE.SKILLS](CANDIDATE.SKILLS.md) [CANDIDATE.EDUCATIONS](CANDIDATE.EDUCATIONS.md) [CANDIDATE.LANGUAGES](CANDIDATE.LANGUAGES.md) [CANDIDATE.CERTIFICATES](CANDIDATE.CERTIFICATES.md) | [CANDIDATE.CANDIDATES](CANDIDATE.CANDIDATES.md) | Khóa chính hồ sơ và khóa ngoại tới định danh ứng viên. |
+| CANDIDATE_ID | bigint |  | false |  | [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) [CANDIDATE.PUBLICATIONS](CANDIDATE.PUBLICATIONS.md) [CANDIDATE.PROPOSALS](CANDIDATE.PROPOSALS.md) [CANDIDATE.HISTORY](CANDIDATE.HISTORY.md) [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) [CANDIDATE.SKILLS](CANDIDATE.SKILLS.md) [CANDIDATE.EDUCATIONS](CANDIDATE.EDUCATIONS.md) [CANDIDATE.LANGUAGES](CANDIDATE.LANGUAGES.md) [CANDIDATE.CERTIFICATES](CANDIDATE.CERTIFICATES.md) [CANDIDATE.REFERENCES](CANDIDATE.REFERENCES.md) [CANDIDATE.ACHIEVEMENTS](CANDIDATE.ACHIEVEMENTS.md) [CANDIDATE.SALARIES](CANDIDATE.SALARIES.md) [CANDIDATE.LINKS](CANDIDATE.LINKS.md) | [CANDIDATE.CANDIDATES](CANDIDATE.CANDIDATES.md) | Khóa chính hồ sơ và khóa ngoại tới định danh ứng viên. |
 | VERSION | bigint | 0 | false |  |  |  |  |
 | FULL_NAME | varchar(255) |  | true |  |  |  |  |
 | EMAIL | varchar(255) |  | true |  |  |  |  |
@@ -27,6 +27,8 @@ Hồ sơ ứng viên có phiên bản và trạng thái xác nhận thông tin.
 | CURRENT_COMPANY_KIND | varchar(8) |  | true | GENERATED ALWAYS AS <br />CASE<br />    WHEN ("CURRENT_COMPANY_ID" IS NULL) THEN NULL::text<br />    ELSE 'COMPANY'::text<br />END STORED |  | [CATALOG.ENTRIES](CATALOG.ENTRIES.md) | Loại công ty tự sinh để ràng buộc liên kết công ty hiện tại. |
 | CURRENT_TITLE_ID | bigint |  | true |  |  | [CATALOG.ENTRIES](CATALOG.ENTRIES.md) | Khóa ngoại tới chức danh hiện tại khi đã xác định. |
 | CURRENT_TITLE_KIND | varchar(8) |  | true | GENERATED ALWAYS AS <br />CASE<br />    WHEN ("CURRENT_TITLE_ID" IS NULL) THEN NULL::text<br />    ELSE 'TITLE'::text<br />END STORED |  | [CATALOG.ENTRIES](CATALOG.ENTRIES.md) | Loại chức danh tự sinh để ràng buộc liên kết chức danh hiện tại. |
+| HOMETOWN_PROVINCE | varchar(64) |  | true |  |  |  | Tỉnh/thành quê quán đúng tên CV ghi, không quy đổi. |
+| REFERENCES_ON_REQUEST | boolean | false | false |  |  |  | CV ghi người tham chiếu được cung cấp khi được yêu cầu. |
 
 ## Constraints
 
@@ -63,6 +65,10 @@ erDiagram
 "CANDIDATE.EDUCATIONS" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
 "CANDIDATE.LANGUAGES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
 "CANDIDATE.CERTIFICATES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.REFERENCES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.ACHIEVEMENTS" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.SALARIES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.LINKS" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
 "CANDIDATE.PROFILES" }o--o| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;CURRENT_COMPANY_ID#quot;, #quot;CURRENT_COMPANY_KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;)"
 "CANDIDATE.PROFILES" }o--o| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;CURRENT_TITLE_ID#quot;, #quot;CURRENT_TITLE_KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;)"
 
@@ -86,6 +92,8 @@ erDiagram
   varchar_8_ CURRENT_COMPANY_KIND FK
   bigint CURRENT_TITLE_ID FK
   varchar_8_ CURRENT_TITLE_KIND FK
+  varchar_64_ HOMETOWN_PROVINCE
+  boolean REFERENCES_ON_REQUEST
 }
 "CANDIDATE.CANDIDATES" {
   bigint ID
@@ -245,6 +253,81 @@ erDiagram
   text NAME_FOLDED
   text ISSUER_RAW
   smallint YEAR
+}
+"CANDIDATE.REFERENCES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text NAME_RAW
+  text NAME_FOLDED
+  text TITLE_RAW
+  text TITLE_FOLDED
+  text COMPANY_RAW
+  text COMPANY_FOLDED
+  text RELATION_RAW
+  varchar_16_ RELATION_CODE
+  varchar_255_ EMAIL
+  varchar_50_ PHONE
+}
+"CANDIDATE.ACHIEVEMENTS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  varchar_16_ KIND
+  text NAME_RAW
+  text NAME_FOLDED
+  text ORGANIZATION_RAW
+  smallint YEAR
+}
+"CANDIDATE.SALARIES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  varchar_16_ KIND
+  text RAW
+  numeric_18_2_ MIN_AMOUNT
+  numeric_18_2_ MAX_AMOUNT
+  character_3_ CURRENCY
+  varchar_8_ PERIOD
+  varchar_8_ TAX_BASIS
+  boolean NEGOTIABLE
+}
+"CANDIDATE.LINKS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text URL_RAW
+  text URL_NORMALIZED
+  varchar_16_ KIND
+  varchar_12_ SOURCE
 }
 "CATALOG.ENTRIES" {
   bigint ID
