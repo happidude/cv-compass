@@ -28,6 +28,7 @@ from .schema import (
     Extended,
     ExtractionResult,
     Issue,
+    whole_schema_tf,
     whole_schema_v3,
 )
 from .segmenter import (
@@ -47,6 +48,7 @@ from .validate import (
     validate_personal,
     validate_whole,
 )
+from .validate_tf import validate_whole_tf
 from .validate_v3 import validate_whole_v3
 
 FALLBACK_REASONS = ('INVALID_JSON', 'NO_EXPERIENCE', 'NO_FULLNAME', 'DROP_RATIO')
@@ -146,7 +148,9 @@ def extract(
     name_trim = config.name_trim if config is not None else 'off'
     quote_match = config.quote_match if config is not None else 'strict'
     prompt_rules = config.prompt_rules if config is not None else 'v1'
-    use_v3 = config is not None and config.extraction == 'v3'
+    use_tf = config is not None and config.extraction == 'tf'
+    use_v3 = config is not None and config.extraction in ('v3', 'tf')
+    template = None
     extended = Extended((), (), (), (), ()) if use_v3 else None
     use_lines = config is not None and config.evidence == 'lines'
     trim_input = config is not None and config.trim_input
@@ -316,7 +320,7 @@ def extract(
                 whole_personal=whole_personal,
                 name_style=name_style,
                 prompt_rules=prompt_rules,
-                extraction='v3' if use_v3 else 'v2',
+                extraction='tf' if use_tf else 'v3' if use_v3 else 'v2',
             )
         )
         ratio = config.ctx_chars_per_token if config is not None else 2.5
@@ -336,6 +340,8 @@ def extract(
             schema = (
                 LINES_EXPERIENCE_SCHEMA
                 if use_lines
+                else whole_schema_tf(whole_personal)
+                if use_tf
                 else whole_schema_v3(whole_personal)
                 if use_v3
                 else WHOLE_SCHEMA
@@ -366,6 +372,18 @@ def extract(
                         quote_match=quote_match,
                         prompt_rules=prompt_rules,
                     )
+                elif use_tf:
+                    _, experiences, validated_extended, template, errors = validate_whole_tf(
+                        response,
+                        block,
+                        whole_personal=whole_personal,
+                        dates=dates,
+                        name_trim=name_trim,
+                        quote_match=quote_match,
+                        prompt_rules=prompt_rules,
+                    )
+                    if validated_extended is not None:
+                        extended = validated_extended
                 elif use_v3:
                     _, experiences, validated_extended, errors = validate_whole_v3(
                         response,
@@ -407,7 +425,13 @@ def extract(
                             # Ignore the retry's sticky failure in the lifecycle observer.
                             provider.failure = previous
                     else:
-                        validator = validate_whole_v3 if use_v3 else validate_whole
+                        validator = (
+                            validate_whole_tf
+                            if use_tf
+                            else validate_whole_v3
+                            if use_v3
+                            else validate_whole
+                        )
                         _, retry_experiences, *retry_extended, retry_errors = validator(
                             retry_response,
                             block,
@@ -429,6 +453,8 @@ def extract(
                             experiences, errors = retry_experiences, retry_errors
                             if use_v3:
                                 extended = retry_extended[0]
+                            if use_tf:
+                                template = retry_extended[1]
                             metrics = getattr(provider, 'last_metrics', None)
                             truncated = (
                                 isinstance(metrics, dict) and metrics.get('done_reason') == 'length'
@@ -572,4 +598,5 @@ def extract(
         prompt_version(mode, config),
         provider.name,
         **({'extended': extended} if use_v3 else {}),
+        **({'template': template} if use_tf else {}),
     )
