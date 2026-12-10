@@ -25,6 +25,7 @@ class ExtendedProfileIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @Autowired CandidateQueryService queries;
+    @Autowired com.cvcompass.backend.candidate.service.CandidateRevisionService revisions;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) throws Exception {
@@ -101,6 +102,112 @@ class ExtendedProfileIntegrationTests {
                 .isEqualTo("synthetic  TOOL");
         assertThat(node.path("extended").path("skills").get(0).path("evidence").isObject())
                 .isTrue();
+    }
+
+    private long candidate() {
+        long candidate =
+                jdbc.queryForObject(
+                        "INSERT INTO \"CANDIDATE\".\"CANDIDATES\" (\"CREATED_AT\") VALUES (CURRENT_TIMESTAMP) RETURNING \"ID\"",
+                        Long.class);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"PROFILES\" (\"CANDIDATE_ID\") VALUES (?)", candidate);
+        return candidate;
+    }
+
+    @Test
+    void deletedLanguagesEducationsAndCertificatesAreExcluded() {
+        long candidate = candidate();
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"LANGUAGES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"LANGUAGE_RAW\",\"LANGUAGE_FOLDED\",\"DELETED\") VALUES (?,'EDITED','USER','Synthetic Tongue','synthetic tongue',true)",
+                candidate);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"EDUCATIONS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"SCHOOL_RAW\",\"SCHOOL_FOLDED\",\"DELETED\") VALUES (?,'EDITED','USER','Synthetic Uni','synthetic uni',true)",
+                candidate);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"CERTIFICATES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"NAME_RAW\",\"NAME_FOLDED\",\"DELETED\") VALUES (?,'EDITED','USER','Synthetic Cert','synthetic cert',true)",
+                candidate);
+        var extended = queries.detail(candidate).extended();
+        assertThat(extended.languages()).isEmpty();
+        assertThat(extended.educations()).isEmpty();
+        assertThat(extended.certificates()).isEmpty();
+    }
+
+    @Test
+    void hrRowBeatsNewerDocumentRow() {
+        long candidate = candidate();
+        long older = document(candidate, "2026-01-01T00:00:00Z");
+        long newer = document(candidate, "2026-01-02T00:00:00Z");
+        // The test transaction rolls back; drop the source check so a non-HR MAPPING row needs no
+        // result chain.
+        jdbc.execute(
+                "ALTER TABLE \"CANDIDATE\".\"SKILLS\" DROP CONSTRAINT \"CK_SKILLS_MAPPING_SOURCE\"");
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"SKILLS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'EDITED','USER',?,'Hr Skill','synthetic skill')",
+                candidate,
+                older);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"SKILLS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'UNVERIFIED','MAPPING',?,'Newer Skill','synthetic skill')",
+                candidate,
+                newer);
+        var skills = queries.detail(candidate).extended().skills();
+        assertThat(skills).hasSize(1);
+        assertThat(skills.getFirst().values()).containsEntry("nameRaw", "Hr Skill");
+        assertThat(skills.getFirst().state()).isEqualTo("EDITED");
+        assertThat(skills.getFirst().sources()).hasSize(2);
+    }
+
+    @Test
+    void productsOfTwoPositionsInOneGroupMergeAcrossDocuments() {
+        long candidate = candidate();
+        long older = document(candidate, "2026-01-01T00:00:00Z");
+        long newer = document(candidate, "2026-01-02T00:00:00Z");
+        var first = groupedExperience(candidate, older);
+        var second = groupedExperience(candidate, newer);
+        product(candidate, first, older, "Alpha", "alpha", null, null, false);
+        product(candidate, second, newer, "Alpha", "alpha", "BANKING", null, false);
+        var groups = queries.detail(candidate);
+        assertThat(groups.experienceGroups()).hasSize(1);
+        var products = groups.extended().products();
+        assertThat(products).hasSize(1);
+        assertThat(products.getFirst().documentId()).isEqualTo(newer);
+        assertThat(products.getFirst().sources()).hasSize(2);
+    }
+
+    @Test
+    void productWithoutDomainHasNoLabel() {
+        long candidate = candidate();
+        var experience = experience(candidate, false);
+        product(candidate, experience, null, "Alpha", "alpha", null, null, false);
+        var values = queries.detail(candidate).extended().products().getFirst().values();
+        assertThat(values).containsEntry("domainCode", null).containsEntry("domainLabel", null);
+    }
+
+    @Test
+    void historySnapshotKeepsExtendedButNotDerivedSummaries() {
+        long candidate = candidate();
+        skill(
+                candidate,
+                document(candidate, "2026-01-01T00:00:00Z"),
+                "Synthetic Tool",
+                "synthetic tool",
+                false);
+        var profile = queries.detail(candidate);
+        revisions.revision(candidate, profile.version(), "synthetic", "TEST", null, profile);
+        var after = revisions.history(candidate, null, 10).getFirst().after();
+        assertThat(after.has("extended")).isTrue();
+        assertThat(after.path("extended").path("skills")).hasSize(1);
+        assertThat(after.has("experienceSummary")).isFalse();
+        assertThat(after.has("experienceGroups")).isFalse();
+    }
+
+    private UUID groupedExperience(long candidate, long document) {
+        var id = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"EXPERIENCES\" (\"ID\",\"CANDIDATE_ID\",\"DATA\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"START_DATE\",\"START_PRECISION\",\"END_DATE\",\"END_PRECISION\") VALUES (?,?,'{\"company\":{\"raw\":\"Synthetic Co\"},\"title\":{\"raw\":\"Synthetic Role\"}}'::jsonb,'EDITED','USER',?,'2020-01-01','DAY','2022-12-31','DAY')",
+                id,
+                candidate,
+                document);
+        return id;
     }
 
     private long document(long candidate, String importedAt) {

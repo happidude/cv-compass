@@ -5,6 +5,7 @@ import com.cvcompass.backend.candidate.dto.ExtendedItem;
 import com.cvcompass.backend.candidate.dto.ExtendedRow;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -62,10 +63,7 @@ public final class ExtendedGroups {
         var groups = new LinkedHashMap<String, List<ExtendedRow>>();
         rows.stream()
                 .sorted(Comparator.comparingLong(ExtendedRow::id))
-                .forEach(
-                        row ->
-                                groups.computeIfAbsent(row.key(), k -> new java.util.ArrayList<>())
-                                        .add(row));
+                .forEach(row -> groups.computeIfAbsent(row.key(), k -> new ArrayList<>()).add(row));
         return groups.values().stream()
                 .map(
                         group -> {

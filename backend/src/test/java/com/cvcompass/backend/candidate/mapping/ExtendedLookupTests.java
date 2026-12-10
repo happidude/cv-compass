@@ -44,6 +44,10 @@ class ExtendedLookupTests {
                 "Vocational|VOCATIONAL",
                 "Chứng nhận khóa học|OTHER",
                 "Bachelor and Master of Synthetic Arts|MASTER",
+                "Ph.D|DOCTOR",
+                "M.A|MASTER",
+                "B.A|BACHELOR",
+                "B.Sc/M.Sc|MASTER",
                 "Masterpiece class|OTHER"
             })
     void degreeLevelFollowsPriorityAndWholeWordMatching(String raw, String expected) {
