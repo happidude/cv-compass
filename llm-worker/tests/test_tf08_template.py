@@ -10,11 +10,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from test_e12_b_prompt_cache import send
-from test_o4_quick_wins import settings
-
 from cv_compass_llm.cli import create_provider
-from cv_compass_llm.config import PullConfigError, load_config, load_pull_config
 from cv_compass_llm.ocr_input import Document, Page
 from cv_compass_llm.pipeline import extract
 from cv_compass_llm.prompts import (
@@ -36,6 +32,10 @@ from cv_compass_llm.schema import (
 from cv_compass_llm.segmenter import Block, Span
 from cv_compass_llm.validate_tf import validate_whole_tf
 from cv_compass_llm.validate_v3 import validate_whole_v3
+from test_e12_b_prompt_cache import send
+from test_o4_quick_wins import settings
+
+from cv_compass_llm.config import PullConfigError, load_config, load_pull_config
 
 OPTIONS = dict(dates='v3', name_trim='on', quote_match='strict', prompt_rules='v4')
 HEADER = {'personal': dict.fromkeys(('fullName', 'gender', 'location', 'dateOfBirth', 'summary'))}
@@ -558,7 +558,7 @@ class ProviderAndPullTests(unittest.TestCase):
             )
             self.assertEqual(create_provider(config).max_output_tokens, 6000)
 
-    def test_pull_config_rejects_tf(self):
+    def test_pull_config_accepts_tf(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'fictional.env'
             path.write_text('', encoding='utf-8')
@@ -569,8 +569,19 @@ class ProviderAndPullTests(unittest.TestCase):
                 'CVC_LLM_WORKER_TOKEN': 'fictional_worker_credential_' + 'x' * 32,
                 'CVC_LLM_EXTRACTION': 'tf',
             }
-            with self.assertRaisesRegex(PullConfigError, '^CVC_LLM_EXTRACTION INVALID_EXTRACTION$'):
+            with self.assertRaisesRegex(
+                PullConfigError, '^CVC_LLM_EXTRACTION EXTRACTION_V3_REQUIRES_RULES_V4$'
+            ):
                 load_pull_config(env, path, env_file_explicit=True)
+            env.update(
+                CVC_LLM_PROMPT_RULES='v4',
+                CVC_LLM_MODE='whole',
+                CVC_LLM_EVIDENCE='quote',
+                CVC_LLM_NAME_STYLE='clean',
+            )
+            self.assertEqual(
+                load_pull_config(env, path, env_file_explicit=True).llm.extraction, 'tf'
+            )
 
 
 class PipelineTests(unittest.TestCase):

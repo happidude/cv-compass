@@ -64,3 +64,45 @@ def extract_contacts(document: Document) -> tuple[FieldValue, ...]:
                     )
                 )
     return tuple(fields)
+
+
+# Matches the backend: a longer span is not a plausible single reference person.
+MAX_REFERENCE_SPAN = 1500
+
+
+def inside(evidence: Evidence, span: Evidence) -> bool:
+    return evidence.page == span.page and evidence.start >= span.start and evidence.end <= span.end
+
+
+def usable_spans(spans, candidate_name: Evidence | None) -> tuple[Evidence, ...]:
+    """Keep spans the backend can accept; a rejected span must not swallow candidate contacts."""
+    return tuple(
+        span
+        for span in spans
+        if span.end - span.start <= MAX_REFERENCE_SPAN
+        and not (
+            candidate_name is not None
+            and candidate_name.page == span.page
+            and candidate_name.start < span.end
+            and span.start < candidate_name.end
+        )
+    )
+
+
+def reference_contacts(fields, references) -> list[dict[str, FieldValue]]:
+    """Give each reference the first email and phone (in text order) inside its own span."""
+    taken = set()
+    rows = []
+    for reference in references:
+        row = {}
+        for field in sorted(fields, key=lambda item: (item.evidence.page, item.evidence.start)):
+            if (
+                field.key in ('email', 'phone')
+                and field.key not in row
+                and id(field) not in taken
+                and inside(field.evidence, reference.span)
+            ):
+                row[field.key] = field
+                taken.add(id(field))
+        rows.append(row)
+    return rows
