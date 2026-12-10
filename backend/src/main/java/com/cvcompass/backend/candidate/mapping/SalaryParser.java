@@ -4,6 +4,7 @@ import com.cvcompass.backend.candidate.dto.ParsedSalary;
 import com.cvcompass.backend.text.Fold;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,12 +12,21 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Deterministic salary normalization (tf-plan 4.2); never throws, never converts currencies. */
+/**
+ * Deterministic salary normalization (tf-plan 4.2); never throws, never converts currencies.
+ *
+ * <p>Conventions: input longer than {@value #MAX_INPUT_LENGTH} characters yields an empty,
+ * incomplete result. In a range, a unit written on only one side applies to both: "15 triệu - 18"
+ * reads as 15 to 18 million, while a unit on the second side is shared backwards only when the
+ * first number runs straight into the range separator ("15-18tr").
+ */
 public final class SalaryParser {
     private static final int MAX_INPUT_LENGTH = 1000;
     private static final int MAX_NUMBER_LENGTH = 30;
     // numeric(18,2) leaves 16 integer digits.
     private static final BigDecimal LIMIT = BigDecimal.TEN.pow(16);
+    // "đô" with its diacritics on raw text, so "độ"/"do" in prose never reads as dollars.
+    private static final Pattern DONG_SIGN = Pattern.compile("(?<!\\p{L})[đĐ][ôÔ](?!\\p{L})");
     private static final String AMBIGUOUS = "?";
     private static final Pattern TOKEN = Pattern.compile("\\d+(?:[.,]\\d+)*|[a-z]+|-");
     private static final Pattern NUMBER = Pattern.compile("\\d.*");
@@ -42,7 +52,7 @@ public final class SalaryParser {
                     Map.entry("d", "VND"),
                     Map.entry("dong", "VND"),
                     Map.entry("usd", "USD"),
-                    Map.entry("do", "USD"),
+                    Map.entry("dollar", "USD"),
                     Map.entry("eur", "EUR"),
                     Map.entry("euro", "EUR"),
                     Map.entry("jpy", "JPY"),
@@ -125,8 +135,14 @@ public final class SalaryParser {
 
     private static List<String> tokenize(String raw) {
         String s =
-                raw.replace(">=", " atleast ")
+                DONG_SIGN
+                        .matcher(Normalizer.normalize(raw, Normalizer.Form.NFC))
+                        .replaceAll(" usd ")
+                        .replace(">=", " atleast ")
+                        .replace(">", " atleast ")
+                        .replace("+", " atleast ")
                         .replace("<=", " upto ")
+                        .replace("<", " upto ")
                         .replace("≥", " atleast ")
                         .replace("≤", " upto ")
                         .replace("$", " usd ")
@@ -137,7 +153,10 @@ public final class SalaryParser {
                         .replace("月", " month ")
                         .replace("~", " - ")
                         .replace("–", " - ")
-                        .replace("—", " - ");
+                        .replace("—", " - ")
+                        .replace("−", " - ")
+                        .replace("‐", " - ")
+                        .replace("‑", " - ");
         var matcher = TOKEN.matcher(Fold.fold(s));
         List<String> tokens = new ArrayList<>();
         while (matcher.find()) tokens.add(matcher.group());
@@ -166,7 +185,12 @@ public final class SalaryParser {
             String v = CURRENCY_WORDS.get(t);
             if (v != null) found.add(v);
         }
-        if (found.isEmpty() && units.stream().anyMatch(VND_UNITS::contains)) found.add("VND");
+        if (has(tokens, "do", "la")) found.add("USD");
+        if (units.stream().anyMatch(VND_UNITS::contains)) {
+            // Vietnamese units next to a non-VND currency are contradictory, not VND by default.
+            if (found.isEmpty()) found.add("VND");
+            else if (!found.equals(Set.of("VND"))) return null;
+        }
         if (found.size() != 1) return null;
         String only = found.iterator().next();
         return AMBIGUOUS.equals(only) ? null : only;
@@ -232,7 +256,8 @@ public final class SalaryParser {
                 has(tokens, "toi", "da")
                         || has(tokens, "duoi")
                         || has(tokens, "up", "to")
-                        || has(tokens, "upto");
+                        || has(tokens, "upto")
+                        || has(tokens, "den");
         if (atLeast && atMost) return null;
         if (atLeast) return new BigDecimal[] {values[0], null};
         if (atMost) return new BigDecimal[] {null, values[0]};

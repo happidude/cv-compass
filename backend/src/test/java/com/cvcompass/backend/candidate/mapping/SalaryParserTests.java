@@ -36,8 +36,9 @@ class SalaryParserTests {
                 "1.5M USD/year|1500000|1500000|USD|YEAR|-|false|true",
                 "15 triệu - 10 triệu /tháng|-|-|VND|MONTH|-|false|false",
                 "from 2000 to 1000 USD monthly|-|-|USD|MONTH|-|false|false",
-                "15tr USD/month|15000000|15000000|USD|MONTH|-|false|true",
+                "15tr USD/month|15000000|15000000|-|MONTH|-|false|false",
                 "1000 USD - 20 triệu VND /tháng|1000|20000000|-|MONTH|-|false|false",
+                "1000 USD - 20 triệu/tháng|1000|20000000|-|MONTH|-|false|false",
                 "500 usd eur month|500|500|-|MONTH|-|false|false",
                 "1200 USD|1200|1200|USD|-|-|false|false",
                 "1200 /month|1200|1200|-|MONTH|-|false|false",
@@ -67,6 +68,26 @@ class SalaryParserTests {
                 "50000000 ty VND/month|-|-|VND|MONTH|-|false|false",
                 "abc xyz|-|-|-|-|-|false|false",
                 "10-20-30 triệu/tháng|-|-|VND|MONTH|-|false|false",
+                "độ 15 triệu/tháng|15000000|15000000|VND|MONTH|-|false|true",
+                "15 triệu do công ty trả/tháng|15000000|15000000|VND|MONTH|-|false|true",
+                "20 đô/giờ|20|20|USD|HOUR|-|false|true",
+                "20 do la/gio|20|20|USD|HOUR|-|false|true",
+                "20 dollar/hour|20|20|USD|HOUR|-|false|true",
+                "> 2000 USD/month|2000|-|USD|MONTH|-|false|true",
+                "< 2000 USD/month|-|2000|USD|MONTH|-|false|true",
+                "20tr+/tháng|20000000|-|VND|MONTH|-|false|true",
+                "đến 20 triệu/tháng|-|20000000|VND|MONTH|-|false|true",
+                "15 triệu - 18/tháng|15000000|18000000|VND|MONTH|-|false|true",
+                "15−18 triệu/tháng|15000000|18000000|VND|MONTH|-|false|true",
+                "15—18 triệu/tháng|15000000|18000000|VND|MONTH|-|false|true",
+                "1.500 triệu/năm|1500000000|1500000000|VND|YEAR|-|false|true",
+                "Thỏa thuận/tháng|-|-|-|MONTH|-|true|true",
+                "deal|-|-|-|-|-|true|true",
+                "2 bn USD/year|2000000000|2000000000|USD|YEAR|-|false|true",
+                "1 billion USD annual|1000000000|1000000000|USD|YEAR|-|false|true",
+                "500 ngàn/giờ|500000|500000|VND|HOUR|-|false|true",
+                "1.200,50 EUR/month|1200.50|1200.50|EUR|MONTH|-|false|true",
+                "60000 USD per year|60000|60000|USD|YEAR|-|false|true",
             })
     void parsesTable(
             String raw,
@@ -109,6 +130,12 @@ class SalaryParserTests {
         assertThat(SalaryParser.parse("1,".repeat(5_000)).complete()).isFalse();
         assertThat(SalaryParser.parse("\u0000😀 ¤ ٣٤ ,.,. -- ~").complete()).isFalse();
         assertThat(SalaryParser.parse("1".repeat(40) + " tr").min()).isNull();
+    }
+
+    @Test
+    void overlongInputIsEmptyEvenWithNegotiableText() {
+        var parsed = SalaryParser.parse("thỏa thuận " + "x".repeat(1_100));
+        assertThat(parsed).isEqualTo(new ParsedSalary(null, null, null, null, null, false, false));
     }
 
     @Test
