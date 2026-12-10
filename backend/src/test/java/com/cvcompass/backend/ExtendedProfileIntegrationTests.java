@@ -3,6 +3,7 @@ package com.cvcompass.backend;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.cvcompass.backend.candidate.service.CandidateQueryService;
+import com.cvcompass.backend.mapping.dto.PersonalInfoDefinition;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -16,6 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestContextManager;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @SpringBootTest(properties = {"cv.mapping.enabled=false", "cv.candidate.publication.enabled=false"})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -25,6 +27,7 @@ class ExtendedProfileIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @Autowired CandidateQueryService queries;
+    @Autowired com.cvcompass.backend.mapping.service.MappingService mapping;
     @Autowired com.cvcompass.backend.candidate.service.CandidateRevisionService revisions;
 
     @DynamicPropertySource
@@ -133,22 +136,19 @@ class ExtendedProfileIntegrationTests {
     }
 
     @Test
-    void hrRowBeatsNewerDocumentRow() {
+    void hrRowBeatsNewerDocumentRow() throws Exception {
         long candidate = candidate();
         long older = document(candidate, "2026-01-01T00:00:00Z");
         long newer = document(candidate, "2026-01-02T00:00:00Z");
-        // The test transaction rolls back; drop the source check so a non-HR MAPPING row needs no
-        // result chain.
-        jdbc.execute(
-                "ALTER TABLE \"CANDIDATE\".\"SKILLS\" DROP CONSTRAINT \"CK_SKILLS_MAPPING_SOURCE\"");
         jdbc.update(
                 "INSERT INTO \"CANDIDATE\".\"SKILLS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'EDITED','USER',?,'Hr Skill','synthetic skill')",
                 candidate,
                 older);
         jdbc.update(
-                "INSERT INTO \"CANDIDATE\".\"SKILLS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'UNVERIFIED','MAPPING',?,'Newer Skill','synthetic skill')",
+                "INSERT INTO \"CANDIDATE\".\"SKILLS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"RESULT_ID\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'UNVERIFIED','MAPPING',?,?,'Newer Skill','synthetic skill')",
                 candidate,
-                newer);
+                newer,
+                mappingResult(newer));
         var skills = queries.detail(candidate).extended().skills();
         assertThat(skills).hasSize(1);
         assertThat(skills.getFirst().values()).containsEntry("nameRaw", "Hr Skill");
@@ -198,6 +198,41 @@ class ExtendedProfileIntegrationTests {
         assertThat(after.path("extended").path("skills")).hasSize(1);
         assertThat(after.has("experienceSummary")).isFalse();
         assertThat(after.has("experienceGroups")).isFalse();
+    }
+
+    /** Minimal valid MAPPING.RESULTS row for a document, so ORIGIN=MAPPING rows satisfy V18. */
+    private long mappingResult(long document) throws Exception {
+        var tree =
+                (ObjectNode)
+                        json.readTree(
+                                getClass()
+                                        .getResourceAsStream(
+                                                "/mapping/personal-info-config-v3.5.json"));
+        tree.put("revision", "synthetic-extended-" + UUID.randomUUID());
+        var definition = json.treeToValue(tree, PersonalInfoDefinition.class);
+        long config = mapping.register(definition.revision(), definition);
+        long ocrJob =
+                jdbc.queryForObject(
+                        "INSERT INTO \"INGESTION\".\"PROCESSING_JOBS\" (\"CV_DOCUMENT_ID\",\"STATUS\") VALUES (?,'PENDING') RETURNING \"ID\"",
+                        Long.class,
+                        document);
+        long extraction =
+                jdbc.queryForObject(
+                        "INSERT INTO \"INGESTION\".\"EXTRACTIONS\" (\"CV_DOCUMENT_ID\",\"PROCESSING_JOB_ID\",\"EXTRACTION_METHOD\") VALUES (?,?,'OCR') RETURNING \"ID\"",
+                        Long.class,
+                        document,
+                        ocrJob);
+        long job =
+                jdbc.queryForObject(
+                        "INSERT INTO \"MAPPING\".\"JOBS\" (\"EXTRACTION_ID\",\"CONFIG_ID\",\"ENGINE_VERSION\") VALUES (?,?,'synthetic-engine') RETURNING \"ID\"",
+                        Long.class,
+                        extraction,
+                        config);
+        return jdbc.queryForObject(
+                "INSERT INTO \"MAPPING\".\"RESULTS\" (\"JOB_ID\",\"SCHEMA_VERSION\",\"QUALITY\",\"DIGEST\",\"RESULT\") VALUES (?,3,'NEEDS_REVIEW',?,'{}'::jsonb) RETURNING \"ID\"",
+                Long.class,
+                job,
+                "a".repeat(64));
     }
 
     private UUID groupedExperience(long candidate, long document) {
