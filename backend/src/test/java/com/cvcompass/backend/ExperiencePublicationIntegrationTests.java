@@ -886,11 +886,25 @@ class ExperiencePublicationIntegrationTests {
                 new ObjectMapper()
                         .createObjectNode()
                         .put("objective", "Muc tieu sua")
+                        .put("hometown", "Hà Nội")
+                        .put("hometownProvince", "Forged")
                         .put("referencesOnRequest", false);
         decide(c, proposal.id(), "EDIT", edited);
         assertThat(flag(c)).isFalse();
         assertThat(queries.detail(c).basic().path("objective").asString())
                 .isEqualTo("Muc tieu sua");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"BASIC\"::text FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                c))
+                .doesNotContain("hometownProvince");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"HOMETOWN_PROVINCE\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                c))
+                .isEqualTo("Hà Nội");
     }
 
     @Test

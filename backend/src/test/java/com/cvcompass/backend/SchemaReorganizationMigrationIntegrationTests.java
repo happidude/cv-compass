@@ -177,6 +177,16 @@ class SchemaReorganizationMigrationIntegrationTests {
                                             result))
                     .isInstanceOf(DataAccessException.class)
                     .hasMessageContaining("Mapping results are immutable");
+            // The repository reads post-V14 columns, so read it again on the latest schema.
+            Flyway.configure().dataSource(source).load().migrate();
+            assertThat(
+                            new CandidateProfileRepository(jdbc, json)
+                                    .detail(candidate)
+                                    .getFirst()
+                                    .basic()
+                                    .path("fullName")
+                                    .asString())
+                    .isEqualTo("Synthetic upgrade");
         }
     }
 

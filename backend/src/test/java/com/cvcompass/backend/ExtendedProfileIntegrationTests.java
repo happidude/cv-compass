@@ -284,6 +284,19 @@ class ExtendedProfileIntegrationTests {
         assertThat(current.sources()).hasSize(2);
     }
 
+    @Test
+    void confirmedMappingSalaryStillFollowsParser() throws Exception {
+        long candidate = candidate();
+        long doc = document(candidate, "2026-01-01T00:00:00Z");
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"SALARIES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"RESULT_ID\",\"KIND\",\"RAW\",\"MIN_AMOUNT\",\"MAX_AMOUNT\") VALUES (?,'CONFIRMED','MAPPING',?,?,'CURRENT','15 triệu',15000000,15000000)",
+                candidate,
+                doc,
+                mappingResult(doc));
+        assertThat(queries.detail(candidate).template().salaries().current().values())
+                .containsEntry("normalized", false);
+    }
+
     private long candidate() {
         long candidate =
                 jdbc.queryForObject(

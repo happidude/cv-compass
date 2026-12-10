@@ -4,6 +4,7 @@ import com.cvcompass.backend.candidate.dto.Profile;
 import com.cvcompass.backend.candidate.events.CandidateChanged;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.mapper.CandidateValueMapper;
+import com.cvcompass.backend.candidate.mapping.DerivedBasic;
 import com.cvcompass.backend.candidate.mapping.PersonalInfoMapper;
 import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
 import java.util.ArrayList;
@@ -74,7 +75,7 @@ public class CandidateReviewService {
                     copy.remove("referencesOnRequest");
                     patch = copy;
                 }
-                patch = com.cvcompass.backend.candidate.mapping.DerivedBasic.strip(patch);
+                patch = DerivedBasic.strip(patch);
                 validator.validateBasic(patch);
                 var kept = new ArrayList<String>();
                 var changed = new ArrayList<String>();

@@ -101,12 +101,12 @@ public class CandidateQueryService {
     }
 
     /**
-     * Unreviewed mapping rows are normalized only when the parser is sure (the publish-time
-     * SALARY_UNPARSED condition); HR-touched rows count as normalized once an amount or the
+     * Mapping rows (whatever their review state) are normalized only when the parser is sure (the publish-time
+     * SALARY_UNPARSED condition); User-written rows count as normalized once an amount or the
      * negotiable flag is present.
      */
     private static boolean normalized(ExtendedItem item, Map<String, Object> values) {
-        if ("MAPPING".equals(item.origin()) && "UNVERIFIED".equals(item.state()))
+        if ("MAPPING".equals(item.origin()))
             return SalaryParser.parse((String) values.get("raw")).complete();
         return values.get("minAmount") != null
                 || values.get("maxAmount") != null
