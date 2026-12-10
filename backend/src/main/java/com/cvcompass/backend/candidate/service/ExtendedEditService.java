@@ -1,11 +1,14 @@
 package com.cvcompass.backend.candidate.service;
 
+import com.cvcompass.backend.candidate.dto.Extended;
+import com.cvcompass.backend.candidate.dto.ExtendedItem;
 import com.cvcompass.backend.candidate.dto.ExtendedSection;
 import com.cvcompass.backend.candidate.dto.ExtendedValues;
 import com.cvcompass.backend.candidate.dto.Profile;
 import com.cvcompass.backend.candidate.events.CandidateChanged;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.repository.ExtendedEditRepository;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.context.ApplicationEventPublisher;
@@ -59,7 +62,9 @@ public class ExtendedEditService {
         switch (operation) {
             case "DELETE" -> {
                 if (itemId == null) throw new CandidateFailure(400, "VALIDATION_ERROR");
-                found(repository.delete(section, id, itemId));
+                // A merged item stands for every row of its group, so all of them get tombstoned.
+                var group = group(before.extended(), section, itemId);
+                for (long row : group) found(repository.delete(section, id, row));
             }
             case "CONFIRM" -> {
                 if (itemId == null) throw new CandidateFailure(400, "VALIDATION_ERROR");
@@ -116,12 +121,27 @@ public class ExtendedEditService {
                                                                                                     i))));
                             if (!changed) return;
                             evidence.remove(field);
-                            if (field.startsWith("domain")) evidence.remove("domain");
                         });
         repository.update(
                 section,
                 itemId,
                 new ExtendedValues(clean.values(), clean.experienceId(), evidence));
+    }
+
+    private static List<Long> group(Extended extended, ExtendedSection section, long itemId) {
+        var items =
+                switch (section) {
+                    case PRODUCTS -> extended.products();
+                    case SKILLS -> extended.skills();
+                    case EDUCATION -> extended.educations();
+                    case LANGUAGES -> extended.languages();
+                    case CERTIFICATES -> extended.certificates();
+                };
+        return items.stream()
+                .filter(i -> i.sources().stream().anyMatch(s -> s.id() == itemId))
+                .findFirst()
+                .map(i -> i.sources().stream().map(ExtendedItem.Source::id).toList())
+                .orElseThrow(() -> new CandidateFailure(404, "ITEM_NOT_FOUND"));
     }
 
     private static void found(int updated) {

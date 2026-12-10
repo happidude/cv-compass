@@ -1,5 +1,6 @@
 package com.cvcompass.backend.candidate.service;
 
+import com.cvcompass.backend.candidate.dto.ExtendedPeriod;
 import com.cvcompass.backend.candidate.dto.ExtendedSection;
 import com.cvcompass.backend.candidate.dto.ExtendedValues;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
@@ -19,6 +20,7 @@ import tools.jackson.databind.JsonNode;
 /** Strict validation of HR input for the extended sections; derived columns are recomputed. */
 final class ExtendedEditValidator {
     private static final Pattern PERIOD = Pattern.compile("(\\d{4})(?:-(\\d{2}))?");
+    private static final Pattern LINE_BREAK = Pattern.compile("\\R");
 
     /** Data key to the columns it determines, used to decide which evidence survives an edit. */
     private static final Map<ExtendedSection, Map<String, List<String>>> FIELDS =
@@ -80,8 +82,9 @@ final class ExtendedEditValidator {
             case CERTIFICATES -> {
                 var name = text(data, "name", true);
                 var year = data.path("year");
-                if (!year.isNull() && !year.isMissingNode() && !year.isIntegralNumber())
-                    throw invalid();
+                if (!year.isNull()
+                        && !year.isMissingNode()
+                        && !(year.isIntegralNumber() && year.canConvertToInt())) throw invalid();
                 Integer number = year.isIntegralNumber() ? year.asInt() : null;
                 if (number != null && (number < 1950 || number > 2100)) throw invalid();
                 values = Arrays.asList(name, Fold.fold(name), text(data, "issuer", false), number);
@@ -93,9 +96,8 @@ final class ExtendedEditValidator {
                 if (school == null && degree == null) throw invalid();
                 var start = period(data.path("start"));
                 var end = period(data.path("end"));
-                if (start != null
-                        && end != null
-                        && ((LocalDate) start[0]).isAfter((LocalDate) end[0])) throw invalid();
+                if (start != null && end != null && start.date().isAfter(end.date()))
+                    throw invalid();
                 values =
                         Arrays.asList(
                                 school,
@@ -104,10 +106,10 @@ final class ExtendedEditValidator {
                                 DegreeLevels.level(degree),
                                 major,
                                 Fold.fold(major),
-                                start == null ? null : start[0],
-                                start == null ? null : start[1],
-                                end == null ? null : end[0],
-                                end == null ? null : end[1]);
+                                start == null ? null : start.date(),
+                                start == null ? null : start.precision(),
+                                end == null ? null : end.date(),
+                                end == null ? null : end.precision());
             }
             case LANGUAGES -> {
                 var language = text(data, "language", true);
@@ -135,14 +137,15 @@ final class ExtendedEditValidator {
     private static String label(JsonNode node) {
         if (node.isNull() || node.isMissingNode()) return null;
         var value = nfc(node, DomainLabels.MAX_OTHER_LABEL);
-        if (value.codePoints().anyMatch(Character::isISOControl)) throw invalid();
+        if (LINE_BREAK.matcher(value).find()
+                || value.codePoints().anyMatch(Character::isISOControl)) throw invalid();
         return value;
     }
 
     private static String nfc(JsonNode node, int max) {
         if (!node.isString()) throw invalid();
         var value = Normalizer.normalize(node.asString(), Normalizer.Form.NFC).strip();
-        if (value.isEmpty() || value.length() > max) throw invalid();
+        if (value.isEmpty() || value.codePointCount(0, value.length()) > max) throw invalid();
         return value;
     }
 
@@ -155,7 +158,7 @@ final class ExtendedEditValidator {
         }
     }
 
-    private static Object[] period(JsonNode node) {
+    private static ExtendedPeriod period(JsonNode node) {
         if (node.isNull() || node.isMissingNode()) return null;
         if (!node.isString()) throw invalid();
         var match = PERIOD.matcher(node.asString());
@@ -163,9 +166,8 @@ final class ExtendedEditValidator {
         int year = Integer.parseInt(match.group(1));
         int month = match.group(2) == null ? 1 : Integer.parseInt(match.group(2));
         if (year < 1950 || year > 2100 || month < 1 || month > 12) throw invalid();
-        return new Object[] {
-            LocalDate.of(year, month, 1), match.group(2) == null ? "YEAR" : "MONTH"
-        };
+        return new ExtendedPeriod(
+                LocalDate.of(year, month, 1), match.group(2) == null ? "YEAR" : "MONTH");
     }
 
     private static CandidateFailure invalid() {

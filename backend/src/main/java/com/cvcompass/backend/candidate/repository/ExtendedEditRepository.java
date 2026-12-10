@@ -29,7 +29,8 @@ public class ExtendedEditRepository {
                         + section.table
                         + "\" SET \"DELETED\"=true,\"STATE\"='EDITED',\"ORIGIN\"='USER',"
                         + TOUCH
-                        + " WHERE \"ID\"=? AND \"CANDIDATE_ID\"=? AND NOT \"DELETED\"",
+                        + " WHERE \"ID\"=? AND \"CANDIDATE_ID\"=? AND NOT \"DELETED\""
+                        + liveParent(section),
                 id,
                 candidateId);
     }
@@ -40,7 +41,8 @@ public class ExtendedEditRepository {
                         + section.table
                         + "\" SET \"STATE\"='CONFIRMED',"
                         + TOUCH
-                        + " WHERE \"ID\"=? AND \"CANDIDATE_ID\"=? AND NOT \"DELETED\"",
+                        + " WHERE \"ID\"=? AND \"CANDIDATE_ID\"=? AND NOT \"DELETED\""
+                        + liveParent(section),
                 id,
                 candidateId);
     }
@@ -56,7 +58,8 @@ public class ExtendedEditRepository {
                                 + String.join("\",\"", section.columns)
                                 + "\" FROM \"CANDIDATE\".\""
                                 + section.table
-                                + "\" WHERE \"ID\"=? AND \"CANDIDATE_ID\"=? AND NOT \"DELETED\"",
+                                + "\" WHERE \"ID\"=? AND \"CANDIDATE_ID\"=? AND NOT \"DELETED\""
+                                + liveParent(section),
                         (rs, row) -> {
                             int offset = products ? 3 : 2;
                             var values = new ArrayList<Object>();
@@ -70,6 +73,13 @@ public class ExtendedEditRepository {
                         candidateId)
                 .stream()
                 .findFirst();
+    }
+
+    /** A product is only editable while its position is not deleted. */
+    private static String liveParent(ExtendedSection section) {
+        return section == ExtendedSection.PRODUCTS
+                ? " AND EXISTS (SELECT 1 FROM \"CANDIDATE\".\"EXPERIENCES\" e WHERE e.\"ID\"=\"EXPERIENCE_PRODUCTS\".\"EXPERIENCE_ID\" AND NOT e.\"DELETED\")"
+                : "";
     }
 
     public void update(ExtendedSection section, long id, ExtendedValues row) {

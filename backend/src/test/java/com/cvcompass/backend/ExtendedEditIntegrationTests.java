@@ -110,10 +110,24 @@ class ExtendedEditIntegrationTests {
             String data,
             int expected)
             throws Exception {
+        return sendAt(
+                login, candidate, version(candidate), section, operation, itemId, data, expected);
+    }
+
+    private JsonNode sendAt(
+            Login login,
+            long candidate,
+            long version,
+            String section,
+            String operation,
+            Long itemId,
+            String data,
+            int expected)
+            throws Exception {
         var body =
                 "{\"version\":%d,\"operation\":\"%s\"%s%s}"
                         .formatted(
-                                version(candidate),
+                                version,
                                 operation,
                                 itemId == null ? "" : ",\"itemId\":" + itemId,
                                 data == null ? "" : ",\"data\":" + data);
@@ -338,6 +352,242 @@ class ExtendedEditIntegrationTests {
                 .andExpect(jsonPath("$[0].code").value("BANKING"))
                 .andExpect(jsonPath("$[0].label").value("Ngân hàng"))
                 .andExpect(jsonPath("$[26].code").value("OTHER"));
+    }
+
+    private long document(long candidate, String importedAt) {
+        return jdbc.queryForObject(
+                """
+                INSERT INTO "INGESTION"."DOCUMENTS" ("CANDIDATE_ID","ORIGINAL_FILENAME","STORAGE_PATH","FILE_SIZE","MIME_TYPE","SHA256","STATUS","CREATED_AT")
+                VALUES (?,'synthetic.pdf','synthetic.pdf',1,'application/pdf',?,'COMPLETED',?) RETURNING "ID"
+                """,
+                Long.class,
+                candidate,
+                "a".repeat(64),
+                java.time.OffsetDateTime.parse(importedAt));
+    }
+
+    private long skillRow(long candidate, Long document, String raw) {
+        return jdbc.queryForObject(
+                "INSERT INTO \"CANDIDATE\".\"SKILLS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'UNVERIFIED','USER',?,?,lower(?)) RETURNING \"ID\"",
+                Long.class,
+                candidate,
+                document,
+                raw,
+                raw);
+    }
+
+    private int count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Integer.class, args);
+    }
+
+    @Test
+    void deletingAMergedItemTombstonesEveryRowOfItsGroupWithOneHistoryEntry() throws Exception {
+        var login = login();
+        long candidate = candidate();
+        long older = document(candidate, "2026-01-01T00:00:00Z");
+        long newer = document(candidate, "2026-01-02T00:00:00Z");
+        long a = skillRow(candidate, older, "merged");
+        long b = skillRow(candidate, newer, "merged");
+        send(login, candidate, "skills", "DELETE", a, null, 200);
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM \"CANDIDATE\".\"SKILLS\" WHERE \"CANDIDATE_ID\"=? AND \"DELETED\" AND \"STATE\"='EDITED' AND \"ORIGIN\"='USER' AND \"ID\" IN (?,?)",
+                                candidate,
+                                a,
+                                b))
+                .isEqualTo(2);
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM \"CANDIDATE\".\"HISTORY\" WHERE \"CANDIDATE_ID\"=?",
+                                candidate))
+                .isEqualTo(1);
+        mvc.perform(get("/api/candidates/" + candidate).session(login.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.extended.skills.length()").value(0));
+    }
+
+    @Test
+    void productsOfADeletedPositionAreNotEditable() throws Exception {
+        var login = login();
+        long candidate = candidate();
+        var dead = experience(candidate);
+        var live = experience(candidate);
+        long product =
+                jdbc.queryForObject(
+                        "INSERT INTO \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"EXPERIENCE_ID\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'EDITED','USER',?,'P','p') RETURNING \"ID\"",
+                        Long.class,
+                        candidate,
+                        dead);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"DELETED\"=true WHERE \"ID\"=?", dead);
+        send(login, candidate, "products", "DELETE", product, null, 404);
+        send(login, candidate, "products", "CONFIRM", product, null, 404);
+        send(
+                login,
+                candidate,
+                "products",
+                "SAVE",
+                product,
+                "{\"experienceId\":\"" + live + "\",\"name\":\"P2\"}",
+                404);
+    }
+
+    @Test
+    void productCanMoveToAnotherLivePositionAndDuplicatesAreRejected() throws Exception {
+        var login = login();
+        long candidate = candidate();
+        var first = experience(candidate);
+        var second = experience(candidate);
+        send(
+                login,
+                candidate,
+                "products",
+                "SAVE",
+                null,
+                "{\"experienceId\":\"" + first + "\",\"name\":\"P\"}",
+                200);
+        long id =
+                jdbc.queryForObject(
+                        "SELECT \"ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" WHERE \"CANDIDATE_ID\"=?",
+                        Long.class,
+                        candidate);
+        send(
+                login,
+                candidate,
+                "products",
+                "SAVE",
+                id,
+                "{\"experienceId\":\"" + second + "\",\"name\":\"P\"}",
+                200);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" WHERE \"ID\"=?",
+                                UUID.class,
+                                id))
+                .isEqualTo(second);
+        var error =
+                send(
+                        login,
+                        candidate,
+                        "products",
+                        "SAVE",
+                        null,
+                        "{\"experienceId\":\"" + second + "\",\"name\":\" p \"}",
+                        409);
+        assertThat(error.path("code").asString()).isEqualTo("DUPLICATE_VALUE");
+    }
+
+    @Test
+    void duplicateLanguageByCodeIsRejectedWithoutSideEffects() throws Exception {
+        var login = login();
+        long candidate = candidate();
+        send(login, candidate, "languages", "SAVE", null, "{\"language\":\"Tiếng Anh\"}", 200);
+        long versionBefore = version(candidate);
+        int historyBefore =
+                count(
+                        "SELECT count(*) FROM \"CANDIDATE\".\"HISTORY\" WHERE \"CANDIDATE_ID\"=?",
+                        candidate);
+        var error =
+                send(
+                        login,
+                        candidate,
+                        "languages",
+                        "SAVE",
+                        null,
+                        "{\"language\":\"English\"}",
+                        409);
+        assertThat(error.path("code").asString()).isEqualTo("DUPLICATE_VALUE");
+        assertThat(version(candidate)).isEqualTo(versionBefore);
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM \"CANDIDATE\".\"HISTORY\" WHERE \"CANDIDATE_ID\"=?",
+                                candidate))
+                .isEqualTo(historyBefore);
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM \"CANDIDATE\".\"LANGUAGES\" WHERE \"CANDIDATE_ID\"=?",
+                                candidate))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void domainLabelCountsCodePointsAndRejectsUnicodeLineBreaks() throws Exception {
+        var login = login();
+        long candidate = candidate();
+        var position = experience(candidate);
+        String head =
+                "{\"experienceId\":\""
+                        + position
+                        + "\",\"name\":\"%s\",\"domainCode\":\"OTHER\",\"domainOtherLabel\":\"%s\"}";
+        send(login, candidate, "products", "SAVE", null, head.formatted("A", "a\\u2028b"), 400);
+        send(login, candidate, "products", "SAVE", null, head.formatted("B", "😀".repeat(41)), 400);
+        send(login, candidate, "products", "SAVE", null, head.formatted("C", "😀".repeat(40)), 200);
+    }
+
+    @Test
+    void oversizedYearIsValidationError() throws Exception {
+        var login = login();
+        long candidate = candidate();
+        send(
+                login,
+                candidate,
+                "certificates",
+                "SAVE",
+                null,
+                "{\"name\":\"C\",\"year\":4294969296}",
+                400);
+    }
+
+    @Test
+    void itemOfAnotherCandidateIsNotFoundForEveryOperation() throws Exception {
+        var login = login();
+        long mine = candidate();
+        long other = candidate();
+        long foreign = skillRow(other, null, "foreign");
+        send(login, mine, "skills", "SAVE", foreign, "{\"name\":\"X\"}", 404);
+        send(login, mine, "skills", "DELETE", foreign, null, 404);
+        send(login, mine, "skills", "CONFIRM", foreign, null, 404);
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM \"CANDIDATE\".\"SKILLS\" WHERE \"ID\"=? AND NOT \"DELETED\" AND \"NAME_RAW\"='foreign'",
+                                foreign))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void staleVersionIsVersionConflict() throws Exception {
+        var login = login();
+        long candidate = candidate();
+        var error =
+                sendAt(
+                        login,
+                        candidate,
+                        version(candidate) + 5,
+                        "skills",
+                        "SAVE",
+                        null,
+                        "{\"name\":\"S\"}",
+                        409);
+        assertThat(error.path("code").asString()).isEqualTo("VERSION_CONFLICT");
+    }
+
+    @Test
+    void anonymousCallsAreRejected() throws Exception {
+        var csrf = mvc.perform(get("/api/auth/csrf")).andReturn();
+        var cookie = csrf.getResponse().getCookie("XSRF-TOKEN");
+        var token = json.readTree(csrf.getResponse().getContentAsString()).path("token").asString();
+        var post =
+                mvc.perform(
+                                post("/api/candidates/1/extended/skills")
+                                        .cookie(cookie)
+                                        .header("X-XSRF-TOKEN", token)
+                                        .contentType("application/json")
+                                        .content(
+                                                "{\"version\":0,\"operation\":\"SAVE\",\"data\":{\"name\":\"S\"}}"))
+                        .andReturn();
+        assertThat(post.getResponse().getStatus()).isIn(401, 403);
+        var domains = mvc.perform(get("/api/candidates/domains")).andReturn();
+        assertThat(domains.getResponse().getStatus()).isIn(401, 403);
     }
 
     private String state(String table, long id) {
