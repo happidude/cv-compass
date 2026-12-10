@@ -42,7 +42,7 @@ class CatalogSchemaMigrationIntegrationTests {
                             "SELECT to_jsonb(a)::text FROM \"CATALOG\".\"ALIASES\" a ORDER BY \"ID\"",
                             String.class);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(6);
             flyway.validate();
             assertThat(
                             jdbc.queryForList(
@@ -136,12 +136,12 @@ class CatalogSchemaMigrationIntegrationTests {
                             String.class,
                             experience);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(6);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(7);
             flyway.validate();
-            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("20");
+            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("21");
             assertThat(
                             jdbc.queryForObject(
-                                    "SELECT (to_jsonb(p)-ARRAY['LOCATION_PROVINCE','TOTAL_EXPERIENCE_MONTHS','CURRENT_COMPANY_ID','CURRENT_TITLE_ID','CURRENT_COMPANY_KIND','CURRENT_TITLE_KIND'])::text FROM \"CANDIDATE\".\"PROFILES\" p WHERE \"CANDIDATE_ID\"=?",
+                                    "SELECT (to_jsonb(p)-ARRAY['LOCATION_PROVINCE','HOMETOWN_PROVINCE','REFERENCES_ON_REQUEST','TOTAL_EXPERIENCE_MONTHS','CURRENT_COMPANY_ID','CURRENT_TITLE_ID','CURRENT_COMPANY_KIND','CURRENT_TITLE_KIND'])::text FROM \"CANDIDATE\".\"PROFILES\" p WHERE \"CANDIDATE_ID\"=?",
                                     String.class,
                                     candidate))
                     .isEqualTo(profileBefore);
@@ -228,7 +228,7 @@ class CatalogSchemaMigrationIntegrationTests {
                                     """
                     SELECT a.attname FROM pg_attribute a
                     WHERE a.attrelid IN ('"CANDIDATE"."PROFILES"'::regclass,'"CANDIDATE"."EXPERIENCES"'::regclass)
-                      AND a.attname IN ('COMPANY_ID','TITLE_ID','COMPANY_KIND','TITLE_KIND','SCOPE_CODE','NORMALIZATION_ORIGIN','LOCATION_PROVINCE','TOTAL_EXPERIENCE_MONTHS','CURRENT_COMPANY_ID','CURRENT_TITLE_ID','CURRENT_COMPANY_KIND','CURRENT_TITLE_KIND')
+                      AND a.attname IN ('COMPANY_ID','TITLE_ID','COMPANY_KIND','TITLE_KIND','SCOPE_CODE','NORMALIZATION_ORIGIN','LOCATION_PROVINCE','HOMETOWN_PROVINCE','REFERENCES_ON_REQUEST','TOTAL_EXPERIENCE_MONTHS','CURRENT_COMPANY_ID','CURRENT_TITLE_ID','CURRENT_COMPANY_KIND','CURRENT_TITLE_KIND')
                       AND NULLIF(btrim(col_description(a.attrelid,a.attnum)),'') IS NULL
                     """,
                                     String.class))
