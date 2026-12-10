@@ -123,6 +123,7 @@ class SearchIndexIntegrationTests {
                     "+84 (912) 345-678 / 0999999999",
                     id);
             indexer.rebuild(id);
+            assertThat(indexField(id, "LOCATION_PROVINCE_KEY")).isEqualTo("ha noi");
             assertThat(indexField(id, "PROVINCE_CODE")).isEqualTo("01");
             assertThat(indexField(id, "GENDER")).isEqualTo("FEMALE");
             assertThat(indexField(id, "BIRTH_YEAR")).isEqualTo("2000");
@@ -160,6 +161,36 @@ class SearchIndexIntegrationTests {
                 jdbc.update("DELETE FROM \"CATALOG\".\"PROVINCES\" WHERE \"CODE\"='01'");
             }
         }
+    }
+
+    @Test
+    void rebuildRecomputesHometownProvinceAndWritesProvinceNameKeys() {
+        long id = candidate();
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"LOCATION\"='Thừa Thiên Huế',\"BASIC\"=?::jsonb,\"HOMETOWN_PROVINCE\"='Stale' WHERE \"CANDIDATE_ID\"=?",
+                "{\"hometown\":\"Xã Synthetic, tỉnh Bình Dương\"}",
+                id);
+        indexer.rebuild(id);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"HOMETOWN_PROVINCE\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                id))
+                .isEqualTo("Bình Dương");
+        assertThat(indexField(id, "LOCATION_PROVINCE_KEY")).isEqualTo("hue");
+        assertThat(indexField(id, "HOMETOWN_PROVINCE_KEY")).isEqualTo("binh duong");
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"LOCATION\"='Synthetic unmapped',\"BASIC\"='{}' WHERE \"CANDIDATE_ID\"=?",
+                id);
+        indexer.rebuild(id);
+        assertThat(indexField(id, "LOCATION_PROVINCE_KEY")).isNull();
+        assertThat(indexField(id, "HOMETOWN_PROVINCE_KEY")).isNull();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"HOMETOWN_PROVINCE\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                id))
+                .isNull();
     }
 
     @Test

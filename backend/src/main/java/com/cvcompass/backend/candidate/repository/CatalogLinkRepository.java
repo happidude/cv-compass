@@ -61,16 +61,17 @@ public class CatalogLinkRepository {
         return jdbc
                 .query(
                         """
-                SELECT "CANDIDATE_ID","LOCATION_PROVINCE","TOTAL_EXPERIENCE_MONTHS","CURRENT_COMPANY_ID","CURRENT_TITLE_ID"
+                SELECT "CANDIDATE_ID","LOCATION_PROVINCE","HOMETOWN_PROVINCE","TOTAL_EXPERIENCE_MONTHS","CURRENT_COMPANY_ID","CURRENT_TITLE_ID"
                 FROM "CANDIDATE"."PROFILES" WHERE "CANDIDATE_ID"=?
                 """,
                         (rs, row) ->
                                 new ProfileLink(
                                         rs.getLong(1),
                                         rs.getString(2),
-                                        rs.getObject(3, Integer.class),
-                                        rs.getObject(4, Long.class),
-                                        rs.getObject(5, Long.class)),
+                                        rs.getString(3),
+                                        rs.getObject(4, Integer.class),
+                                        rs.getObject(5, Long.class),
+                                        rs.getObject(6, Long.class)),
                         candidateId)
                 .stream()
                 .findFirst();
@@ -82,7 +83,8 @@ public class CatalogLinkRepository {
                 .query(
                         """
                 SELECT "FULL_NAME","LOCATION","SUMMARY","BASIC"->>'gender',
-                  "BASIC"->>'dateOfBirth',"EMAIL","PHONE" FROM "CANDIDATE"."PROFILES"
+                  "BASIC"->>'dateOfBirth',"EMAIL","PHONE",
+                  "BASIC"->>'hometown' FROM "CANDIDATE"."PROFILES"
                 WHERE "CANDIDATE_ID"=? FOR UPDATE
                 """,
                         (rs, row) ->
@@ -93,7 +95,8 @@ public class CatalogLinkRepository {
                                         rs.getString(4),
                                         rs.getString(5),
                                         rs.getString(6),
-                                        rs.getString(7)),
+                                        rs.getString(7),
+                                        rs.getString(8)),
                         candidateId)
                 .stream()
                 .findFirst();
@@ -118,10 +121,11 @@ public class CatalogLinkRepository {
     public void metrics(long candidateId, ProfileLink value) {
         jdbc.update(
                 """
-                UPDATE "CANDIDATE"."PROFILES" SET "LOCATION_PROVINCE"=?,"TOTAL_EXPERIENCE_MONTHS"=?,
+                UPDATE "CANDIDATE"."PROFILES" SET "LOCATION_PROVINCE"=?,"HOMETOWN_PROVINCE"=?,"TOTAL_EXPERIENCE_MONTHS"=?,
                   "CURRENT_COMPANY_ID"=?,"CURRENT_TITLE_ID"=? WHERE "CANDIDATE_ID"=?
                 """,
                 value.locationProvince(),
+                value.hometownProvince(),
                 value.totalExperienceMonths(),
                 value.currentCompanyId(),
                 value.currentTitleId(),

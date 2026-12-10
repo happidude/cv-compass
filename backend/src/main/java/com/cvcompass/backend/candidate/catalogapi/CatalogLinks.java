@@ -34,7 +34,8 @@ public interface CatalogLinks {
             String gender,
             String dateOfBirth,
             String email,
-            String phone) {}
+            String phone,
+            String hometown) {}
 
     record ExperienceGroupLink(
             UUID experienceId, UUID groupId, String titleRaw, String companyRaw) {}
@@ -76,6 +77,7 @@ public interface CatalogLinks {
     record ProfileLink(
             long candidateId,
             String locationProvince,
+            String hometownProvince,
             Integer totalExperienceMonths,
             Long currentCompanyId,
             Long currentTitleId) {}

@@ -78,24 +78,32 @@ public class SearchInputRepository {
         var provinces =
                 new ArrayList<>(
                         jdbc.query(
-                                "SELECT \"CODE\",\"NAME\" FROM \"CATALOG\".\"PROVINCES\" WHERE \"ACTIVE\"",
+                                "SELECT \"NAME_FOLDED\",\"NAME\",\"STATUS\" FROM \"CATALOG\".\"PROVINCE_NAMES\"",
                                 Map.of(),
                                 (rs, row) ->
-                                        new Province(rs.getString("CODE"), rs.getString("NAME"))));
+                                        new Province(
+                                                rs.getString("NAME_FOLDED"),
+                                                rs.getString("NAME"),
+                                                rs.getString("STATUS"))));
         var vietnamese = Collator.getInstance(Locale.forLanguageTag("vi"));
         provinces.sort(
-                Comparator.comparing(Province::name, vietnamese).thenComparing(Province::code));
+                Comparator.comparing((Province p) -> !"CURRENT".equals(p.status()))
+                        .thenComparing(Province::name, vietnamese)
+                        .thenComparing(Province::code));
         var aliases =
                 jdbc.query(
                         """
-                SELECT a."ALIAS_NAME",a."PROVINCE_CODE" FROM "CATALOG"."PROVINCE_ALIASES" a
+                -- Aliases only: a name that is its own PROVINCE_NAMES entry needs no alias (e.g. Thừa Thiên Huế maps to Huế).
+                SELECT a."ALIAS_NAME",p."NAME_FOLDED" FROM "CATALOG"."PROVINCE_ALIASES" a
                 JOIN "CATALOG"."PROVINCES" p ON p."CODE"=a."PROVINCE_CODE" AND p."ACTIVE"
-                WHERE a."KIND" IN ('NAME','OLD_NAME','ALIAS') ORDER BY a."ALIAS_FOLDED"
+                JOIN "CATALOG"."PROVINCE_NAMES" n ON n."NAME_FOLDED"=p."NAME_FOLDED"
+                WHERE NOT EXISTS (SELECT 1 FROM "CATALOG"."PROVINCE_NAMES" own WHERE own."NAME_FOLDED"=a."ALIAS_FOLDED")
+                ORDER BY a."ALIAS_FOLDED"
                 """,
                         Map.of(),
                         (rs, row) ->
                                 new ProvinceAlias(
-                                        rs.getString("ALIAS_NAME"), rs.getString("PROVINCE_CODE")));
+                                        rs.getString("ALIAS_NAME"), rs.getString("NAME_FOLDED")));
         var languages =
                 jdbc.query(
                         """

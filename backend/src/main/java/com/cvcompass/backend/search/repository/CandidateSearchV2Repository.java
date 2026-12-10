@@ -46,7 +46,7 @@ public class CandidateSearchV2Repository {
 
     public List<String> activeProvinces() {
         return jdbc.queryForList(
-                "SELECT \"CODE\" FROM \"CATALOG\".\"PROVINCES\" WHERE \"ACTIVE\"",
+                "SELECT \"NAME_FOLDED\" FROM \"CATALOG\".\"PROVINCE_NAMES\"",
                 Map.of(),
                 String.class);
     }
@@ -104,7 +104,9 @@ public class CandidateSearchV2Repository {
                     if (!position.products().domains().isEmpty()
                             && !rs.getBoolean("domain_match")
                             && !rs.getBoolean("has_products")) unknown.add("DOMAIN");
-                    if (!filters.provinces().isEmpty() && rs.getString("PROVINCE_CODE") == null)
+                    if (!filters.provinces().isEmpty()
+                            && rs.getString("LOCATION_PROVINCE_KEY") == null
+                            && rs.getString("HOMETOWN_PROVINCE_KEY") == null)
                         unknown.add("PROVINCE");
                     if (filters.birthYear() != null && rs.getObject("BIRTH_YEAR") == null)
                         unknown.add("BIRTH_YEAR");
@@ -133,12 +135,7 @@ public class CandidateSearchV2Repository {
                                                     rs.getObject("END_DATE", LocalDate.class)),
                                     List.of(),
                                     List.copyOf(unknown),
-                                    rs.getString("PROVINCE_CODE") == null
-                                            ? null
-                                            : new Province(
-                                                    rs.getString("PROVINCE_CODE"),
-                                                    rs.getString("province_name"),
-                                                    "CURRENT_ADDRESS"),
+                                    province(rs, filters.provinces()),
                                     rs.getBoolean("ai_suggested"));
                     return new Hit(
                             result,
@@ -338,11 +335,11 @@ public class CandidateSearchV2Repository {
         var filterUnknown = new ArrayList<String>();
         if (!f.provinces().isEmpty()) {
             p.addValue("provinces", f.provinces().toArray(String[]::new));
-            filter(
+            filterMissing(
                     filters,
                     filterUnknown,
-                    "PROVINCE_CODE",
-                    "ci.\"PROVINCE_CODE\"=ANY(CAST(:provinces AS text[]))");
+                    "(ci.\"LOCATION_PROVINCE_KEY\" IS NULL AND ci.\"HOMETOWN_PROVINCE_KEY\" IS NULL)",
+                    "ci.\"LOCATION_PROVINCE_KEY\"=ANY(CAST(:provinces AS text[])) OR ci.\"HOMETOWN_PROVINCE_KEY\"=ANY(CAST(:provinces AS text[]))");
         }
         if (f.birthYear() != null) {
             p.addValue("yearFrom", f.birthYear().from()).addValue("yearTo", f.birthYear().to());
@@ -460,7 +457,7 @@ public class CandidateSearchV2Repository {
     }
 
     private static String responseColumns() {
-        return "profile.\"FULL_NAME\",e.\"COMPANY_ID\",e.\"COMPANY_RAW\",e.\"TITLE_ID\",e.\"TITLE_RAW\",e.\"START_DATE\",e.\"END_DATE\",co.\"NAME\" AS company_name,parent.\"NAME\" AS parent_name,title.\"NAME\" AS title_name,ci.\"PROVINCE_CODE\",ci.\"BIRTH_YEAR\",ci.\"GENDER\",ci.\"LANGUAGE_CODES\",province.\"NAME\" AS province_name,COALESCE(e.\"NORMALIZATION_ORIGIN\"='AI' AND e.\"STATE\"='UNVERIFIED' AND (e.\"TITLE_ID\" IS NOT NULL OR e.\"COMPANY_ID\" IS NOT NULL),false) AS ai_suggested ";
+        return "profile.\"FULL_NAME\",e.\"COMPANY_ID\",e.\"COMPANY_RAW\",e.\"TITLE_ID\",e.\"TITLE_RAW\",e.\"START_DATE\",e.\"END_DATE\",co.\"NAME\" AS company_name,parent.\"NAME\" AS parent_name,title.\"NAME\" AS title_name,ci.\"LOCATION_PROVINCE_KEY\",ci.\"HOMETOWN_PROVINCE_KEY\",ci.\"BIRTH_YEAR\",ci.\"GENDER\",ci.\"LANGUAGE_CODES\",location_province.\"NAME\" AS location_province_name,hometown_province.\"NAME\" AS hometown_province_name,COALESCE(e.\"NORMALIZATION_ORIGIN\"='AI' AND e.\"STATE\"='UNVERIFIED' AND (e.\"TITLE_ID\" IS NOT NULL OR e.\"COMPANY_ID\" IS NOT NULL),false) AS ai_suggested ";
     }
 
     private static String aliasSeed(String linked, String field, String parameter) {
@@ -492,14 +489,35 @@ public class CandidateSearchV2Repository {
     }
 
     private static String responseJoins() {
-        return " LEFT JOIN \"CATALOG\".\"ENTRIES\" co ON co.\"ID\"=e.\"COMPANY_ID\" LEFT JOIN \"CATALOG\".\"ENTRIES\" parent ON parent.\"ID\"=co.\"PARENT_ID\" LEFT JOIN \"CATALOG\".\"ENTRIES\" title ON title.\"ID\"=e.\"TITLE_ID\" LEFT JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci ON ci.\"CANDIDATE_ID\"=best.\"CANDIDATE_ID\" LEFT JOIN \"CATALOG\".\"PROVINCES\" province ON province.\"CODE\"=ci.\"PROVINCE_CODE\" ";
+        return " LEFT JOIN \"CATALOG\".\"ENTRIES\" co ON co.\"ID\"=e.\"COMPANY_ID\" LEFT JOIN \"CATALOG\".\"ENTRIES\" parent ON parent.\"ID\"=co.\"PARENT_ID\" LEFT JOIN \"CATALOG\".\"ENTRIES\" title ON title.\"ID\"=e.\"TITLE_ID\" LEFT JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci ON ci.\"CANDIDATE_ID\"=best.\"CANDIDATE_ID\" LEFT JOIN \"CATALOG\".\"PROVINCE_NAMES\" location_province ON location_province.\"NAME_FOLDED\"=ci.\"LOCATION_PROVINCE_KEY\" LEFT JOIN \"CATALOG\".\"PROVINCE_NAMES\" hometown_province ON hometown_province.\"NAME_FOLDED\"=ci.\"HOMETOWN_PROVINCE_KEY\" ";
     }
 
     private static void filter(
             List<String> conditions, List<String> unknown, String column, String match) {
-        String missing = "ci.\"" + column + "\" IS NULL";
+        filterMissing(conditions, unknown, "ci.\"" + column + "\" IS NULL", match);
+    }
+
+    private static void filterMissing(
+            List<String> conditions, List<String> unknown, String missing, String match) {
         conditions.add("(" + missing + " OR (" + match + "))");
         unknown.add(missing);
+    }
+
+    // A location match wins over a hometown match; without a province filter the address shows
+    // first.
+    private static Province province(java.sql.ResultSet rs, List<String> selected)
+            throws java.sql.SQLException {
+        String location = rs.getString("LOCATION_PROVINCE_KEY");
+        String hometown = rs.getString("HOMETOWN_PROVINCE_KEY");
+        boolean useLocation =
+                location != null && (selected.isEmpty() || selected.contains(location));
+        if (useLocation)
+            return new Province(location, rs.getString("location_province_name"), "LOCATION");
+        boolean useHometown =
+                hometown != null && (selected.isEmpty() || selected.contains(hometown));
+        if (useHometown)
+            return new Province(hometown, rs.getString("hometown_province_name"), "HOMETOWN");
+        return null;
     }
 
     public record PreparedSearch(String sql, MapSqlParameterSource parameters) {}

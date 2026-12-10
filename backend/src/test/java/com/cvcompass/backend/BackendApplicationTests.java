@@ -41,18 +41,18 @@ class BackendApplicationTests {
     @Autowired Flyway flyway;
 
     @Test
-    void contextStartsWithV1ThroughV21AndValidatedMappings() {
+    void contextStartsWithV1ThroughV22AndValidatedMappings() {
         assertThat(jdbc.queryForObject("SELECT current_database()", String.class))
                 .isEqualTo(DATABASE.databaseName());
         flyway.validate();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("21");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("22");
         assertThat(
                         jdbc.queryForList(
                                 "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank",
                                 String.class))
                 .containsExactly(
                         "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
-                        "15", "16", "17", "18", "19", "20", "21");
+                        "15", "16", "17", "18", "19", "20", "21", "22");
         assertThat(entityManager.getMetamodel().getEntities())
                 .extracting(e -> e.getName())
                 .contains(
