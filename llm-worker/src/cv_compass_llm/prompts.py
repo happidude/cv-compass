@@ -543,10 +543,12 @@ def build_whole_prompt(
         instructions, data = prompt.split(BEGIN, 1)
         if extraction == 'tf':
             # Gender is a template field for display; the old rule is dropped for TF only.
-            instructions = instructions.replace(
-                'MALE/FEMALE/OTHER; it is display-only, never for filtering or ranking. ',
-                'MALE/FEMALE/OTHER. ',
-            )
+            if whole_personal:  # otherwise the shared block above already removed it
+                instructions = _replace_required(
+                    instructions,
+                    'MALE/FEMALE/OTHER; it is display-only, never for filtering or ranking. ',
+                    'MALE/FEMALE/OTHER. ',
+                )
             instructions += EXTENDED_INSTRUCTIONS_V3 + TEMPLATE_INSTRUCTIONS_TF
         else:
             instructions += EXTENDED_INSTRUCTIONS_V3

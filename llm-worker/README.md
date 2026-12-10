@@ -571,7 +571,8 @@ evidence `quote`, name style `clean`) và thêm khối template: `objective`, `h
 gender "display-only". `validate_tf.validate_whole_tf` giữ giá trị nguyên văn trong quote và ghi
 kết quả vào `ExtractionResult.template`; LLM không trả email/phone của người tham chiếu.
 Giới hạn mặc định 10 reference và 50 achievement. Slice này chưa dựng body engine 3.0 trong
-`pull`: chỉ dùng `tf` với `run`/bench cho tới slice 09.
+`pull`: `load_pull_config` từ chối `tf` (`INVALID_EXTRACTION`) cho tới slice 09; chỉ dùng `tf` với `run`/bench.
+Provider API xử lý `tf` như `v3` (cache prefix, 6000 output token).
 
 ## Cấu hình `run`
 

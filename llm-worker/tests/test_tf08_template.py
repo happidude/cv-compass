@@ -7,19 +7,25 @@ import hashlib
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
+from test_e12_b_prompt_cache import send
 from test_o4_quick_wins import settings
 
-from cv_compass_llm.config import load_config
+from cv_compass_llm.cli import create_provider
+from cv_compass_llm.config import PullConfigError, load_config, load_pull_config
 from cv_compass_llm.ocr_input import Document, Page
 from cv_compass_llm.pipeline import extract
 from cv_compass_llm.prompts import (
     TEMPLATE_INSTRUCTIONS_TF,
     build_whole_prompt,
     prompt_version,
+    split_static_prefix,
 )
 from cv_compass_llm.providers import FakeProvider
+from cv_compass_llm.providers.anthropic_api import AnthropicProvider
+from cv_compass_llm.providers.openai_api import OpenAIProvider
 from cv_compass_llm.schema import (
     EXPERIENCE_SCHEMA,
     WHOLE_SCHEMA,
@@ -130,6 +136,14 @@ def validate(data, **options):
     )
 
 
+def one_item_per_line(count):
+    return '\n'.join(
+        ['Kinh nghiệm']
+        + [f'Vai trò Mẫu {index}\nCông ty Giả Lập {index}\n2020 - 2022' for index in range(count)]
+        + [TEXT]
+    )
+
+
 class ConfigTests(unittest.TestCase):
     def load(self, **options):
         with tempfile.TemporaryDirectory() as temp:
@@ -174,6 +188,8 @@ class SchemaTests(unittest.TestCase):
                 },
             )
             self.assertEqual(set(schema['required']), set(schema['properties']))
+            kind = schema['properties']['achievements']['items']['properties']['kind']
+            self.assertEqual(kind['enum'], ['ACHIEVEMENT', 'TRAINING'])
             self.assertFalse(schema['additionalProperties'])
             for key in v3['properties']:
                 self.assertEqual(schema['properties'][key], v3['properties'][key])
@@ -200,8 +216,8 @@ class PromptTests(unittest.TestCase):
 
     def test_tf_prompt_snapshot_and_content(self):
         for whole_personal, expected in (
-            (True, '2bb7888c78c89aee5e9a46b3d4ef83f539123f50f5f13d06f4deb010bece4fbd'),
-            (False, '2f8d61f4cd5baa59570387778fe0ef8c2ced72d82f627a629428a376f217499c'),
+            (True, 'bb3c95413811e779d2b60b8b32fc551f3e44d9a35c8d20a5483c2d0cde1d6e39'),
+            (False, '6a6bca22191625fc6ec359641276f5e576b59db928edfc5c5704a470b7631c31'),
         ):
             prompt = self.build(whole_personal=whole_personal)
             with self.subTest(whole_personal=whole_personal):
@@ -340,13 +356,39 @@ class ValidateTests(unittest.TestCase):
         data['references'][0]['quote'] = 'Người không có trong CV'
         template, issues = self.template(data)
         self.assertEqual(template.references, ())
-        self.assertIn(Issue('QUOTE_NOT_FOUND', 'references.name'), issues)
+        self.assertIn(Issue('QUOTE_NOT_FOUND', 'references'), issues)
         data = tf_response()
         data['references'][0]['relation'] = 'Đồng nghiệp'
         template, issues = self.template(data)
         self.assertIsNone(template.references[0].relation)
         self.assertNotIn('relation', template.references[0].evidence)
         self.assertIn(Issue('QUOTE_NOT_FOUND', 'references.relation'), issues)
+
+    def test_reference_spans_and_nameless_items(self):
+        data = tf_response()
+        base = data['references'][0]
+        nameless = dict(base, name='', title='Trưởng phòng Kỹ thuật', company='', relation='')
+        empty = dict(base, name='', title='', company='', relation='')
+        lost = dict(base, quote='Người không có trong CV')
+        data['references'] = [nameless, empty, lost, base]
+        template, _ = self.template(data, max_references=2)
+        self.assertEqual(len(template.references), 1)
+        self.assertIsNone(template.references[0].name)
+        self.assertEqual(template.references[0].title, 'Trưởng phòng Kỹ thuật')
+        # Spans come from every locatable quote, before filtering and truncation.
+        self.assertEqual([span.text for span in template.reference_spans], [LINES['reference']] * 3)
+
+    def test_reference_extra_contact_keys_reject_response(self):
+        for key in ('email', 'phone'):
+            data = tf_response()
+            data['references'][0][key] = 'fictional-value'
+            template, issues = self.template(data)
+            self.assertIsNone(template)
+            self.assertEqual(issues, (Issue('LLM_INVALID_JSON'),))
+
+    def test_unlocatable_references_on_request_is_none(self):
+        template, _ = self.template(tf_response(referencesOnRequest={'quote': 'Câu không có'}))
+        self.assertIsNone(template.references_on_request)
 
     def test_year_and_kind_rules(self):
         for year, code in (
@@ -368,8 +410,9 @@ class ValidateTests(unittest.TestCase):
         self.assertEqual(self.template(data)[0].achievements[0].year, '2022')
         data = tf_response()
         data['achievements'][0]['kind'] = 'AWARD'
-        template, _ = self.template(data)
-        self.assertEqual([item.kind for item in template.achievements], ['TRAINING'])
+        template, issues = self.template(data)
+        self.assertIsNone(template)
+        self.assertEqual(issues, (Issue('LLM_INVALID_JSON'),))
 
     def test_limits(self):
         data = tf_response()
@@ -394,7 +437,7 @@ class ValidateTests(unittest.TestCase):
             **OPTIONS,
         )
         self.assertIsNone(template.objective)
-        self.assertIn(Issue('QUOTE_NOT_FOUND', 'objective'), issues)
+        self.assertIn(Issue('V3_LIMIT_EXCEEDED', 'objective'), issues)
         *_, template, issues = validate_whole_tf(
             json.dumps(tf_response(objective=items[:8]), ensure_ascii=False),
             block(text),
@@ -415,6 +458,119 @@ class ValidateTests(unittest.TestCase):
 
 
 DOCUMENT = Document((Page(1, 'ok', SOURCE),))
+
+
+class RetryTests(unittest.TestCase):
+    def test_accepted_retry_supplies_template(self):
+        count = 4
+        document = Document((Page(1, 'ok', one_item_per_line(count)),))
+
+        def answer(start, hometown):
+            data = tf_response(hometown=hometown)
+            data['experiences'] = [
+                {
+                    'title': f'Vai trò Mẫu {index}',
+                    'company': f'Công ty Giả Lập {index}',
+                    'start': start,
+                    'end': '2022',
+                    'ongoing': False,
+                    'quotes': {
+                        'title': f'Vai trò Mẫu {index}',
+                        'company': f'Công ty Giả Lập {index}',
+                        'period': '2020 - 2022',
+                    },
+                    'products': [],
+                }
+                for index in range(count)
+            ]
+            return data
+
+        first = answer('1997', {'value': '', 'quote': ''})
+        retry = answer('2020', tf_response()['hometown'])
+        provider = FakeProvider([first, retry, HEADER])
+        config = settings(
+            mode='whole',
+            whole_personal=False,
+            dates='v3',
+            prompt_rules='v4',
+            name_style='clean',
+            extraction='tf',
+        )
+        result = extract(document, provider, mode='whole', config=config)
+        self.assertIn(Issue('DATE_RETRY'), result.issues)
+        self.assertTrue(all(item.start == '2020' for item in result.experiences))
+        self.assertEqual(result.template.hometown.value, 'Xã Hư Cấu, tỉnh Giả Lập')
+
+
+class ProviderAndPullTests(unittest.TestCase):
+    def test_tf_provider_payloads_cache_and_tokens(self):
+        for provider_type in (OpenAIProvider, AnthropicProvider):
+            for whole_personal in (True, False):
+                config = settings(
+                    mode='whole',
+                    extraction='tf',
+                    dates='v3',
+                    prompt_rules='v4',
+                    name_style='clean',
+                    whole_personal=whole_personal,
+                )
+                prompt = build_whole_prompt(
+                    'Fictional CV text',
+                    extraction='tf',
+                    name_style='clean',
+                    prompt_rules='v4',
+                    whole_personal=whole_personal,
+                )
+                static, data = split_static_prefix(prompt)
+                payload = send(provider_type, prompt, whole_schema_tf(whole_personal), config)
+                with self.subTest(provider=provider_type.__name__, whole=whole_personal):
+                    if provider_type is OpenAIProvider:
+                        self.assertEqual(
+                            payload['input'],
+                            [
+                                {'role': 'developer', 'content': static},
+                                {'role': 'user', 'content': data},
+                            ],
+                        )
+                        self.assertRegex(payload['prompt_cache_key'], r'^cvc-x3:[0-9a-f]{32}$')
+                        v3 = replace(config, extraction='v3')
+                        v3_key = send(provider_type, prompt, whole_schema_v3(whole_personal), v3)
+                        self.assertNotEqual(payload['prompt_cache_key'], v3_key['prompt_cache_key'])
+                    else:
+                        content = payload['messages'][0]['content']
+                        self.assertEqual([part['text'] for part in content], [static, data])
+                        self.assertIn('cache_control', content[0])
+        self.assertTrue(prompt_version('whole', config).endswith('-x4'))
+
+    def test_api_factory_default_tokens_for_tf(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'fictional.env'
+            path.write_text('', encoding='utf-8')
+            env = {'CVC_LLM_PROVIDER': 'ollama', 'CVC_LLM_MODEL': 'fictional-model'}
+            baseline = load_config({}, env, path, env_file_explicit=True)
+        for provider in ('openai', 'anthropic'):
+            config = replace(
+                baseline,
+                provider=provider,
+                extraction='tf',
+                api_key='fictional-api-key',
+                reasoning_effort='',
+            )
+            self.assertEqual(create_provider(config).max_output_tokens, 6000)
+
+    def test_pull_config_rejects_tf(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'fictional.env'
+            path.write_text('', encoding='utf-8')
+            env = {
+                'CVC_LLM_PROVIDER': 'ollama',
+                'CVC_LLM_MODEL': 'fictional-model',
+                'CVC_LLM_BACKEND_URL': 'http://127.0.0.1',
+                'CVC_LLM_WORKER_TOKEN': 'fictional_worker_credential_' + 'x' * 32,
+                'CVC_LLM_EXTRACTION': 'tf',
+            }
+            with self.assertRaisesRegex(PullConfigError, '^CVC_LLM_EXTRACTION INVALID_EXTRACTION$'):
+                load_pull_config(env, path, env_file_explicit=True)
 
 
 class PipelineTests(unittest.TestCase):

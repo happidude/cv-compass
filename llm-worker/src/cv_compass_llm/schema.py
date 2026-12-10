@@ -96,7 +96,7 @@ class TemplateValue:
 @dataclass(frozen=True)
 class Reference:
     # LLM never returns email/phone; the worker assigns them from the span later.
-    name: str
+    name: str | None
     title: str | None
     company: str | None
     relation: str | None
@@ -118,6 +118,8 @@ class Template:
     objective: tuple[Evidence, ...] | None
     hometown: TemplateValue | None
     references: tuple[Reference, ...]
+    # Quote span of every locatable reference, taken before any value filtering or truncation.
+    reference_spans: tuple[Evidence, ...]
     references_on_request: Evidence | None
     achievements: tuple[Achievement, ...]
     salary_current: TemplateValue | None
@@ -305,7 +307,10 @@ def whole_schema_tf(whole_personal: bool) -> dict:
             'achievements': {
                 'type': 'array',
                 'items': object_schema(
-                    {key: text for key in ('kind', 'name', 'organization', 'year', 'quote')}
+                    {
+                        'kind': {'type': 'string', 'enum': ['ACHIEVEMENT', 'TRAINING']},
+                        **{key: text for key in ('name', 'organization', 'year', 'quote')},
+                    }
                 ),
             },
             'salary': object_schema({'current': deepcopy(quoted), 'expected': deepcopy(quoted)}),

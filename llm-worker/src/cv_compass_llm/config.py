@@ -521,7 +521,8 @@ def load_pull_config(
         )
 
     extraction = value('extraction', 'v2')
-    if extraction not in ('v2', 'v3', 'tf'):
+    # 'tf' needs the engine 3.0 body, which arrives with slice 09.
+    if extraction not in ('v2', 'v3'):
         raise PullConfigError(ENV_KEYS['extraction'], 'INVALID_EXTRACTION')
     allow_api = value('allow_api', 'false').lower()
     if allow_api not in ('true', 'false'):

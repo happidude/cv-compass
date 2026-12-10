@@ -48,24 +48,24 @@ def _limited(items: list, limit: int, field: str, issues: list[Issue]) -> list:
     return items[:limit]
 
 
-def _references(raw: list, block, limit: int, issues: list[Issue]) -> tuple[Reference, ...]:
+def _references(raw: list, block, limit: int, issues: list[Issue]) -> tuple[tuple, tuple]:
+    # Spans are taken first: they later exclude contacts, even for dropped or truncated items.
+    spans = tuple(span for item in raw if (span := locate(item['quote'], block)) is not None)
     references = []
     for item in _limited(raw, limit, 'references', issues):
-        if not item['name'].strip():
-            continue
         span = locate(item['quote'], block)
-        name, name_source = _value(item, 'name', 'references.name', issues, block)
-        if span is None or name is None or name_source is None:
-            if span is None:
-                issues.append(Issue('QUOTE_NOT_FOUND', 'references'))
+        if span is None:
+            issues.append(Issue('QUOTE_NOT_FOUND', 'references'))
             continue
-        values, evidence = {}, {'name': name_source}
-        for key in ('title', 'company', 'relation'):
+        values, evidence = {}, {}
+        for key in ('name', 'title', 'company', 'relation'):
             values[key], source = _value(item, key, f'references.{key}', issues, block)
             if source is not None:
                 evidence[key] = source
-        references.append(Reference(name, **values, span=span, evidence=evidence))
-    return tuple(references)
+        if not any(key in evidence for key in ('name', 'title', 'company')):
+            continue
+        references.append(Reference(**values, span=span, evidence=evidence))
+    return tuple(references), spans
 
 
 def _achievements(raw: list, block, limit: int, issues: list[Issue]) -> tuple[Achievement, ...]:
@@ -99,16 +99,20 @@ def _template(
     data: dict, block, max_references: int, max_achievements: int, issues: list[Issue]
 ) -> Template:
     objective = None
-    if data['objective']:
+    if len(data['objective']) > 8:
+        issues.append(Issue('V3_LIMIT_EXCEEDED', 'objective'))
+    elif data['objective']:
         objective = summary_evidence(data['objective'], block)
         if objective is None:
             issues.append(Issue('QUOTE_NOT_FOUND', 'objective'))
     salary = data['salary']
     request = locate(data['referencesOnRequest']['quote'], block)
+    references, spans = _references(data['references'], block, max_references, issues)
     return Template(
         objective,
         _quoted(data['hometown'], 'hometown', block, issues),
-        _references(data['references'], block, max_references, issues),
+        references,
+        spans,
         request,
         _achievements(data['achievements'], block, max_achievements, issues),
         _quoted(salary['current'], 'salary.current', block, issues),

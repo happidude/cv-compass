@@ -13,7 +13,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 from ..config import LlmConfig, validate_api_key
 from ..json_strict import strict_json
 from ..prompts import prompt_version, split_static_prefix
-from ..schema import whole_schema_v3
+from ..schema import whole_schema_tf, whole_schema_v3
 from .base import ProviderError
 from .ollama import MAX_RESPONSE_BYTES, _NoRedirect, _validate_call_options
 
@@ -203,8 +203,12 @@ class OpenAIProvider(_ApiProvider):
         config = self.extraction_config
         whole_v3 = (
             config is not None
-            and config.extraction == 'v3'
-            and (json_schema == whole_schema_v3(True) or json_schema == whole_schema_v3(False))
+            and config.extraction in ('v3', 'tf')
+            and any(
+                json_schema == build(flag)
+                for build in (whole_schema_v3, whole_schema_tf)
+                for flag in (True, False)
+            )
         )
         sent_schema = copy.deepcopy(json_schema)
         _strict_schema(sent_schema)
@@ -224,7 +228,7 @@ class OpenAIProvider(_ApiProvider):
         }
         if self.max_output_tokens is not None:
             payload['max_output_tokens'] = self.max_output_tokens
-        if config is not None and config.extraction == 'v3':
+        if config is not None and config.extraction in ('v3', 'tf'):
             parts = split_static_prefix(prompt)
             if parts is not None:
                 static, data = parts
