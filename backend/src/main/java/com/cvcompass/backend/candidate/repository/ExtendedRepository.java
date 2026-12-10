@@ -1,6 +1,7 @@
 package com.cvcompass.backend.candidate.repository;
 
 import com.cvcompass.backend.candidate.dto.ExtendedRow;
+import com.cvcompass.backend.candidate.mapping.ExtendedKeys;
 import com.cvcompass.backend.mapping.api.DomainLabels;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -105,13 +106,12 @@ public class ExtendedRepository {
                                 "endDate", date(rs, 15),
                                 "endPrecision", rs.getString(16)),
                 rs ->
-                        String.join(
-                                "|",
-                                nz(rs.getString(8)),
-                                nz(rs.getString(10)),
-                                nz(rs.getString(12)),
-                                nz(date(rs, 13)),
-                                nz(date(rs, 15))),
+                        ExtendedKeys.education(
+                                rs.getString(8),
+                                rs.getString(10),
+                                rs.getString(12),
+                                date(rs, 13),
+                                date(rs, 15)),
                 null);
     }
 
@@ -150,10 +150,6 @@ public class ExtendedRepository {
     private static String date(ResultSet rs, int column) throws SQLException {
         var date = rs.getObject(column, LocalDate.class);
         return date == null ? null : date.toString();
-    }
-
-    private static String nz(String value) {
-        return value == null ? "" : value;
     }
 
     private static Map<String, Object> values(Object... pairs) {

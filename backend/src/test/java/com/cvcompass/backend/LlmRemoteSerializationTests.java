@@ -175,6 +175,11 @@ class LlmRemoteSerializationTests {
                         queries,
                         revisions,
                         new CandidateExperienceService(profiles, new CandidateValueMapper()),
+                        new com.cvcompass.backend.candidate.service.ExtendedPublication(
+                                mock(
+                                        com.cvcompass.backend.candidate.repository
+                                                .ExtendedWriteRepository.class),
+                                json),
                         json,
                         source ->
                                 source

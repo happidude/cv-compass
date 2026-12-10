@@ -235,6 +235,11 @@ class OperationalLogLifecycleTests {
                         mock(CandidateQueryService.class),
                         mock(CandidateRevisionService.class),
                         mock(CandidateExperienceService.class),
+                        new com.cvcompass.backend.candidate.service.ExtendedPublication(
+                                mock(
+                                        com.cvcompass.backend.candidate.repository
+                                                .ExtendedWriteRepository.class),
+                                MappingRemoteFixtures.JSON),
                         MappingRemoteFixtures.JSON,
                         source ->
                                 source
@@ -454,6 +459,11 @@ class OperationalLogLifecycleTests {
                         mock(CandidateQueryService.class, RETURNS_DEEP_STUBS),
                         mock(CandidateRevisionService.class),
                         mock(CandidateExperienceService.class),
+                        new com.cvcompass.backend.candidate.service.ExtendedPublication(
+                                mock(
+                                        com.cvcompass.backend.candidate.repository
+                                                .ExtendedWriteRepository.class),
+                                MappingRemoteFixtures.JSON),
                         MappingRemoteFixtures.JSON,
                         source ->
                                 source
@@ -516,6 +526,11 @@ class OperationalLogLifecycleTests {
                         mock(CandidateQueryService.class, RETURNS_DEEP_STUBS),
                         revisions,
                         experiences,
+                        new com.cvcompass.backend.candidate.service.ExtendedPublication(
+                                mock(
+                                        com.cvcompass.backend.candidate.repository
+                                                .ExtendedWriteRepository.class),
+                                MappingRemoteFixtures.JSON),
                         MappingRemoteFixtures.JSON,
                         source ->
                                 source

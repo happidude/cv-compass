@@ -6,6 +6,7 @@ import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.mapper.CandidateValueMapper;
 import com.cvcompass.backend.candidate.mapping.PersonalInfoMapper;
 import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,6 +24,7 @@ public class CandidateReviewService {
     private final CandidateRevisionService revisions;
     private final CandidateExperienceService experiences;
     private final CandidateValidator validator;
+    private final ExtendedPublication extended;
 
     public CandidateReviewService(
             CandidateProfileRepository repository,
@@ -30,6 +32,7 @@ public class CandidateReviewService {
             CandidateRevisionService revisions,
             CandidateExperienceService experiences,
             CandidateValidator validator,
+            ExtendedPublication extended,
             ApplicationEventPublisher events) {
         this.events = events;
         this.repository = repository;
@@ -37,6 +40,7 @@ public class CandidateReviewService {
         this.revisions = revisions;
         this.experiences = experiences;
         this.validator = validator;
+        this.extended = extended;
     }
 
     @Transactional
@@ -73,7 +77,16 @@ public class CandidateReviewService {
                                 patch.propertyNames(),
                                 "EDIT".equals(decision)));
             }
+        } else if ("EXTENDED".equals(proposal.kind())) {
+            if (target != null || "EDIT".equals(decision))
+                throw new CandidateFailure(400, "VALIDATION_ERROR");
+            if ("ACCEPT".equals(decision)) extended.accept(id, proposal);
         } else if (!"REJECT".equals(decision)) {
+            if (edited != null && edited.has("products")) {
+                // Products belong to the mapped position; an edited position carries none.
+                edited = edited.deepCopy();
+                ((ObjectNode) edited).remove("products");
+            }
             var old =
                     target == null
                             ? null
@@ -85,6 +98,11 @@ public class CandidateReviewService {
                                                     new CandidateFailure(
                                                             404, "EXPERIENCE_NOT_FOUND"));
             var data = "EDIT".equals(decision) ? validator.userExperience(edited) : proposal.data();
+            if (data.has("products")) {
+                var clean = (ObjectNode) data.deepCopy();
+                clean.remove("products");
+                data = clean;
+            }
             if ("ACCEPT".equals(decision)
                     && old != null
                     && old.data().path("countInTotal").isBoolean()) {
@@ -94,15 +112,18 @@ public class CandidateReviewService {
             }
             String origin = "EDIT".equals(decision) ? "USER" : "MAPPING";
             String state = "EDIT".equals(decision) ? "EDITED" : "CONFIRMED";
+            UUID position;
             if (old == null)
-                experiences.insertExperience(
-                        id,
-                        data,
-                        state,
-                        origin,
-                        "EDIT".equals(decision) ? null : proposal.documentId(),
-                        "EDIT".equals(decision) ? null : proposal.resultId());
-            else
+                position =
+                        experiences.insertExperience(
+                                id,
+                                data,
+                                state,
+                                origin,
+                                "EDIT".equals(decision) ? null : proposal.documentId(),
+                                "EDIT".equals(decision) ? null : proposal.resultId());
+            else {
+                position = old.id();
                 experiences.updateExperience(
                         old.id(),
                         data,
@@ -110,6 +131,18 @@ public class CandidateReviewService {
                         origin,
                         "EDIT".equals(decision) ? null : proposal.documentId(),
                         "EDIT".equals(decision) ? null : proposal.resultId());
+            }
+            if ("ACCEPT".equals(decision) && proposal.data().path("products").isArray()) {
+                var products = new ArrayList<JsonNode>();
+                proposal.data().path("products").forEach(products::add);
+                extended.insertProducts(
+                        id,
+                        position,
+                        products,
+                        "UNVERIFIED",
+                        proposal.documentId(),
+                        proposal.resultId());
+            }
         }
         repository.decide(proposalId, decision, actor);
         revisions.revision(

@@ -1,5 +1,6 @@
 package com.cvcompass.backend.candidate.service;
 
+import com.cvcompass.backend.candidate.dto.ExperienceRow;
 import com.cvcompass.backend.candidate.dto.PublicationPolicy;
 import com.cvcompass.backend.candidate.events.CandidateChanged;
 import com.cvcompass.backend.candidate.mapper.CandidateValueMapper;
@@ -32,6 +33,7 @@ public class PublicationService {
     private final CandidateQueryService queries;
     private final CandidateRevisionService revisions;
     private final CandidateExperienceService experiences;
+    private final ExtendedPublication extended;
     private final ObjectMapper json;
     private final PublicationPolicy policy;
 
@@ -43,6 +45,7 @@ public class PublicationService {
             CandidateQueryService queries,
             CandidateRevisionService revisions,
             CandidateExperienceService experiences,
+            ExtendedPublication extended,
             ObjectMapper json,
             PublicationPolicy policy,
             ApplicationEventPublisher events) {
@@ -54,6 +57,7 @@ public class PublicationService {
         this.queries = queries;
         this.revisions = revisions;
         this.experiences = experiences;
+        this.extended = extended;
         this.json = json;
         this.policy = policy;
     }
@@ -86,6 +90,7 @@ public class PublicationService {
         }
         var body = json.readTree(result.body());
         boolean v3 = mapping.personalInfo();
+        var extendedBody = mapping.schemaVersion() == 4 ? body.path("extended") : null;
         var personal =
                 PersonalInfoMapper.patch(
                         body, json.createObjectNode(), mapping.canonicalPersonalValues());
@@ -94,7 +99,9 @@ public class PublicationService {
                         && body.path("documentId").asLong() == result.documentId()
                         && body.path("extractionId").asLong() == result.extractionId()
                         && body.path("experiences").isArray()
-                        && (!body.path("experiences").isEmpty() || (v3 && !personal.isEmpty()));
+                        && (!body.path("experiences").isEmpty()
+                                || (v3 && !personal.isEmpty())
+                                || ExtendedPublication.hasItems(extendedBody));
         if (!usable) {
             publications.ledger(result, null, "SKIPPED", skipReason(result, body));
             logPublication(result, "SKIPPED", skipReason(result, body));
@@ -194,18 +201,51 @@ public class PublicationService {
             }
         }
         direct |= directPolicy && (!superseded.isEmpty() || !inserted.isEmpty());
+        var extendedPlan =
+                extended.plan(
+                        id,
+                        result.documentId(),
+                        extendedBody,
+                        directPolicy,
+                        initial || sameDocument);
+        direct |= extendedPlan.direct();
+        suppressed += extendedPlan.suppressed();
         // Proposals reference the publication ledger, so persist it before any proposal rows.
         boolean published = direct || directPolicy;
         publications.ledger(result, id, published ? "PUBLISHED" : "PROPOSED");
         logPublication(result, published ? "PUBLISHED" : "PROPOSED", null);
         if (suppressed > 0) logSuppressed(result, suppressed);
         for (var row : superseded) publications.supersedeMappedExperience(row.id());
-        for (var experience : inserted)
-            experiences.insertExperience(
-                    id, experience, "UNVERIFIED", "MAPPING", result.documentId(), result.id());
+        var positions = new HashMap<String, UUID>();
+        for (var experience : inserted) {
+            var position =
+                    experiences.insertExperience(
+                            id,
+                            experience,
+                            "UNVERIFIED",
+                            "MAPPING",
+                            result.documentId(),
+                            result.id());
+            if (experience.path("localId").isString())
+                positions.put(experience.path("localId").asString(), position);
+        }
+        var products = ExtendedPublication.productsByPosition(extendedBody);
         for (var experience : proposed)
-            publications.propose(UUID.randomUUID(), id, result, experience);
-        boolean changed = !superseded.isEmpty() || !inserted.isEmpty() || !proposed.isEmpty();
+            publications.propose(
+                    UUID.randomUUID(), id, result, extended.embed(experience, products));
+        if (extendedBody != null)
+            extended.apply(
+                    id,
+                    result,
+                    extendedPlan,
+                    extendedBody,
+                    positions,
+                    superseded.stream().map(ExperienceRow::id).toList());
+        boolean changed =
+                !superseded.isEmpty()
+                        || !inserted.isEmpty()
+                        || !proposed.isEmpty()
+                        || extendedPlan.changed();
         if (v3) {
             if (!patch.isEmpty()) {
                 var metadata = PersonalInfoMapper.metadata(body, result.documentId(), result.id());
