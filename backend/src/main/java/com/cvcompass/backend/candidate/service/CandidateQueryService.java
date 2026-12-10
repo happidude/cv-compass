@@ -2,14 +2,18 @@ package com.cvcompass.backend.candidate.service;
 
 import com.cvcompass.backend.candidate.dto.ExperienceReadRow;
 import com.cvcompass.backend.candidate.dto.Extended;
+import com.cvcompass.backend.candidate.dto.ExtendedItem;
 import com.cvcompass.backend.candidate.dto.Page;
 import com.cvcompass.backend.candidate.dto.Profile;
 import com.cvcompass.backend.candidate.dto.Proposal;
 import com.cvcompass.backend.candidate.dto.Summary;
+import com.cvcompass.backend.candidate.dto.Template;
+import com.cvcompass.backend.candidate.dto.TemplateSalaries;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
 import com.cvcompass.backend.candidate.repository.ExtendedRepository;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
+import java.util.LinkedHashMap;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -67,7 +71,47 @@ public class CandidateQueryService {
                         ExtendedGroups.merge(extended.skills(id), linkedDocuments),
                         ExtendedGroups.merge(extended.educations(id), linkedDocuments),
                         ExtendedGroups.merge(extended.languages(id), linkedDocuments),
-                        ExtendedGroups.merge(extended.certificates(id), linkedDocuments)));
+                        ExtendedGroups.merge(extended.certificates(id), linkedDocuments)),
+                template(id, linkedDocuments));
+    }
+
+    private Template template(long id, List<CandidateDocuments.Document> linkedDocuments) {
+        var salaries = ExtendedGroups.merge(extended.salaries(id), linkedDocuments);
+        return new Template(
+                ExtendedGroups.merge(extended.references(id), linkedDocuments),
+                repository.referencesOnRequestEnabled(id),
+                ExtendedGroups.merge(extended.achievements(id), linkedDocuments),
+                new TemplateSalaries(salary(salaries, "CURRENT"), salary(salaries, "EXPECTED")),
+                ExtendedGroups.merge(extended.links(id), linkedDocuments));
+    }
+
+    /**
+     * Normalized means an amount or the negotiable flag survived parsing; a RAW-only row
+     * (SALARY_UNPARSED at publish) reads as not normalized.
+     */
+    private static ExtendedItem salary(List<ExtendedItem> merged, String kind) {
+        return merged.stream()
+                .filter(item -> kind.equals(item.values().get("kind")))
+                .findFirst()
+                .map(
+                        item -> {
+                            var values = new LinkedHashMap<>(item.values());
+                            values.put(
+                                    "normalized",
+                                    values.get("minAmount") != null
+                                            || values.get("maxAmount") != null
+                                            || Boolean.TRUE.equals(values.get("negotiable")));
+                            return new ExtendedItem(
+                                    item.id(),
+                                    item.state(),
+                                    item.origin(),
+                                    item.documentId(),
+                                    item.resultId(),
+                                    item.evidence(),
+                                    values,
+                                    item.sources());
+                        })
+                .orElse(null);
     }
 
     public List<Proposal> proposals(long id, Long ignored, int size) {

@@ -637,6 +637,17 @@ class ExperiencePublicationIntegrationTests {
     }
 
     @Test
+    void profileReadExposesPublishedTemplate() throws Exception {
+        var doc = imported();
+        publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        var template = queries.detail(profile(doc).id()).template();
+        assertThat(template.links()).hasSize(1);
+        assertThat(template.references()).hasSize(1);
+        assertThat(template.salaries().current().values()).containsEntry("normalized", true);
+        assertThat(template.salaries().expected()).isNull();
+    }
+
+    @Test
     void templateRepublishSupersedesProtectsHrRowsAndKeepsTombstones() throws Exception {
         var doc = imported();
         publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");

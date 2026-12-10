@@ -107,6 +107,104 @@ class ExtendedProfileIntegrationTests {
                 .isTrue();
     }
 
+    @Test
+    void templateMergesAcrossDocumentsAndHrSalaryBeatsNewerDocument() throws Exception {
+        long candidate = candidate();
+        long older = document(candidate, "2026-01-01T00:00:00Z");
+        long newer = document(candidate, "2026-01-02T00:00:00Z");
+        for (long doc : new long[] {older, newer})
+            jdbc.update(
+                    "INSERT INTO \"CANDIDATE\".\"REFERENCES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"NAME_RAW\",\"NAME_FOLDED\",\"TITLE_RAW\",\"TITLE_FOLDED\",\"COMPANY_RAW\",\"COMPANY_FOLDED\",\"EMAIL\") VALUES (?,'UNVERIFIED','USER',?,'Synthetic Ref','synthetic ref','Lead','lead','Acme','acme','ref@example.invalid')",
+                    candidate,
+                    doc);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"ACHIEVEMENTS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"KIND\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'UNVERIFIED','USER',?,'TRAINING','Synthetic Course','synthetic course')",
+                candidate,
+                older);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"SALARIES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"KIND\",\"RAW\",\"MIN_AMOUNT\",\"MAX_AMOUNT\",\"CURRENCY\",\"PERIOD\") VALUES (?,'EDITED','USER',?,'CURRENT','HR 30M',30000000,30000000,'VND','MONTH')",
+                candidate,
+                older);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"SALARIES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"RESULT_ID\",\"KIND\",\"RAW\") VALUES (?,'UNVERIFIED','MAPPING',?,?,'CURRENT','newer unparsed')",
+                candidate,
+                newer,
+                mappingResult(newer));
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"SALARIES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"KIND\",\"RAW\") VALUES (?,'UNVERIFIED','USER',?,'EXPECTED','khó nói')",
+                candidate,
+                newer);
+        for (long doc : new long[] {older, newer})
+            jdbc.update(
+                    "INSERT INTO \"CANDIDATE\".\"LINKS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"URL_RAW\",\"URL_NORMALIZED\",\"KIND\") VALUES (?,'UNVERIFIED','USER',?,'github.com/abc','https://github.com/abc','GITHUB')",
+                    candidate,
+                    doc);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"REFERENCES_ON_REQUEST\"=true WHERE \"CANDIDATE_ID\"=?",
+                candidate);
+
+        var template = queries.detail(candidate).template();
+        assertThat(template.referencesOnRequest()).isTrue();
+        assertThat(template.references()).hasSize(1);
+        assertThat(template.references().getFirst().sources()).hasSize(2);
+        assertThat(template.achievements()).hasSize(1);
+        assertThat(template.links()).hasSize(1);
+        assertThat(template.links().getFirst().sources()).hasSize(2);
+        var current = template.salaries().current();
+        assertThat(current.values())
+                .containsEntry("raw", "HR 30M")
+                .containsEntry("normalized", true);
+        assertThat(current.sources()).hasSize(2);
+        assertThat(template.salaries().expected().values())
+                .containsEntry("raw", "khó nói")
+                .containsEntry("normalized", false);
+
+        var node = json.valueToTree(queries.detail(candidate)).path("template");
+        assertThat(node.propertyNames())
+                .containsExactly(
+                        "references", "referencesOnRequest", "achievements", "salaries", "links");
+        assertThat(node.path("salaries").propertyNames()).containsExactly("current", "expected");
+        assertThat(node.path("salaries").path("current").propertyNames())
+                .contains(
+                        "id",
+                        "state",
+                        "origin",
+                        "evidence",
+                        "sources",
+                        "raw",
+                        "minAmount",
+                        "maxAmount",
+                        "currency",
+                        "period",
+                        "taxBasis",
+                        "negotiable",
+                        "normalized");
+        assertThat(node.path("links").get(0).path("urlNormalized").asString())
+                .isEqualTo("https://github.com/abc");
+    }
+
+    @Test
+    void templateHidesDeletedRowsAndOtherCandidatesAndIsEmptyWithoutRows() {
+        long candidate = candidate();
+        long other = candidate();
+        long doc = document(candidate, "2026-01-01T00:00:00Z");
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"LINKS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"URL_RAW\",\"URL_NORMALIZED\",\"KIND\",\"DELETED\") VALUES (?,'EDITED','USER',?,'x.invalid/a','https://x.invalid/a','OTHER',true)",
+                candidate,
+                doc);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"LINKS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"URL_RAW\",\"URL_NORMALIZED\",\"KIND\") VALUES (?,'EDITED','USER','x.invalid/b','https://x.invalid/b','OTHER')",
+                other);
+        var template = queries.detail(candidate).template();
+        assertThat(template.links()).isEmpty();
+        assertThat(template.references()).isEmpty();
+        assertThat(template.achievements()).isEmpty();
+        assertThat(template.referencesOnRequest()).isFalse();
+        assertThat(template.salaries().current()).isNull();
+        assertThat(template.salaries().expected()).isNull();
+        assertThat(queries.detail(other).template().links()).hasSize(1);
+    }
+
     private long candidate() {
         long candidate =
                 jdbc.queryForObject(

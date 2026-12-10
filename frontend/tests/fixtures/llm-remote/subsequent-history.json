@@ -1035,6 +1035,16 @@
         "educations": [],
         "languages": [],
         "certificates": []
+      },
+      "template": {
+        "references": [],
+        "referencesOnRequest": false,
+        "achievements": [],
+        "salaries": {
+          "current": null,
+          "expected": null
+        },
+        "links": []
       }
     },
     "after": {
@@ -2068,6 +2078,16 @@
         "educations": [],
         "languages": [],
         "certificates": []
+      },
+      "template": {
+        "references": [],
+        "referencesOnRequest": false,
+        "achievements": [],
+        "salaries": {
+          "current": null,
+          "expected": null
+        },
+        "links": []
       }
     },
     "at": "2026-01-01T00:00:00Z"
@@ -2101,6 +2121,16 @@
         "educations": [],
         "languages": [],
         "certificates": []
+      },
+      "template": {
+        "references": [],
+        "referencesOnRequest": false,
+        "achievements": [],
+        "salaries": {
+          "current": null,
+          "expected": null
+        },
+        "links": []
       }
     },
     "after": {
@@ -3134,6 +3164,16 @@
         "educations": [],
         "languages": [],
         "certificates": []
+      },
+      "template": {
+        "references": [],
+        "referencesOnRequest": false,
+        "achievements": [],
+        "salaries": {
+          "current": null,
+          "expected": null
+        },
+        "links": []
       }
     },
     "at": "2026-01-01T00:00:00Z"

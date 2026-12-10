@@ -1109,5 +1109,15 @@
     "educations": [],
     "languages": [],
     "certificates": []
+  },
+  "template": {
+    "references": [],
+    "referencesOnRequest": false,
+    "achievements": [],
+    "salaries": {
+      "current": null,
+      "expected": null
+    },
+    "links": []
   }
 }
