@@ -856,6 +856,36 @@ class ExperiencePublicationIntegrationTests {
         assertThat(rows("EXPERIENCE_PRODUCTS", candidate)).hasSize(1);
     }
 
+    @Test
+    void editingAPositionProposalWithEmptyProductsDropsThem() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long candidate = profile(first).id();
+        var second = document();
+        attach(second, candidate);
+        publishExtended(second, raw().replace("2018", "2019"), content("Kotlin", "Ví Mây"));
+        var proposal = positionProposal(candidate);
+        var edited = (ObjectNode) proposal.data().deepCopy();
+        edited.putArray("products");
+        decide(candidate, proposal.id(), "EDIT", edited);
+        assertThat(rows("EXPERIENCE_PRODUCTS", candidate)).hasSize(1);
+    }
+
+    @Test
+    void editingAPositionProposalWithNullProductsDropsThem() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long candidate = profile(first).id();
+        var second = document();
+        attach(second, candidate);
+        publishExtended(second, raw().replace("2018", "2019"), content("Kotlin", "Ví Mây"));
+        var proposal = positionProposal(candidate);
+        var edited = (ObjectNode) proposal.data().deepCopy();
+        edited.putNull("products");
+        decide(candidate, proposal.id(), "EDIT", edited);
+        assertThat(rows("EXPERIENCE_PRODUCTS", candidate)).hasSize(1);
+    }
+
     private com.cvcompass.backend.candidate.dto.Proposal positionProposal(long candidate) {
         return queries.proposals(candidate, null, 100).stream()
                 .filter(p -> p.kind().equals("EXPERIENCE"))

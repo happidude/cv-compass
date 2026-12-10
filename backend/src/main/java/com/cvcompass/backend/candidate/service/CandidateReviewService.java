@@ -82,8 +82,12 @@ public class CandidateReviewService {
                 throw new CandidateFailure(400, "VALIDATION_ERROR");
             if ("ACCEPT".equals(decision)) extended.accept(id, proposal);
         } else if (!"REJECT".equals(decision)) {
-            boolean editedKeepsProducts = edited != null && edited.has("products");
-            if (editedKeepsProducts) {
+            // Only a non-empty edited array keeps the proposal products; [] or null drops them.
+            boolean editedKeepsProducts =
+                    edited != null
+                            && edited.path("products").isArray()
+                            && !edited.path("products").isEmpty();
+            if (edited != null && edited.has("products")) {
                 // Never persist HR-edited product values as mapping data; the original ones are
                 // reused.
                 edited = edited.deepCopy();
