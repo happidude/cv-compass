@@ -804,6 +804,23 @@ class ExperiencePublicationIntegrationTests {
     }
 
     @Test
+    void basicEditIgnoresDerivedProvinceKeysAndNeverStoresThem() throws Exception {
+        var doc = imported();
+        publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long c = profile(doc).id();
+        var edit = new ObjectMapper().createObjectNode().put("hometown", "Hà Nội");
+        edit.put("hometownProvince", "Forged").put("locationProvince", "Forged");
+        var after = candidates.basic(c, profile(doc).version(), edit, false, "hr");
+        assertThat(after.basic().path("hometownProvince").asString()).isEqualTo("Hà Nội");
+        var stored =
+                jdbc.queryForObject(
+                        "SELECT \"BASIC\"::text FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                        String.class,
+                        c);
+        assertThat(stored).doesNotContain("hometownProvince").doesNotContain("locationProvince");
+    }
+
+    @Test
     void hrBasicEditRecomputesHometownProvinceAndEditsObjective() throws Exception {
         var doc = imported();
         publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");

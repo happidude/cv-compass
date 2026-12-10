@@ -126,7 +126,12 @@ class SchemaReorganizationMigrationIntegrationTests {
             assertThat(inputs.find(extraction).orElseThrow().documentId()).isEqualTo(document);
             var profile = new CandidateProfileRepository(jdbc, json);
             assertThat(profile.exists(candidate)).isTrue();
-            assertThat(profile.detail(candidate).getFirst().basic().path("fullName").asString())
+            // The repository now reads post-V14 columns, so check the preserved row directly.
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT \"BASIC\"->>'fullName' FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                    String.class,
+                                    candidate))
                     .isEqualTo("Synthetic upgrade");
             var candidates = new CandidateDocumentRepository(jdbc);
             assertThat(candidates.list(candidate)).hasSize(1);

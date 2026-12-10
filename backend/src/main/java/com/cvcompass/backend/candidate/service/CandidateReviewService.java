@@ -74,6 +74,7 @@ public class CandidateReviewService {
                     copy.remove("referencesOnRequest");
                     patch = copy;
                 }
+                patch = com.cvcompass.backend.candidate.mapping.DerivedBasic.strip(patch);
                 validator.validateBasic(patch);
                 var kept = new ArrayList<String>();
                 var changed = new ArrayList<String>();

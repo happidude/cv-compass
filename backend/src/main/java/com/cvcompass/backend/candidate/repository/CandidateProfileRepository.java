@@ -8,6 +8,7 @@ import com.cvcompass.backend.candidate.dto.History;
 import com.cvcompass.backend.candidate.dto.ProfileCore;
 import com.cvcompass.backend.candidate.dto.Proposal;
 import com.cvcompass.backend.candidate.dto.Summary;
+import com.cvcompass.backend.candidate.mapping.DerivedBasic;
 import com.cvcompass.backend.mapping.api.Provinces;
 import java.time.LocalDate;
 import java.util.List;
@@ -49,7 +50,8 @@ public class CandidateProfileRepository {
     public List<ProfileCore> detail(long id) {
         return jdbc.query(
                 """
-   SELECT "VERSION","BASIC"::text,"BASIC_STATE","BASIC_ORIGIN","EXTENSIONS"::text
+   SELECT "VERSION","BASIC"::text,"BASIC_STATE","BASIC_ORIGIN","EXTENSIONS"::text,
+          "HOMETOWN_PROVINCE","LOCATION_PROVINCE"
    FROM "CANDIDATE"."PROFILES" WHERE "CANDIDATE_ID"=?
    """,
                 (rs, n) ->
@@ -58,7 +60,9 @@ public class CandidateProfileRepository {
                                 parse(rs.getString(2)),
                                 rs.getString(3),
                                 rs.getString(4),
-                                parse(rs.getString(5))),
+                                parse(rs.getString(5)),
+                                rs.getString(6),
+                                rs.getString(7)),
                 id);
     }
 
@@ -161,7 +165,7 @@ public class CandidateProfileRepository {
     public void basic(long id, JsonNode value, BasicValues fields) {
         jdbc.update(
                 "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"BASIC\"=?::jsonb,\"FULL_NAME\"=?,\"EMAIL\"=?,\"PHONE\"=?,\"LOCATION\"=?,\"SUMMARY\"=?,\"BASIC_STATE\"='EDITED',\"BASIC_ORIGIN\"='USER' WHERE \"CANDIDATE_ID\"=?",
-                value.toString(),
+                DerivedBasic.strip(value).toString(),
                 fields.fullName(),
                 fields.email(),
                 fields.phone(),

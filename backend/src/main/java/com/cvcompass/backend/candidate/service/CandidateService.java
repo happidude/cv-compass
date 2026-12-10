@@ -58,6 +58,7 @@ public class CandidateService {
 
     @Transactional
     public Profile basic(long id, long version, JsonNode value, boolean confirm, String actor) {
+        value = com.cvcompass.backend.candidate.mapping.DerivedBasic.strip(value);
         revisions.expected(id, version);
         Profile before = queries.detail(id);
         if (!confirm) {

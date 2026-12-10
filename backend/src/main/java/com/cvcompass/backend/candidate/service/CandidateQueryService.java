@@ -5,17 +5,22 @@ import com.cvcompass.backend.candidate.dto.Extended;
 import com.cvcompass.backend.candidate.dto.ExtendedItem;
 import com.cvcompass.backend.candidate.dto.Page;
 import com.cvcompass.backend.candidate.dto.Profile;
+import com.cvcompass.backend.candidate.dto.ProfileCore;
 import com.cvcompass.backend.candidate.dto.Proposal;
 import com.cvcompass.backend.candidate.dto.Summary;
 import com.cvcompass.backend.candidate.dto.Template;
 import com.cvcompass.backend.candidate.dto.TemplateSalaries;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
+import com.cvcompass.backend.candidate.mapping.SalaryParser;
 import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
 import com.cvcompass.backend.candidate.repository.ExtendedRepository;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class CandidateQueryService {
@@ -58,7 +63,7 @@ public class CandidateQueryService {
         return new Profile(
                 id,
                 row.version(),
-                row.basic(),
+                basic(row),
                 row.basicState(),
                 row.basicOrigin(),
                 row.extensions(),
@@ -75,6 +80,16 @@ public class CandidateQueryService {
                 template(id, linkedDocuments));
     }
 
+    /** BASIC plus the read-only province columns; the overlay is never written back. */
+    private static JsonNode basic(ProfileCore row) {
+        var basic = row.basic();
+        if (!basic.isObject()) return basic;
+        var copy = (ObjectNode) basic.deepCopy();
+        if (row.hometownProvince() != null) copy.put("hometownProvince", row.hometownProvince());
+        if (row.locationProvince() != null) copy.put("locationProvince", row.locationProvince());
+        return copy;
+    }
+
     private Template template(long id, List<CandidateDocuments.Document> linkedDocuments) {
         var salaries = ExtendedGroups.merge(extended.salaries(id), linkedDocuments);
         return new Template(
@@ -83,6 +98,19 @@ public class CandidateQueryService {
                 ExtendedGroups.merge(extended.achievements(id), linkedDocuments),
                 new TemplateSalaries(salary(salaries, "CURRENT"), salary(salaries, "EXPECTED")),
                 ExtendedGroups.merge(extended.links(id), linkedDocuments));
+    }
+
+    /**
+     * Unreviewed mapping rows are normalized only when the parser is sure (the publish-time
+     * SALARY_UNPARSED condition); HR-touched rows count as normalized once an amount or the
+     * negotiable flag is present.
+     */
+    private static boolean normalized(ExtendedItem item, Map<String, Object> values) {
+        if ("MAPPING".equals(item.origin()) && "UNVERIFIED".equals(item.state()))
+            return SalaryParser.parse((String) values.get("raw")).complete();
+        return values.get("minAmount") != null
+                || values.get("maxAmount") != null
+                || Boolean.TRUE.equals(values.get("negotiable"));
     }
 
     /**
@@ -96,11 +124,7 @@ public class CandidateQueryService {
                 .map(
                         item -> {
                             var values = new LinkedHashMap<>(item.values());
-                            values.put(
-                                    "normalized",
-                                    values.get("minAmount") != null
-                                            || values.get("maxAmount") != null
-                                            || Boolean.TRUE.equals(values.get("negotiable")));
+                            values.put("normalized", normalized(item, values));
                             return new ExtendedItem(
                                     item.id(),
                                     item.state(),

@@ -205,6 +205,85 @@ class ExtendedProfileIntegrationTests {
         assertThat(queries.detail(other).template().links()).hasSize(1);
     }
 
+    @Test
+    void unreviewedMappingSalaryIsNormalizedOnlyWhenParserIsSure() throws Exception {
+        long candidate = candidate();
+        long doc = document(candidate, "2026-01-01T00:00:00Z");
+        long result = mappingResult(doc);
+        String[][] cases = {
+            {"CURRENT", "15 triệu", "false"},
+            {"EXPECTED", "15 triệu + thưởng", "false"}
+        };
+        for (var c : cases)
+            jdbc.update(
+                    "INSERT INTO \"CANDIDATE\".\"SALARIES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"RESULT_ID\",\"KIND\",\"RAW\",\"MIN_AMOUNT\",\"MAX_AMOUNT\") VALUES (?,'UNVERIFIED','MAPPING',?,?,?,?,15000000,15000000)",
+                    candidate,
+                    doc,
+                    result,
+                    c[0],
+                    c[1]);
+        var salaries = queries.detail(candidate).template().salaries();
+        assertThat(salaries.current().values()).containsEntry("normalized", false);
+        assertThat(salaries.expected().values()).containsEntry("normalized", false);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"SALARIES\" SET \"RAW\"='15-20 triệu/tháng' WHERE \"CANDIDATE_ID\"=? AND \"KIND\"='CURRENT'",
+                candidate);
+        assertThat(queries.detail(candidate).template().salaries().current().values())
+                .containsEntry("normalized", true);
+    }
+
+    @Test
+    void profileBasicCarriesDerivedProvincesWithoutTouchingStoredBasic() {
+        long candidate = candidate();
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"HOMETOWN_PROVINCE\"='Nghệ An',\"LOCATION_PROVINCE\"='Hà Nội' WHERE \"CANDIDATE_ID\"=?",
+                candidate);
+        var basic = queries.detail(candidate).basic();
+        assertThat(basic.path("hometownProvince").asString()).isEqualTo("Nghệ An");
+        assertThat(basic.path("locationProvince").asString()).isEqualTo("Hà Nội");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"BASIC\"::text FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                candidate))
+                .doesNotContain("Province");
+    }
+
+    @Test
+    void liveRowKeepsGroupWhenOtherDocumentRowIsDeletedAndKindsStaySeparate() throws Exception {
+        long candidate = candidate();
+        long older = document(candidate, "2026-01-01T00:00:00Z");
+        long newer = document(candidate, "2026-01-02T00:00:00Z");
+        long result = mappingResult(newer);
+        String ach =
+                "INSERT INTO \"CANDIDATE\".\"ACHIEVEMENTS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"RESULT_ID\",\"KIND\",\"NAME_RAW\",\"NAME_FOLDED\",\"DELETED\") VALUES (?,'UNVERIFIED','MAPPING',?,?,?,'Synthetic Award','synthetic award',?)";
+        jdbc.update(ach, candidate, newer, result, "ACHIEVEMENT", false);
+        jdbc.update(
+                ach.replace("'MAPPING',?,?", "'USER',?,NULL"),
+                candidate,
+                older,
+                "ACHIEVEMENT",
+                true);
+        jdbc.update(ach, candidate, newer, result, "TRAINING", false);
+        var achievements = queries.detail(candidate).template().achievements();
+        assertThat(achievements).hasSize(2);
+        assertThat(achievements).allSatisfy(item -> assertThat(item.sources()).hasSize(1));
+
+        long other = candidate();
+        long d1 = document(other, "2026-01-01T00:00:00Z");
+        long d2 = document(other, "2026-01-02T00:00:00Z");
+        long r1 = mappingResult(d1);
+        long r2 = mappingResult(d2);
+        String salary =
+                "INSERT INTO \"CANDIDATE\".\"SALARIES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"RESULT_ID\",\"KIND\",\"RAW\") VALUES (?,'UNVERIFIED','MAPPING',?,?,'CURRENT',?)";
+        jdbc.update(salary, other, d1, r1, "old 10 triệu/tháng");
+        jdbc.update(salary, other, d2, r2, "new 12 triệu/tháng");
+        var current = queries.detail(other).template().salaries().current();
+        assertThat(current.documentId()).isEqualTo(d2);
+        assertThat(current.values()).containsEntry("raw", "new 12 triệu/tháng");
+        assertThat(current.sources()).hasSize(2);
+    }
+
     private long candidate() {
         long candidate =
                 jdbc.queryForObject(
