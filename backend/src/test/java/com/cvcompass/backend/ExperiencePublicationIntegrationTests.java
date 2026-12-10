@@ -522,9 +522,10 @@ class ExperiencePublicationIntegrationTests {
         publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
         var again = profile(first);
         assertThat(again.extended().skills()).hasSize(1);
-        // Identical content keeps the same skill rows (no supersede churn).
-        assertThat(rows("SKILLS", candidate).stream().map(r -> r.get("ID")).toList())
-                .isEqualTo(skillIds);
+        // Republish always supersedes the document's system rows and inserts new ones.
+        assertThat(rows("SKILLS", candidate)).hasSize(2);
+        assertThat(rows("SKILLS", candidate).get(0)).containsEntry("DELETED", true);
+        assertThat(rows("SKILLS", candidate).get(1).get("ID")).isNotIn(skillIds);
         assertThat(again.extended().products()).hasSize(1);
         assertThat(
                         jdbc.queryForObject(
@@ -673,6 +674,241 @@ class ExperiencePublicationIntegrationTests {
                         "kotlin:CONFIRMED", "swift:UNVERIFIED", "zig:UNVERIFIED");
         assertThat(profile(doc).version()).isGreaterThan(version);
         assertThat(queries.proposals(candidate, null, 100)).isEmpty();
+    }
+
+    private Extended withSkills(Extended base, String... names) {
+        return (body, extended) -> {
+            base.fill(body, extended);
+            for (var name : names) named(body, extended.withArray("skills"), "name", name);
+        };
+    }
+
+    private Profile decide(
+            long candidate,
+            UUID proposal,
+            String decision,
+            tools.jackson.databind.JsonNode edited) {
+        return reviews.decide(
+                candidate,
+                queries.detail(candidate).version(),
+                proposal,
+                decision,
+                null,
+                edited,
+                "synthetic-reviewer");
+    }
+
+    private List<Map<String, Object>> active(String table, long candidate) {
+        return rows(table, candidate).stream().filter(r -> !(Boolean) r.get("DELETED")).toList();
+    }
+
+    @Test
+    void republishWithChangedDetailsSupersedesAndInsertsNewRowsWithNewResult() throws Exception {
+        var doc = imported();
+        publishExtended(doc, raw(), content("Kotlin", "Ví Mây"));
+        long candidate = profile(doc).id();
+        long result =
+                publishExtended(
+                        doc,
+                        raw(),
+                        (body, extended) -> {
+                            content("Kotlin", "Ví Mây").fill(body, extended);
+                            ((ObjectNode) extended.withArray("languages").get(0))
+                                    .put("level", "C1");
+                            ((ObjectNode) extended.withArray("certificates").get(0))
+                                    .put("issuer", "Viện Mẫu")
+                                    .put("year", 2021);
+                        });
+        assertThat(active("LANGUAGES", candidate))
+                .singleElement()
+                .satisfies(
+                        r -> {
+                            assertThat(r.get("LEVEL_RAW")).isEqualTo("C1");
+                            assertThat(r.get("RESULT_ID")).isEqualTo(result);
+                        });
+        assertThat(rows("LANGUAGES", candidate)).hasSize(2);
+        assertThat(active("CERTIFICATES", candidate))
+                .singleElement()
+                .satisfies(
+                        r -> {
+                            assertThat(r.get("ISSUER_RAW")).isEqualTo("Viện Mẫu");
+                            assertThat(r.get("YEAR")).isEqualTo(2021);
+                            assertThat(r.get("RESULT_ID")).isEqualTo(result);
+                        });
+    }
+
+    @Test
+    void reviewRepublishWithProtectedRowProposesAndKeepsProtectedRow() throws Exception {
+        var doc = document();
+        publishExtended(doc, raw(), content("Kotlin", "Ví Mây"));
+        long candidate = profile(doc).id();
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"SKILLS\" SET \"STATE\"='CONFIRMED' WHERE \"CANDIDATE_ID\"=?",
+                candidate);
+        publishExtended(doc, raw(), withSkills(content("Kotlin", "Ví Mây"), "Rust"));
+        var proposals = queries.proposals(candidate, null, 100);
+        assertThat(proposals)
+                .singleElement()
+                .satisfies(
+                        p -> {
+                            assertThat(p.kind()).isEqualTo("EXTENDED");
+                            assertThat(p.data().path("section").asString()).isEqualTo("skills");
+                            assertThat(p.data().path("items")).hasSize(1);
+                        });
+        assertThat(rows("SKILLS", candidate))
+                .singleElement()
+                .satisfies(
+                        r -> {
+                            assertThat(r.get("STATE")).isEqualTo("CONFIRMED");
+                            assertThat(r.get("DELETED")).isEqualTo(false);
+                        });
+        publishExtended(doc, raw(), withSkills(content("Kotlin", "Ví Mây"), "Rust"));
+        assertThat(queries.proposals(candidate, null, 100)).hasSize(1);
+        decide(candidate, proposals.getFirst().id(), "REJECT", null);
+        assertThat(queries.proposals(candidate, null, 100)).isEmpty();
+        assertThat(rows("SKILLS", candidate)).hasSize(1);
+    }
+
+    @Test
+    void reviewTombstoneIsNeitherRevivedNorProposed() throws Exception {
+        var doc = document();
+        publishExtended(doc, raw(), content("Kotlin", "Ví Mây"));
+        long candidate = profile(doc).id();
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"SKILLS\" SET \"DELETED\"=true,\"STATE\"='EDITED',\"ORIGIN\"='USER' WHERE \"CANDIDATE_ID\"=?",
+                candidate);
+        publishExtended(doc, raw(), content("Kotlin", "Ví Mây"));
+        assertThat(queries.proposals(candidate, null, 100)).isEmpty();
+        assertThat(active("SKILLS", candidate)).isEmpty();
+        assertThat(rows("SKILLS", candidate)).hasSize(1);
+    }
+
+    @Test
+    void productsWithoutAnInsertedPositionAreDropped() throws Exception {
+        var doc = imported();
+        publishExtended(doc, raw(), content("Kotlin", "Ví Mây"));
+        var before = profile(doc);
+        long candidate = before.id();
+        candidates.editExperience(
+                candidate,
+                before.version(),
+                before.experiences().getFirst().id(),
+                null,
+                "CONFIRM",
+                "synthetic-reviewer");
+        publishExtended(
+                doc,
+                raw(),
+                (body, extended) -> {
+                    content("Other", "Sản Phẩm Khác").fill(body, extended);
+                    var orphan = extended.withArray("products").addObject();
+                    orphan.put("experienceLocalId", "llm-999").put("name", "Orphan");
+                    orphan.putObject("evidence").set("name", evidence(body, "Orphan"));
+                });
+        // The only position is HR-confirmed (protected), so no new product is attached anywhere.
+        assertThat(rows("EXPERIENCE_PRODUCTS", candidate))
+                .singleElement()
+                .satisfies(r -> assertThat(r.get("NAME_RAW")).isEqualTo("Ví Mây"));
+    }
+
+    @Test
+    void editingAPositionProposalReusesOriginalProductsOnlyWhenKept() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long candidate = profile(first).id();
+        var second = document();
+        attach(second, candidate);
+        publishExtended(second, raw().replace("2018", "2019"), content("Kotlin", "Ví Mây"));
+        var proposal = positionProposal(candidate);
+        var edited = proposal.data().deepCopy();
+        ((ObjectNode) edited.path("products").get(0)).put("name", "HR typed value");
+        decide(candidate, proposal.id(), "EDIT", edited);
+        assertThat(
+                        rows("EXPERIENCE_PRODUCTS", candidate).stream()
+                                .filter(r -> second.getId().equals(r.get("DOCUMENT_ID")))
+                                .toList())
+                .singleElement()
+                .satisfies(
+                        r -> {
+                            assertThat(r.get("NAME_RAW")).isEqualTo("Ví Mây");
+                            assertThat(r.get("ORIGIN")).isEqualTo("MAPPING");
+                            assertThat(r.get("STATE")).isEqualTo("UNVERIFIED");
+                        });
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM \"CANDIDATE\".\"EXPERIENCES\" WHERE \"DATA\"::text LIKE '%\"products\"%'",
+                                Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void editingAPositionProposalWithoutProductsDropsThem() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long candidate = profile(first).id();
+        var second = document();
+        attach(second, candidate);
+        publishExtended(second, raw().replace("2018", "2019"), content("Kotlin", "Ví Mây"));
+        var proposal = positionProposal(candidate);
+        var edited = (ObjectNode) proposal.data().deepCopy();
+        edited.remove("products");
+        decide(candidate, proposal.id(), "EDIT", edited);
+        assertThat(rows("EXPERIENCE_PRODUCTS", candidate)).hasSize(1);
+    }
+
+    private com.cvcompass.backend.candidate.dto.Proposal positionProposal(long candidate) {
+        return queries.proposals(candidate, null, 100).stream()
+                .filter(p -> p.kind().equals("EXPERIENCE"))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void extendedOnlyEnvelopeIsUsable() throws Exception {
+        var doc = imported();
+        long result =
+                publishExtended(
+                        doc,
+                        raw(),
+                        (body, extended) -> {
+                            body.putArray("experiences");
+                            named(body, extended.withArray("skills"), "name", "Kotlin");
+                        });
+        assertThat(ledger(result)).isEqualTo("PUBLISHED");
+        assertThat(rows("SKILLS", profile(doc).id())).hasSize(1);
+    }
+
+    @Test
+    void acceptRejectsUnknownSectionAndSkipsKeysActiveInTheDocument() throws Exception {
+        var doc = imported();
+        long result = publishExtended(doc, raw(), content("Kotlin", "Ví Mây"));
+        long candidate = profile(doc).id();
+        var bogus = UUID.randomUUID();
+        var valid = UUID.randomUUID();
+        var insert =
+                "INSERT INTO \"CANDIDATE\".\"PROPOSALS\" (\"ID\",\"CANDIDATE_ID\",\"RESULT_ID\",\"DOCUMENT_ID\",\"DATA\",\"KIND\") VALUES (?,?,?,?,?::jsonb,'EXTENDED')";
+        jdbc.update(
+                insert,
+                bogus,
+                candidate,
+                result,
+                doc.getId(),
+                "{\"section\":\"bogus\",\"items\":[]}");
+        jdbc.update(
+                insert,
+                valid,
+                candidate,
+                result,
+                doc.getId(),
+                "{\"section\":\"skills\",\"items\":[{\"name\":\"kotlin\"},{\"name\":\"Rust\"}]}");
+        assertThatThrownBy(() -> decide(candidate, bogus, "ACCEPT", null))
+                .hasMessageContaining("VALIDATION_ERROR");
+        decide(candidate, valid, "ACCEPT", null);
+        assertThat(
+                        rows("SKILLS", candidate).stream()
+                                .map(r -> r.get("NAME_FOLDED") + ":" + r.get("STATE"))
+                                .toList())
+                .containsExactlyInAnyOrder("kotlin:UNVERIFIED", "rust:CONFIRMED");
     }
 
     private CvDocument imported() {

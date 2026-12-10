@@ -1,7 +1,8 @@
 package com.cvcompass.backend.candidate.repository;
 
-import com.cvcompass.backend.candidate.mapping.ExtendedItems.Item;
-import com.cvcompass.backend.candidate.mapping.ExtendedItems.Section;
+import com.cvcompass.backend.candidate.dto.ExtendedDraft;
+import com.cvcompass.backend.candidate.dto.ExtendedSection;
+import com.cvcompass.backend.candidate.dto.ExtendedStoredRow;
 import com.cvcompass.backend.candidate.mapping.ExtendedKeys;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -15,15 +16,6 @@ import tools.jackson.databind.JsonNode;
 /** Writes the V18 extended tables during publication and proposal acceptance. */
 @Repository
 public class ExtendedWriteRepository {
-    /** {@code protectedRow}: HR touched it; {@code hrDeleted}: an HR tombstone. */
-    public record Row(
-            long id,
-            Long documentId,
-            boolean deleted,
-            boolean protectedRow,
-            boolean hrDeleted,
-            String key) {}
-
     private final JdbcTemplate jdbc;
 
     public ExtendedWriteRepository(JdbcTemplate jdbc) {
@@ -31,14 +23,15 @@ public class ExtendedWriteRepository {
     }
 
     /** All rows of a keyed section (deleted included), for supersede/tombstone decisions. */
-    public List<Row> rows(Section section, long candidateId) {
+    public List<ExtendedStoredRow> rows(ExtendedSection section, long candidateId) {
         String keyColumns =
                 switch (section) {
                     case SKILLS, CERTIFICATES -> "\"NAME_FOLDED\"";
                     case LANGUAGES -> "\"LANGUAGE_CODE\",\"LANGUAGE_FOLDED\"";
                     case EDUCATION ->
                             "\"SCHOOL_FOLDED\",\"DEGREE_LEVEL\",\"MAJOR_FOLDED\",\"START_DATE\",\"END_DATE\"";
-                    default -> throw new IllegalArgumentException("Section has no keyed rows");
+                    default ->
+                            throw new IllegalArgumentException("ExtendedSection has no keyed rows");
                 };
         return jdbc.query(
                 "SELECT \"ID\",\"DOCUMENT_ID\",\"DELETED\",\"ORIGIN\"<>'MAPPING' OR \"STATE\"<>'UNVERIFIED',"
@@ -48,7 +41,7 @@ public class ExtendedWriteRepository {
                         + section.table
                         + "\" WHERE \"CANDIDATE_ID\"=?",
                 (rs, n) ->
-                        new Row(
+                        new ExtendedStoredRow(
                                 rs.getLong(1),
                                 (Long) rs.getObject(2),
                                 rs.getBoolean(3),
@@ -70,7 +63,7 @@ public class ExtendedWriteRepository {
     }
 
     /** DATA of every OPEN EXTENDED proposal of the candidate for the section. */
-    public List<String> openProposals(long candidateId, Section section) {
+    public List<String> openProposals(long candidateId, ExtendedSection section) {
         return jdbc.queryForList(
                 "SELECT \"DATA\"::text FROM \"CANDIDATE\".\"PROPOSALS\" WHERE \"CANDIDATE_ID\"=? AND \"KIND\"='EXTENDED' AND \"STATUS\"='OPEN' AND \"DATA\"->>'section'=?",
                 String.class,
@@ -88,13 +81,13 @@ public class ExtendedWriteRepository {
                 data.toString());
     }
 
-    public void supersede(Section section, Collection<?> ids) {
+    public void supersede(ExtendedSection section, Collection<?> ids) {
         if (ids.isEmpty()) return;
         jdbc.update(
                 "UPDATE \"CANDIDATE\".\""
                         + section.table
                         + "\" SET \"DELETED\"=true WHERE \""
-                        + (section == Section.PRODUCTS ? "EXPERIENCE_ID" : "ID")
+                        + (section == ExtendedSection.PRODUCTS ? "EXPERIENCE_ID" : "ID")
                         + "\" IN ("
                         + "?,".repeat(ids.size() - 1)
                         + "?) AND NOT \"DELETED\"",
@@ -103,9 +96,9 @@ public class ExtendedWriteRepository {
 
     /** Inserts one mapping-origin row; a product needs its position, others pass null. */
     public void insert(
-            Section section,
+            ExtendedSection section,
             long candidateId,
-            Item item,
+            ExtendedDraft item,
             String state,
             long documentId,
             long resultId,
@@ -125,7 +118,7 @@ public class ExtendedWriteRepository {
                         + String.join("\",\"", columns)
                         + "\") VALUES (?,?,'MAPPING',?,?,?::jsonb"
                         + ",?".repeat(columns.size())
-                        + ") ON CONFLICT DO NOTHING",
+                        + (section == ExtendedSection.PRODUCTS ? ") ON CONFLICT DO NOTHING" : ")"),
                 args.toArray());
     }
 

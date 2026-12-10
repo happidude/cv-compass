@@ -1,5 +1,7 @@
 package com.cvcompass.backend.candidate.mapping;
 
+import com.cvcompass.backend.candidate.dto.ExtendedDraft;
+import com.cvcompass.backend.candidate.dto.ExtendedSection;
 import com.cvcompass.backend.candidate.mapper.CandidateValueMapper;
 import com.cvcompass.backend.mapping.api.DomainLabels;
 import com.cvcompass.backend.text.Fold;
@@ -9,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Optional;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -17,44 +18,11 @@ import tools.jackson.databind.JsonNode;
  * key. The same code path serves direct insert, proposal comparison and proposal acceptance.
  */
 public final class ExtendedItems {
-    /** Body section name, table, and the value columns (after the common ones) in parse order. */
-    public enum Section {
-        PRODUCTS(
-                "products",
-                "EXPERIENCE_PRODUCTS",
-                "NAME_RAW,NAME_FOLDED,CLIENT_RAW,CLIENT_FOLDED,DOMAIN_CODE,DOMAIN_OTHER_LABEL"),
-        SKILLS("skills", "SKILLS", "NAME_RAW,NAME_FOLDED"),
-        EDUCATION(
-                "education",
-                "EDUCATIONS",
-                "SCHOOL_RAW,SCHOOL_FOLDED,DEGREE_RAW,DEGREE_LEVEL,MAJOR_RAW,MAJOR_FOLDED,"
-                        + "START_DATE,START_PRECISION,END_DATE,END_PRECISION"),
-        LANGUAGES("languages", "LANGUAGES", "LANGUAGE_RAW,LANGUAGE_FOLDED,LANGUAGE_CODE,LEVEL_RAW"),
-        CERTIFICATES("certificates", "CERTIFICATES", "NAME_RAW,NAME_FOLDED,ISSUER_RAW,YEAR");
-
-        public final String body;
-        public final String table;
-        public final List<String> columns;
-
-        Section(String body, String table, String columns) {
-            this.body = body;
-            this.table = table;
-            this.columns = Arrays.asList(columns.split(","));
-        }
-
-        public static Optional<Section> of(String body) {
-            return Arrays.stream(values()).filter(s -> s.body.equals(body)).findFirst();
-        }
-    }
-
-    /** {@code values} follow {@code Section.columns}; {@code node} is the original body item. */
-    public record Item(String key, List<Object> values, JsonNode evidence, JsonNode node) {}
-
     private ExtendedItems() {}
 
     /** Valid items of a section in body order, first occurrence per key; invalid ones dropped. */
-    public static List<Item> parse(Section section, JsonNode items) {
-        var unique = new LinkedHashMap<String, Item>();
+    public static List<ExtendedDraft> parse(ExtendedSection section, JsonNode items) {
+        var unique = new LinkedHashMap<String, ExtendedDraft>();
         if (items.isArray())
             for (var node : items) {
                 var item = parseOne(section, node);
@@ -63,7 +31,7 @@ public final class ExtendedItems {
         return new ArrayList<>(unique.values());
     }
 
-    public static Item parseOne(Section section, JsonNode node) {
+    public static ExtendedDraft parseOne(ExtendedSection section, JsonNode node) {
         if (!node.isObject()) return null;
         var evidence = node.path("evidence").isObject() ? node.path("evidence") : null;
         var values = new ArrayList<Object>();
@@ -87,7 +55,7 @@ public final class ExtendedItems {
                 var name = text(node, "name");
                 if (name == null) return null;
                 values.addAll(Arrays.asList(name, Fold.fold(name)));
-                if (section == Section.CERTIFICATES) {
+                if (section == ExtendedSection.CERTIFICATES) {
                     values.add(text(node, "issuer"));
                     values.add(
                             node.path("year").isIntegralNumber()
@@ -138,7 +106,7 @@ public final class ExtendedItems {
             }
             default -> throw new IllegalStateException();
         }
-        return new Item(key, values, evidence, node);
+        return new ExtendedDraft(key, values, evidence, node);
     }
 
     private static String text(JsonNode node, String field) {

@@ -82,8 +82,10 @@ public class CandidateReviewService {
                 throw new CandidateFailure(400, "VALIDATION_ERROR");
             if ("ACCEPT".equals(decision)) extended.accept(id, proposal);
         } else if (!"REJECT".equals(decision)) {
-            if (edited != null && edited.has("products")) {
-                // Products belong to the mapped position; an edited position carries none.
+            boolean editedKeepsProducts = edited != null && edited.has("products");
+            if (editedKeepsProducts) {
+                // Never persist HR-edited product values as mapping data; the original ones are
+                // reused.
                 edited = edited.deepCopy();
                 ((ObjectNode) edited).remove("products");
             }
@@ -132,7 +134,8 @@ public class CandidateReviewService {
                         "EDIT".equals(decision) ? null : proposal.documentId(),
                         "EDIT".equals(decision) ? null : proposal.resultId());
             }
-            if ("ACCEPT".equals(decision) && proposal.data().path("products").isArray()) {
+            if (("ACCEPT".equals(decision) || editedKeepsProducts)
+                    && proposal.data().path("products").isArray()) {
                 var products = new ArrayList<JsonNode>();
                 proposal.data().path("products").forEach(products::add);
                 extended.insertProducts(

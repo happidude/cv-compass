@@ -1,12 +1,14 @@
 package com.cvcompass.backend.candidate.service;
 
+import com.cvcompass.backend.candidate.dto.ExtendedDraft;
+import com.cvcompass.backend.candidate.dto.ExtendedPlan;
+import com.cvcompass.backend.candidate.dto.ExtendedPlan.SectionPlan;
+import com.cvcompass.backend.candidate.dto.ExtendedSection;
+import com.cvcompass.backend.candidate.dto.ExtendedStoredRow;
 import com.cvcompass.backend.candidate.dto.Proposal;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.mapping.ExtendedItems;
-import com.cvcompass.backend.candidate.mapping.ExtendedItems.Item;
-import com.cvcompass.backend.candidate.mapping.ExtendedItems.Section;
 import com.cvcompass.backend.candidate.repository.ExtendedWriteRepository;
-import com.cvcompass.backend.candidate.repository.ExtendedWriteRepository.Row;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,9 +27,13 @@ import tools.jackson.databind.node.ObjectNode;
 /** Publishes the envelope-4 {@code extended} block under the source policy (p-v3 U2/U4/U5). */
 @Service
 public class ExtendedPublication {
-    private static final List<Section> KEYED =
-            List.of(Section.SKILLS, Section.EDUCATION, Section.LANGUAGES, Section.CERTIFICATES);
-    private static final Plan NONE = new Plan(List.of(), 0);
+    private static final List<ExtendedSection> KEYED =
+            List.of(
+                    ExtendedSection.SKILLS,
+                    ExtendedSection.EDUCATION,
+                    ExtendedSection.LANGUAGES,
+                    ExtendedSection.CERTIFICATES);
+    private static final ExtendedPlan NONE = new ExtendedPlan(List.of(), 0);
     private final ExtendedWriteRepository repository;
     private final ObjectMapper json;
 
@@ -36,26 +42,11 @@ public class ExtendedPublication {
         this.json = json;
     }
 
-    public record SectionPlan(
-            Section section, List<Long> supersede, List<Item> insert, List<Item> propose) {}
-
-    public record Plan(List<SectionPlan> sections, int suppressed) {
-        /** True when rows are written directly, so the ledger says PUBLISHED. */
-        public boolean direct() {
-            return sections.stream()
-                    .anyMatch(s -> !s.supersede().isEmpty() || !s.insert().isEmpty());
-        }
-
-        public boolean changed() {
-            return direct() || sections.stream().anyMatch(s -> !s.propose().isEmpty());
-        }
-    }
-
     /**
      * Decides, without writing, what each section does. {@code replaceable} is true for the first
      * publication or a republish of an already published document (REVIEW policy).
      */
-    public Plan plan(
+    public ExtendedPlan plan(
             long candidateId,
             long documentId,
             JsonNode extended,
@@ -66,27 +57,25 @@ public class ExtendedPublication {
         int suppressed = 0;
         for (var section : KEYED) {
             var items = ExtendedItems.parse(section, extended.path(section.body));
-            if (items.isEmpty()) continue;
             var rows = repository.rows(section, candidateId);
-            var tombstones = keys(rows, Row::hrDeleted);
+            var tombstones = keys(rows, ExtendedStoredRow::hrDeleted);
             var own =
                     rows.stream().filter(r -> Objects.equals(r.documentId(), documentId)).toList();
             int before = items.size();
             items = items.stream().filter(i -> !tombstones.contains(i.key())).toList();
             suppressed += before - items.size();
-            boolean ownProtected = own.stream().anyMatch(Row::protectedRow);
+            boolean ownProtected = own.stream().anyMatch(ExtendedStoredRow::protectedRow);
             if (directPolicy || replaceable && !ownProtected) {
                 var protectedKeys = keys(own, r -> r.protectedRow() && !r.deleted());
                 var old = own.stream().filter(r -> !r.deleted() && !r.protectedRow()).toList();
                 var fresh = items.stream().filter(i -> !protectedKeys.contains(i.key())).toList();
-                // Identical content republished: keep the rows (and history) untouched.
-                boolean same =
-                        old.stream().map(Row::key).collect(Collectors.toSet()).equals(keysOf(fresh))
-                                && old.size() == fresh.size();
-                if (!same)
+                if (!old.isEmpty() || !fresh.isEmpty())
                     sections.add(
                             new SectionPlan(
-                                    section, old.stream().map(Row::id).toList(), fresh, List.of()));
+                                    section,
+                                    old.stream().map(ExtendedStoredRow::id).toList(),
+                                    fresh,
+                                    List.of()));
             } else {
                 var active = keys(rows, r -> !r.deleted());
                 var fresh = items.stream().filter(i -> !active.contains(i.key())).toList();
@@ -104,18 +93,18 @@ public class ExtendedPublication {
                     sections.add(new SectionPlan(section, List.of(), List.of(), fresh));
             }
         }
-        return new Plan(sections, suppressed);
+        return new ExtendedPlan(sections, suppressed);
     }
 
     /** Writes a plan; {@code positions} maps body localId to the experience row it was inserted as. */
     public void apply(
             long candidateId,
             CompletedMappings.Result result,
-            Plan plan,
+            ExtendedPlan plan,
             JsonNode extended,
             Map<String, UUID> positions,
             List<UUID> supersededPositions) {
-        repository.supersede(Section.PRODUCTS, supersededPositions);
+        repository.supersede(ExtendedSection.PRODUCTS, supersededPositions);
         for (var s : plan.sections()) {
             repository.supersede(s.section(), s.supersede());
             for (var item : s.insert())
@@ -148,10 +137,11 @@ public class ExtendedPublication {
 
     public static boolean hasItems(JsonNode extended) {
         return extended != null
-                && java.util.Arrays.stream(Section.values())
+                && java.util.Arrays.stream(ExtendedSection.values())
                         .anyMatch(
                                 s ->
-                                        extended.path(s.body).isArray()
+                                        s != ExtendedSection.PRODUCTS
+                                                && extended.path(s.body).isArray()
                                                 && !extended.path(s.body).isEmpty());
     }
 
@@ -186,14 +176,20 @@ public class ExtendedPublication {
             long resultId) {
         var array = json.createArrayNode();
         products.forEach(array::add);
-        for (var item : ExtendedItems.parse(Section.PRODUCTS, array))
+        for (var item : ExtendedItems.parse(ExtendedSection.PRODUCTS, array))
             repository.insert(
-                    Section.PRODUCTS, candidateId, item, state, documentId, resultId, position);
+                    ExtendedSection.PRODUCTS,
+                    candidateId,
+                    item,
+                    state,
+                    documentId,
+                    resultId,
+                    position);
     }
 
     /** ACCEPT of an EXTENDED proposal: confirmed rows, skipping keys already active in the document. */
     public void accept(long candidateId, Proposal proposal) {
-        var section = Section.of(proposal.data().path("section").asString()).orElse(null);
+        var section = ExtendedSection.of(proposal.data().path("section").asString()).orElse(null);
         if (section == null || !KEYED.contains(section))
             throw new CandidateFailure(400, "VALIDATION_ERROR");
         var existing =
@@ -212,14 +208,15 @@ public class ExtendedPublication {
                         null);
     }
 
-    private static Set<String> keys(List<Row> rows, java.util.function.Predicate<Row> filter) {
+    private static Set<String> keys(
+            List<ExtendedStoredRow> rows, java.util.function.Predicate<ExtendedStoredRow> filter) {
         return rows.stream()
                 .filter(filter)
-                .map(Row::key)
+                .map(ExtendedStoredRow::key)
                 .collect(Collectors.toCollection(HashSet::new));
     }
 
-    private static Set<String> keysOf(List<Item> items) {
-        return items.stream().map(Item::key).collect(Collectors.toSet());
+    private static Set<String> keysOf(List<ExtendedDraft> items) {
+        return items.stream().map(ExtendedDraft::key).collect(Collectors.toSet());
     }
 }
