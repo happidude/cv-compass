@@ -683,6 +683,132 @@ class ExperiencePublicationIntegrationTests {
         assertThat(active("ACHIEVEMENTS", c)).hasSize(1);
     }
 
+    private ObjectNode personalProposal(long c) {
+        return (ObjectNode)
+                queries.proposals(c, null, 100).stream()
+                        .filter(p -> p.kind().equals("PERSONAL_INFO"))
+                        .findFirst()
+                        .orElseThrow()
+                        .data();
+    }
+
+    private boolean flag(long c) {
+        return jdbc.queryForObject(
+                "SELECT \"REFERENCES_ON_REQUEST\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                Boolean.class,
+                c);
+    }
+
+    @Test
+    void directImportRecordsReferencesOnRequestMetadata() throws Exception {
+        var doc = imported();
+        publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long c = profile(doc).id();
+        assertThat(flag(c)).isTrue();
+        assertThat(
+                        profile(doc)
+                                .extensions()
+                                .path("personalInfo")
+                                .path("fields")
+                                .path("referencesOnRequest")
+                                .path("evidence"))
+                .hasSize(1);
+    }
+
+    @Test
+    void reviewProposesPersonalWithFlagOnceAndAcceptOrRejectDecides() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long c = profile(first).id();
+        var second = document();
+        attach(second, c);
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long before = queries.proposals(c, null, 100).size();
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        assertThat(queries.proposals(c, null, 100)).hasSize((int) before);
+        assertThat(flag(c)).isFalse();
+        assertThat(personalProposal(c).path("referencesOnRequest").asBoolean()).isTrue();
+        var proposal =
+                queries.proposals(c, null, 100).stream()
+                        .filter(p -> p.kind().equals("PERSONAL_INFO"))
+                        .findFirst()
+                        .orElseThrow();
+        // REJECT first on a copy of the scenario is covered below; here ACCEPT.
+        decide(c, proposal.id(), "ACCEPT", null);
+        assertThat(flag(c)).isTrue();
+        var detail = queries.detail(c);
+        assertThat(detail.basic().path("hometown").asString()).isEqualTo("Nghệ An");
+        assertThat(
+                        detail.extensions()
+                                .path("personalInfo")
+                                .path("fields")
+                                .has("referencesOnRequest"))
+                .isTrue();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"HOMETOWN_PROVINCE\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                c))
+                .isEqualTo("Nghệ An");
+    }
+
+    @Test
+    void rejectingPersonalAndNewSectionProposalsWritesNothing() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long c = profile(first).id();
+        var second = document();
+        attach(second, c);
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        for (var p : queries.proposals(c, null, 100))
+            if (!p.kind().equals("EXPERIENCE")) decide(c, p.id(), "REJECT", null);
+        assertThat(flag(c)).isFalse();
+        for (String table : List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
+            assertThat(rows(table, c)).as(table).isEmpty();
+    }
+
+    @Test
+    void liveHrRowsAreNotOverwrittenAndEnvelopeFourLeavesTemplateRowsAlone() throws Exception {
+        var doc = imported();
+        publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long c = profile(doc).id();
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"LINKS\" SET \"STATE\"='EDITED',\"ORIGIN\"='USER',\"SOURCE\"=NULL WHERE \"CANDIDATE_ID\"=?",
+                c);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"SALARIES\" SET \"STATE\"='EDITED',\"ORIGIN\"='USER' WHERE \"CANDIDATE_ID\"=?",
+                c);
+        publishTemplate(doc, "github.com/abc", "99 triệu/tháng", "Nguyen Thu");
+        assertThat(active("LINKS", c))
+                .singleElement()
+                .satisfies(r -> assertThat(r.get("ORIGIN")).isEqualTo("USER"));
+        assertThat(active("SALARIES", c))
+                .singleElement()
+                .satisfies(r -> assertThat(r.get("RAW")).isEqualTo("15 triệu/tháng"));
+        var before = rows("REFERENCES", c).size();
+        publishExtended(doc, raw(), content("Kotlin", "Ví Mây"));
+        for (String table : List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
+            assertThat(active(table, c)).as(table).isNotEmpty();
+        assertThat(rows("REFERENCES", c)).hasSize(before);
+    }
+
+    @Test
+    void hrBasicEditRecomputesHometownProvinceAndEditsObjective() throws Exception {
+        var doc = imported();
+        publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long c = profile(doc).id();
+        var edit = new ObjectMapper().createObjectNode().put("hometown", "Hà Nội");
+        edit.put("objective", "Muc tieu moi");
+        var after = candidates.basic(c, profile(doc).version(), edit, false, "hr");
+        assertThat(after.basic().path("objective").asString()).isEqualTo("Muc tieu moi");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"HOMETOWN_PROVINCE\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                c))
+                .isEqualTo("Hà Nội");
+    }
+
     private static List<Map<String, Object>> shape(List<Map<String, Object>> rows) {
         var keep =
                 List.of(

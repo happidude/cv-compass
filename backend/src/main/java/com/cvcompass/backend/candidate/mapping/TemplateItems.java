@@ -68,7 +68,21 @@ public final class TemplateItems {
                     "hometown",
                     hometown.path("value").asString(),
                     JSON.createArrayNode().add(hometown.path("evidence")));
+        if (referencesOnRequest(template))
+            field(
+                    out,
+                    "referencesOnRequest",
+                    "true",
+                    JSON.createArrayNode().add(template.path("referencesOnRequest")));
         return out;
+    }
+
+    /** The body with objective/hometown/referencesOnRequest added; a missing block counts as empty. */
+    public static JsonNode withPersonal(JsonNode body, JsonNode template) {
+        var copy = (ObjectNode) body.deepCopy();
+        if (!copy.path("personalInfo").isObject()) copy.putObject("personalInfo");
+        ((ObjectNode) copy.path("personalInfo")).setAll(personal(template));
+        return copy;
     }
 
     public static boolean referencesOnRequest(JsonNode template) {

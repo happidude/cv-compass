@@ -101,7 +101,7 @@ public class PublicationService {
                                 : ExtendedPublication.withTemplate(body.path("extended"), template)
                         : null;
         // Objective and hometown follow the personal-field rules, so they join personalInfo here.
-        var personalBody = template == null ? body : withPersonal(body, template);
+        var personalBody = template == null ? body : TemplateItems.withPersonal(body, template);
         boolean referencesOnRequest = TemplateItems.referencesOnRequest(template);
         var personal =
                 PersonalInfoMapper.patch(
@@ -259,36 +259,44 @@ public class PublicationService {
                         || !inserted.isEmpty()
                         || !proposed.isEmpty()
                         || extendedPlan.changed();
-        if (v3) {
-            if (!patch.isEmpty()) {
-                var metadata =
-                        PersonalInfoMapper.metadata(personalBody, result.documentId(), result.id());
-                if (replaceBasic) {
-                    var merged = PersonalInfoMapper.merge(before.basic(), patch);
-                    repository.mappedBasic(
-                            id,
-                            merged,
-                            new CandidateValueMapper().basic(merged),
-                            "UNVERIFIED",
-                            "MAPPING",
-                            PersonalInfoMapper.extensions(
-                                    before.extensions(),
-                                    metadata,
-                                    metadata.path("fields").propertyNames(),
-                                    false));
-                    changed = true;
-                } else
-                    changed |=
-                            publications.proposePersonal(
-                                    id,
-                                    result,
-                                    json.createObjectNode()
-                                            .set("patch", patch)
-                                            .set("metadata", metadata));
+        if (v3 && (!patch.isEmpty() || referencesOnRequest)) {
+            var metadata =
+                    PersonalInfoMapper.metadata(personalBody, result.documentId(), result.id());
+            boolean flagDirect = referencesOnRequest && patch.isEmpty() && directPolicy;
+            if (replaceBasic && !patch.isEmpty()) {
+                var merged = PersonalInfoMapper.merge(before.basic(), patch);
+                repository.mappedBasic(
+                        id,
+                        merged,
+                        new CandidateValueMapper().basic(merged),
+                        "UNVERIFIED",
+                        "MAPPING",
+                        PersonalInfoMapper.extensions(
+                                before.extensions(),
+                                metadata,
+                                metadata.path("fields").propertyNames(),
+                                false));
+                if (referencesOnRequest) repository.referencesOnRequest(id);
+                changed = true;
+            } else if (flagDirect) {
+                repository.personalExtensions(
+                        id,
+                        PersonalInfoMapper.extensions(
+                                before.extensions(),
+                                metadata,
+                                java.util.List.of("referencesOnRequest"),
+                                false));
+                repository.referencesOnRequest(id);
+                changed = true;
+            } else {
+                // The flag rides along with its personal proposal; ACCEPT sets it.
+                var data = json.createObjectNode();
+                data.set("patch", patch);
+                data.set("metadata", metadata);
+                if (referencesOnRequest) data.put("referencesOnRequest", true);
+                changed |= publications.proposePersonal(id, result, data);
             }
         }
-        if (referencesOnRequest && (directPolicy || replaceBasic))
-            changed |= repository.referencesOnRequest(id);
         if (!changed) return true;
         publications.extensions(
                 id,
@@ -299,13 +307,6 @@ public class PublicationService {
         revisions.revision(id, version, "SYSTEM", "PUBLISH_MAPPING", before, queries.detail(id));
         events.publishEvent(new CandidateChanged(id));
         return true;
-    }
-
-    private JsonNode withPersonal(JsonNode body, JsonNode template) {
-        var copy = (ObjectNode) body.deepCopy();
-        if (copy.path("personalInfo").isObject())
-            ((ObjectNode) copy.path("personalInfo")).setAll(TemplateItems.personal(template));
-        return copy;
     }
 
     /** Stored mapping body with codes of template values dropped or only partly normalized. */

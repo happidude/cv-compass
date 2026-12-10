@@ -178,8 +178,7 @@ public class CandidateProfileRepository {
             String origin,
             JsonNode extensions) {
         basic(id, value, fields);
-        // Hometown province is derived from BASIC.hometown like LOCATION_PROVINCE; the CV's own
-        // name.
+        // Derived from BASIC.hometown like LOCATION_PROVINCE (the CV's own name, not merged).
         jdbc.update(
                 "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"HOMETOWN_PROVINCE\"=? WHERE \"CANDIDATE_ID\"=?",
                 Provinces.canonical(value.path("hometown").asString(null)),
@@ -188,6 +187,14 @@ public class CandidateProfileRepository {
                 "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"BASIC_STATE\"=?,\"BASIC_ORIGIN\"=?,\"EXTENSIONS\"=?::jsonb WHERE \"CANDIDATE_ID\"=?",
                 state,
                 origin,
+                extensions.toString(),
+                id);
+    }
+
+    /** Merges personal-field metadata into EXTENSIONS without touching BASIC. */
+    public void personalExtensions(long id, JsonNode extensions) {
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"EXTENSIONS\"=\"EXTENSIONS\" || ?::jsonb WHERE \"CANDIDATE_ID\"=?",
                 extensions.toString(),
                 id);
     }

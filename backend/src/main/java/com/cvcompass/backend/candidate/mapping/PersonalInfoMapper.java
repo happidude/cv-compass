@@ -78,7 +78,10 @@ public final class PersonalInfoMapper {
 
     public static ObjectNode metadata(JsonNode result, long documentId, long resultId) {
         var fields = JSON.createObjectNode();
-        for (String name : FIELDS) {
+        for (String name :
+                java.util.stream.Stream.concat(
+                                FIELDS.stream(), java.util.stream.Stream.of("referencesOnRequest"))
+                        .toList()) {
             if (!result.path("personalInfo").path(name).isObject()) continue;
             var field = (ObjectNode) result.path("personalInfo").path(name).deepCopy();
             field.put("documentId", documentId)

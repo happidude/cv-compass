@@ -133,6 +133,8 @@ public final class SalaryParser {
         }
         // A "+" inside the text adds something unknown (bonus, allowance, phone prefix).
         if (taxConflict || tokens.contains("plusmark")) complete = false;
+        // Only the part before an inner "+" is certain; the upper bound is unknown.
+        if (tokens.contains("plusmark")) max = null;
         return new ParsedSalary(min, max, currency, period, taxBasis, negotiable, complete);
     }
 

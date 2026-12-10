@@ -64,18 +64,28 @@ public class CandidateReviewService {
             if (!"REJECT".equals(decision)) {
                 var patch = "EDIT".equals(decision) ? edited : proposal.data().path("patch");
                 validator.validateBasic(patch);
-                var merged = PersonalInfoMapper.merge(before.basic(), patch);
-                repository.mappedBasic(
-                        id,
-                        merged,
-                        new CandidateValueMapper().basic(merged),
-                        "EDIT".equals(decision) ? "EDITED" : "CONFIRMED",
-                        "EDIT".equals(decision) ? "USER" : "MAPPING",
+                boolean flag = proposal.data().path("referencesOnRequest").asBoolean();
+                var names = new ArrayList<String>();
+                patch.propertyNames().forEach(names::add);
+                if (flag) names.add("referencesOnRequest");
+                var extensions =
                         PersonalInfoMapper.extensions(
                                 before.extensions(),
                                 proposal.data().path("metadata"),
-                                patch.propertyNames(),
-                                "EDIT".equals(decision)));
+                                names,
+                                "EDIT".equals(decision));
+                if (patch.isEmpty()) repository.personalExtensions(id, extensions);
+                else {
+                    var merged = PersonalInfoMapper.merge(before.basic(), patch);
+                    repository.mappedBasic(
+                            id,
+                            merged,
+                            new CandidateValueMapper().basic(merged),
+                            "EDIT".equals(decision) ? "EDITED" : "CONFIRMED",
+                            "EDIT".equals(decision) ? "USER" : "MAPPING",
+                            extensions);
+                }
+                if (flag) repository.referencesOnRequest(id);
             }
         } else if ("EXTENDED".equals(proposal.kind())) {
             if (target != null || "EDIT".equals(decision))
