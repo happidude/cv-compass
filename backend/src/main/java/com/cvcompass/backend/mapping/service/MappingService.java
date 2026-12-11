@@ -414,7 +414,7 @@ public class MappingService {
                             properties.getRetryBackoff());
                     OperationalLog.committed(
                             Level.WARN,
-                            OperationalLog.Event.MAPPING_JOB_SUPERSEDED,
+                            OperationalLog.Event.MAPPING_ATTEMPT_FAILED,
                             code,
                             Map.of("jobId", claim.jobId()));
                 });
@@ -439,7 +439,7 @@ public class MappingService {
                                     properties.getRetryBackoff());
                             OperationalLog.committed(
                                     Level.WARN,
-                                    OperationalLog.Event.MAPPING_JOB_SUPERSEDED,
+                                    OperationalLog.Event.MAPPING_ATTEMPT_FAILED,
                                     "LEASE_EXPIRED",
                                     Map.of("jobId", id));
                         }

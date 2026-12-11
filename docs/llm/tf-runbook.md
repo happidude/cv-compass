@@ -87,10 +87,11 @@ lại (thừa: extraction mới đã có job engine 3.0 do scan tạo). Chỉ c�
 8. **Đếm sau** (chạy lại các SQL ở bước 1 cộng thêm):
 
    ```sql
-   SELECT count(*) FROM "MAPPING"."JOBS" WHERE "ERROR_CODE" = 'EXTRACTION_SUPERSEDED';
+   SELECT count(*) FROM "MAPPING"."JOBS"
+   WHERE "ERROR_CODE" = 'EXTRACTION_SUPERSEDED' AND "CONFIG_ID" = <idCủaConfigV6>;
    ```
 
-   Kỳ vọng: số tài liệu có > 1 job engine 3.0 `COMPLETED` = 0; job engine 3.0 `COMPLETED` = số tài liệu đã OCR lại.
+   Kỳ vọng (câu đếm lọc theo `CONFIG_ID` của v6): số tài liệu có > 1 job engine 3.0 `COMPLETED` = 0; job engine 3.0 `COMPLETED` = số tài liệu đã OCR lại.
 9. Rebuild search index (tính lại `ABOUT_FOLDED`, khóa tên tỉnh): `POST /api/admin/search/rebuild`
    ([search-v2-runbook](../search/search-v2-runbook.md)). Đổi tỉnh làm kết quả lọc theo tỉnh cũ thay đổi - đúng
    thiết kế; rebuild sau deploy.
@@ -123,5 +124,5 @@ lại (thừa: extraction mới đã có job engine 3.0 do scan tạo). Chỉ c�
 
 Không xóa dữ liệu. Để quay lại: đặt lại `cv.mapping.definition-file`/`revision` về config trước
 (ví dụ v5 engine 2.0) và `CVC_LLM_EXTRACTION=v3`, khởi động lại; job engine 3.0 còn `PENDING` không bị xóa,
-chỉ không được nhận (backend chỉ claim job engine LLM của config đang active, nên bật lại config cũ thì job config cũ còn `PENDING` chạy tiếp). Extraction OCR cũ vẫn còn nên remap lại bằng config cũ khôi phục kết quả trước đó.
+chỉ không được nhận (backend chỉ claim job engine LLM của config đang active, nên bật lại config cũ thì job config cũ còn `PENDING` chạy tiếp; riêng job `PENDING` của config cũ nằm trên extraction đã bị OCR 2.1 thay thế sẽ bị scan đóng `EXTRACTION_SUPERSEDED` và không chạy lại). Extraction OCR cũ vẫn còn nên remap lại bằng config cũ khôi phục kết quả trước đó.
 Job OCR rerun còn active có thể để worker hoàn tất; không sửa/xóa job, attempt hoặc extraction thủ công.

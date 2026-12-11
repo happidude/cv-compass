@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.slf4j.event.Level;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -74,9 +75,9 @@ public class MappingRepository {
     /** Jobs the remote claim will never pick: remote engine whose config is not the active one. */
     static String remoteOfInactiveConfig(String job) {
         String engines =
-                com.cvcompass.backend.mapping.dto.MappingVersions.REMOTE_ENGINES.stream()
+                MappingVersions.REMOTE_ENGINES.stream()
                         .map(engine -> "'" + engine + "'")
-                        .collect(java.util.stream.Collectors.joining(","));
+                        .collect(Collectors.joining(","));
         return job
                 + ".\"ENGINE_VERSION\" IN ("
                 + engines
