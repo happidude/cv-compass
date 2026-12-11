@@ -30,7 +30,7 @@ public final class SalaryParser {
     private static final String AMBIGUOUS = "?";
     // After a "+" that closes a number or unit: nothing, or only a "/period".
     private static final Pattern PLUS_TAIL = Pattern.compile("\\s*(?:/\\s*\\p{L}+\\s*)?");
-    private static final Pattern TOKEN = Pattern.compile("\\d+(?:[.,]\\d+)*|[a-z]+|-");
+    private static final Pattern TOKEN = Pattern.compile("\\d+(?:[.,]\\d+)*|[a-z]+|-|/");
     private static final Pattern NUMBER = Pattern.compile("\\d.*");
 
     private static final Map<String, BigDecimal> UNITS =
@@ -113,7 +113,7 @@ public final class SalaryParser {
 
         String currency = currency(tokens, units);
         boolean explicitOrImplied = currency != null;
-        String period = single(tokens, PERIOD_WORDS);
+        String period = period(tokens);
         String taxBasis = taxBasis(tokens);
         boolean taxConflict = has(tokens, "gross") && isNet(tokens);
 
@@ -201,6 +201,41 @@ public final class SalaryParser {
         return found.size() == 1 ? found.iterator().next() : null;
     }
 
+    /** "nam" is a year only as a period marker ("/nam", "moi nam", "15tr nam"), never in place names. */
+    private static String period(List<String> tokens) {
+        Set<String> found = new LinkedHashSet<>();
+        for (int i = 0; i < tokens.size(); i++) {
+            String t = tokens.get(i);
+            String v = PERIOD_WORDS.get(t);
+            if (v == null) continue;
+            if (t.equals("nam") && !yearMarker(tokens, i)) continue;
+            found.add(v);
+        }
+        return found.size() == 1 ? found.iterator().next() : null;
+    }
+
+    private static boolean yearMarker(List<String> tokens, int i) {
+        if (i == 0) return false;
+        String prev = tokens.get(i - 1);
+        return prev.equals("/")
+                || prev.equals("moi")
+                || prev.equals("per")
+                || prev.equals("mot")
+                || prev.equals("1")
+                || NUMBER.matcher(prev).matches()
+                || UNITS.containsKey(prev)
+                || CURRENCY_WORDS.containsKey(prev);
+    }
+
+    /** "tu" means "from" only right before a number. */
+    private static boolean startsRange(List<String> tokens) {
+        for (int i = 0; i + 1 < tokens.size(); i++) {
+            if (tokens.get(i).equals("tu") && NUMBER.matcher(tokens.get(i + 1)).matches())
+                return true;
+        }
+        return false;
+    }
+
     private static String currency(List<String> tokens, Set<String> units) {
         Set<String> found = new LinkedHashSet<>();
         for (String t : tokens) {
@@ -269,7 +304,7 @@ public final class SalaryParser {
         }
         boolean atLeast =
                 has(tokens, "tren")
-                        || has(tokens, "tu")
+                        || startsRange(tokens)
                         || has(tokens, "toi", "thieu")
                         || has(tokens, "from")
                         || has(tokens, "at", "least")
