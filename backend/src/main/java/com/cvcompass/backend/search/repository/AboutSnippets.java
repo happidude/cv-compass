@@ -1,6 +1,8 @@
 package com.cvcompass.backend.search.repository;
 
 import com.cvcompass.backend.catalog.api.CatalogText;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Cuts a short, word-aligned excerpt of the stored summary/objective around a keyword. */
@@ -10,18 +12,24 @@ final class AboutSnippets {
 
     record Snippet(String kind, String snippet) {}
 
+    private record Hit(int start, int end, double similarity) {}
+
     private AboutSnippets() {}
 
-    /** Prefers the source containing the keyword (summary first); otherwise the first non-blank. */
-    static Snippet pick(String summary, String objective, String keyword) {
+    /**
+     * Picks the source whose best word is most similar to the keyword, or null when no word reaches
+     * the threshold (the match is then dropped rather than showing unrelated text).
+     */
+    static Snippet pick(String summary, String objective, String keyword, double threshold) {
         String s = normalize(summary);
         String o = normalize(objective);
-        int[] inSummary = locate(s, keyword);
-        if (inSummary != null) return new Snippet("SUMMARY", cut(s, inSummary));
-        int[] inObjective = locate(o, keyword);
-        if (inObjective != null) return new Snippet("OBJECTIVE", cut(o, inObjective));
-        if (!s.isEmpty()) return new Snippet("SUMMARY", cut(s, new int[] {0, 0}));
-        if (!o.isEmpty()) return new Snippet("OBJECTIVE", cut(o, new int[] {0, 0}));
+        Hit inSummary = locate(s, keyword);
+        Hit inObjective = locate(o, keyword);
+        boolean summaryOk = inSummary != null && inSummary.similarity() >= threshold;
+        boolean objectiveOk = inObjective != null && inObjective.similarity() >= threshold;
+        if (summaryOk && (!objectiveOk || inSummary.similarity() >= inObjective.similarity()))
+            return new Snippet("SUMMARY", cut(s, inSummary));
+        if (objectiveOk) return new Snippet("OBJECTIVE", cut(o, inObjective));
         return null;
     }
 
@@ -29,33 +37,52 @@ final class AboutSnippets {
         return text == null ? "" : text.strip().replaceAll("\\s+", " ");
     }
 
-    /** First word whose folded form contains a keyword word; offsets are on the original text. */
-    private static int[] locate(String text, String keyword) {
+    /** Most similar word (first on ties); offsets are on the original text. */
+    private static Hit locate(String text, String keyword) {
         if (text.isEmpty()) return null;
         String folded = CatalogText.fold(keyword);
         if (folded == null || folded.isBlank()) return null;
-        String[] wanted = folded.split(" ");
+        var wanted = new java.util.ArrayList<Set<String>>();
+        for (String part : folded.split(" ")) if (!part.isEmpty()) wanted.add(trigrams(part));
+        Hit best = null;
         var words = WORD.matcher(text);
         while (words.find()) {
             String word = CatalogText.fold(words.group());
             if (word == null || word.isEmpty()) continue;
-            for (String candidate : wanted) {
-                if (!candidate.isEmpty() && word.contains(candidate))
-                    return new int[] {words.start(), words.end()};
+            var have = trigrams(word);
+            for (var query : wanted) {
+                double similarity = similarity(query, have);
+                if (best == null || similarity > best.similarity())
+                    best = new Hit(words.start(), words.end(), similarity);
             }
         }
-        return null;
+        return best;
     }
 
-    private static String cut(String text, int[] hit) {
+    // Share of the keyword's trigrams found in the word, padded like pg_trgm.
+    private static double similarity(Set<String> query, Set<String> word) {
+        if (query.isEmpty()) return 0;
+        int shared = 0;
+        for (String trigram : query) if (word.contains(trigram)) shared++;
+        return (double) shared / query.size();
+    }
+
+    private static Set<String> trigrams(String word) {
+        String padded = "  " + word + " ";
+        var result = new HashSet<String>();
+        for (int i = 0; i + 3 <= padded.length(); i++) result.add(padded.substring(i, i + 3));
+        return result;
+    }
+
+    private static String cut(String text, Hit hit) {
         if (text.length() <= MAX_LENGTH) return text;
-        int length = hit[1] - hit[0];
-        int from = Math.max(0, hit[0] - (MAX_LENGTH - length) / 2);
+        int length = hit.end() - hit.start();
+        int from = Math.max(0, hit.start() - (MAX_LENGTH - length) / 2);
         int to = Math.min(text.length(), from + MAX_LENGTH);
         from = Math.max(0, to - MAX_LENGTH);
         // Move inwards to word boundaries, never past the matched word.
-        while (from > 0 && from < hit[0] && text.charAt(from - 1) != ' ') from++;
-        while (to < text.length() && to > hit[1] && text.charAt(to) != ' ') to--;
+        while (from > 0 && from < hit.start() && text.charAt(from - 1) != ' ') from++;
+        while (to < text.length() && to > hit.end() && text.charAt(to) != ' ') to--;
         return text.substring(from, to).strip();
     }
 }

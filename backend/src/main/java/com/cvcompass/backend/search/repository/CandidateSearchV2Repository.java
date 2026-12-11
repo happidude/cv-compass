@@ -274,6 +274,7 @@ public class CandidateSearchV2Repository {
             }
         }
         String freeSeed = null;
+        String noExperienceSeed = null;
         var viaReference = new ArrayList<String>();
         p.addValue("aboutWeight", properties.getAboutWeight())
                 .addValue("referenceWeight", properties.getReferenceWeight());
@@ -304,7 +305,13 @@ public class CandidateSearchV2Repository {
             conditions.add(param + ">=:freeThreshold");
             rowScores.add(matchingScore("COALESCE(" + own + ",0)", "freeThreshold"));
             scores.add(param);
-            if (freeSeed == null)
+            if (freeSeed == null) {
+                String aboutRef =
+                        "SELECT ai.\"CANDIDATE_ID\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" ai WHERE :"
+                                + param
+                                + " <% ai.\"ABOUT_FOLDED\" UNION SELECT rf.\"CANDIDATE_ID\" FROM \"CANDIDATE\".\"REFERENCES\" rf WHERE NOT rf.\"DELETED\" AND :"
+                                + param
+                                + " <% rf.\"TITLE_FOLDED\"";
                 freeSeed =
                         "e.\"ID\" IN (SELECT fi.\"EXPERIENCE_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" fi WHERE :"
                                 + param
@@ -312,11 +319,15 @@ public class CandidateSearchV2Repository {
                                 + param
                                 + " <% fi.\"COMPANY_FOLDED\" UNION SELECT pd.\"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE NOT pd.\"DELETED\" AND :"
                                 + param
-                                + " <% pd.\"NAME_FOLDED\" UNION SELECT x.\"ID\" FROM \"CANDIDATE\".\"EXPERIENCES\" x WHERE NOT x.\"DELETED\" AND x.\"CANDIDATE_ID\" IN (SELECT ai.\"CANDIDATE_ID\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" ai WHERE :"
-                                + param
-                                + " <% ai.\"ABOUT_FOLDED\" UNION SELECT rf.\"CANDIDATE_ID\" FROM \"CANDIDATE\".\"REFERENCES\" rf WHERE NOT rf.\"DELETED\" AND :"
-                                + param
-                                + " <% rf.\"TITLE_FOLDED\"))";
+                                + " <% pd.\"NAME_FOLDED\" UNION SELECT x.\"ID\" FROM \"CANDIDATE\".\"EXPERIENCES\" x WHERE NOT x.\"DELETED\" AND x.\"CANDIDATE_ID\" IN ("
+                                + aboutRef
+                                + "))";
+                // Candidates without any experience can match through about/reference text only.
+                noExperienceSeed =
+                        " UNION SELECT pr.\"CANDIDATE_ID\",CAST(NULL AS uuid),true FROM \"CANDIDATE\".\"PROFILES\" pr WHERE NOT EXISTS (SELECT 1 FROM \"CANDIDATE\".\"EXPERIENCES\" nx WHERE nx.\"CANDIDATE_ID\"=pr.\"CANDIDATE_ID\" AND NOT nx.\"DELETED\") AND pr.\"CANDIDATE_ID\" IN ("
+                                + aboutRef
+                                + ")";
+            }
         }
         String seed =
                 !c.titles().ids().isEmpty()
@@ -342,9 +353,10 @@ public class CandidateSearchV2Repository {
                       WHERE NOT e."DELETED" AND
                     """
                             + seed
+                            + (seed == freeSeed && noExperienceSeed != null ? noExperienceSeed : "")
                             + "), ";
             from =
-                    "FROM selected s JOIN \"CANDIDATE\".\"PROFILES\" profile ON profile.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" JOIN \"CANDIDATE\".\"EXPERIENCES\" e ON e.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" AND NOT e.\"DELETED\" LEFT JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" ix ON ix.\"EXPERIENCE_ID\"=e.\"ID\"";
+                    "FROM selected s JOIN \"CANDIDATE\".\"PROFILES\" profile ON profile.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" LEFT JOIN \"CANDIDATE\".\"EXPERIENCES\" e ON e.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" AND NOT e.\"DELETED\" LEFT JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" ix ON ix.\"EXPERIENCE_ID\"=e.\"ID\"";
         }
         var filters = new ArrayList<String>();
         var filterUnknown = new ArrayList<String>();
@@ -379,7 +391,7 @@ public class CandidateSearchV2Repository {
         if (seed != null) {
             // A missing representative index row must not borrow the remaining indexed group.
             filters.add(
-                    "COALESCE(ix.\"GROUP_ID\",e.\"ID\")=s.group_id AND (ix.\"EXPERIENCE_ID\" IS NULL)=s.singleton");
+                    "COALESCE(ix.\"GROUP_ID\",e.\"ID\") IS NOT DISTINCT FROM s.group_id AND (ix.\"EXPERIENCE_ID\" IS NULL)=s.singleton");
         }
         if (seed == null) {
             String missing = filterUnknown.isEmpty() ? "false" : String.join(" OR ", filterUnknown);

@@ -180,7 +180,7 @@ final class SearchV2Evidence {
                             + key
                             + ",'REFERENCE',(word_similarity(:"
                             + param
-                            + ",r.\"TITLE_FOLDED\")*CAST(:referenceWeight AS double precision))::numeric,r.\"TITLE_RAW\",NULL::uuid,NULL::bigint,'REFERENCE_TITLE',r.\"DOCUMENT_ID\",0,"
+                            + ",r.\"TITLE_FOLDED\")*CAST(:referenceWeight AS double precision))::numeric,r.\"TITLE_RAW\",NULL::uuid,NULL::bigint,'REFERENCE_TITLE',r.\"DOCUMENT_ID\",1,"
                             + (4 + n)
                             + " FROM page JOIN \"CANDIDATE\".\"REFERENCES\" r ON r.\"CANDIDATE_ID\"=page.candidate_id AND NOT r.\"DELETED\" WHERE word_similarity(:"
                             + param
@@ -238,11 +238,11 @@ final class SearchV2Evidence {
                                                                 rs.getObject(
                                                                         "document_id",
                                                                         Long.class)))));
-        return withSnippets(result);
+        return withSnippets(result, properties.getFreeTextSimilarity().doubleValue());
     }
 
     /** Replaces the keyword placeholder of about matches with a snippet of the stored text. */
-    private Map<Long, List<Match>> withSnippets(Map<Long, List<Match>> matches) {
+    private Map<Long, List<Match>> withSnippets(Map<Long, List<Match>> matches, double threshold) {
         var ids =
                 matches.entrySet().stream()
                         .filter(
@@ -272,7 +272,9 @@ final class SearchV2Evidence {
                     list.add(m);
                     continue;
                 }
-                var about = AboutSnippets.pick(source[0], source[1], String.valueOf(m.value()));
+                var about =
+                        AboutSnippets.pick(
+                                source[0], source[1], String.valueOf(m.value()), threshold);
                 if (about == null) continue;
                 list.add(
                         new Match(

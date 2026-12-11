@@ -165,8 +165,9 @@ class CandidateSearchV2AboutIntegrationTests extends CandidateSearchTestSupport 
     @Test
     void hometownBonusReordersCandidatesWithEqualScores() throws Exception {
         String word = word();
-        long location = candidateWithAbout(null, null);
+        // The hometown candidate gets the smaller ID, so only the bonus can put it first.
         long hometown = candidateWithAbout(null, null);
+        long location = candidateWithAbout(null, null);
         for (long id : List.of(location, hometown)) ownTitle(id, word);
         setPlaces(location, "Bình Dương", null);
         setPlaces(hometown, "Hà Nội", "Bình Dương");
@@ -179,9 +180,9 @@ class CandidateSearchV2AboutIntegrationTests extends CandidateSearchTestSupport 
         var plain = freeText(word).path("content");
         assertThat(score(plain, hometown)).isEqualTo(1.0);
         // Tie without a bonus: higher candidate ID first.
-        assertThat(ids(plain)).containsExactly(hometown, location);
-        var unfilteredOrder = ids(plain);
-        assertThat(unfilteredOrder.getFirst()).isGreaterThan(unfilteredOrder.getLast());
+        assertThat(ids(plain)).containsExactly(location, hometown);
+        assertThat(hometown).isLessThan(location);
+        assertThat(score(plain, location)).isEqualTo(1.0);
     }
 
     @Test
@@ -210,6 +211,102 @@ class CandidateSearchV2AboutIntegrationTests extends CandidateSearchTestSupport 
         assertThat(seen).isEqualTo(expected);
     }
 
+    @Test
+    void candidateWithoutExperienceMatchesThroughObjectiveAndReference() throws Exception {
+        String word = word();
+        String other = word();
+        long objective = candidateWithoutExperience(null, "Fresh graduate in " + word + ".", null);
+        long reference = candidateWithoutExperience(null, null, other + " manager");
+        long unrelated = candidateWithoutExperience("Nothing relevant.", null, null);
+        var first = freeText(word).path("content");
+        assertThat(ids(first)).contains(objective).doesNotContain(reference, unrelated);
+        assertThat(score(first, objective)).isEqualTo(0.8);
+        assertThat(via(first, objective)).isFalse();
+        assertThat(kind(first, objective)).isEqualTo("OBJECTIVE");
+        assertThat(row(first, objective).path("bestExperience").isNull()).isTrue();
+        var second = freeText(other).path("content");
+        assertThat(ids(second)).contains(reference);
+        assertThat(via(second, reference)).isTrue();
+        assertThat(kind(second, reference)).isEqualTo("REFERENCE");
+    }
+
+    @Test
+    void referenceNeverRepresentsACandidateWithADirectMatch() throws Exception {
+        String word = word();
+        var weight = properties.getReferenceWeight();
+        properties.setReferenceWeight(BigDecimal.ONE);
+        try {
+            long candidate = candidateWithReference(word + " director", false);
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"SUMMARY\"=? WHERE \"CANDIDATE_ID\"=?",
+                    "Leads " + word + " teams.",
+                    candidate);
+            indexer.rebuild(candidate);
+            var rows = freeText(word).path("content");
+            assertThat(via(rows, candidate)).isFalse();
+            assertThat(kind(rows, candidate)).isEqualTo("SUMMARY");
+        } finally {
+            properties.setReferenceWeight(weight);
+        }
+    }
+
+    @Test
+    void fuzzySnippetUsesTheMostSimilarWordInTheRightSource() throws Exception {
+        long candidate =
+                candidateWithAbout(
+                        "Handles planning and budgets.", "Seeking logistics operations work.");
+        var rows = freeText("logistcs").path("content");
+        assertThat(ids(rows)).contains(candidate);
+        assertThat(kind(rows, candidate)).isEqualTo("OBJECTIVE");
+        assertThat(matchOf(rows, candidate).path("value").asString()).contains("logistics");
+    }
+
+    @Test
+    void viaReferenceHoldsWithTitleAnchorWhenOnlyTheReferenceMatches() throws Exception {
+        String word = word();
+        long role = title(unique("anchor"));
+        long direct = candidateWithAbout(null, null);
+        long viaReference = candidateWithReference(word + " head", false);
+        for (long id : List.of(direct, viaReference)) {
+            jdbc.update(
+                    "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"TITLE_ID\"=? WHERE \"CANDIDATE_ID\"=?",
+                    role,
+                    id);
+        }
+        ownTitle(direct, word);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"EXPERIENCES\" SET \"TITLE_ID\"=? WHERE \"CANDIDATE_ID\"=?",
+                role,
+                direct);
+        indexer.rebuild(direct);
+        indexer.rebuild(viaReference);
+        var rows =
+                post(
+                                "\"titles\":{\"ids\":["
+                                        + role
+                                        + "],\"equivalent\":false},"
+                                        + position(word),
+                                "",
+                                null,
+                                null)
+                        .path("content");
+        assertThat(ids(rows)).containsExactly(direct, viaReference);
+        assertThat(via(rows, viaReference)).isTrue();
+        assertThat(via(rows, direct)).isFalse();
+    }
+
+    @Test
+    void cursorInTheOldFormatIsRejected() throws Exception {
+        String oldFormat =
+                java.util.Base64.getUrlEncoder()
+                        .withoutPadding()
+                        .encodeToString(
+                                ("1:0.500000:5:" + "a".repeat(64))
+                                        .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        var response = rawPost(position(word()), "", 1, oldFormat);
+        assertThat(response.statusCode()).isEqualTo(400);
+    }
+
     private String word() {
         return "kw" + UUID.randomUUID().toString().replace("-", "");
     }
@@ -232,6 +329,24 @@ class CandidateSearchV2AboutIntegrationTests extends CandidateSearchTestSupport 
                 objective,
                 id);
         experience(id);
+        indexer.rebuild(id);
+        return id;
+    }
+
+    private long candidateWithoutExperience(String summary, String objective, String reference) {
+        long id = candidate("Synthetic profile", null, null, null, null, null, null, 0);
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"SUMMARY\"=?,\"BASIC\"=jsonb_build_object('objective',CAST(? AS text)) WHERE \"CANDIDATE_ID\"=?",
+                summary,
+                objective,
+                id);
+        if (reference != null) {
+            jdbc.update(
+                    "INSERT INTO \"CANDIDATE\".\"REFERENCES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"TITLE_RAW\",\"TITLE_FOLDED\") VALUES (?,'CONFIRMED','USER',?,?)",
+                    id,
+                    reference,
+                    CatalogText.fold(reference));
+        }
         indexer.rebuild(id);
         return id;
     }
@@ -303,6 +418,13 @@ class CandidateSearchV2AboutIntegrationTests extends CandidateSearchTestSupport 
 
     private JsonNode post(String position, String filters, Integer limit, String cursor)
             throws Exception {
+        var response = rawPost(position, filters, limit, cursor);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return json.readTree(response.body());
+    }
+
+    private HttpResponse<String> rawPost(
+            String position, String filters, Integer limit, String cursor) throws Exception {
         String body =
                 "{\"position\":{"
                         + position
@@ -312,18 +434,13 @@ class CandidateSearchV2AboutIntegrationTests extends CandidateSearchTestSupport 
                         + (limit == null ? "" : ",\"limit\":" + limit)
                         + (cursor == null ? "" : ",\"cursor\":\"" + cursor + "\"")
                         + "}";
-        HttpResponse<String> response =
-                client.send(
-                        session.request(
-                                        URI.create(
-                                                "http://localhost:"
-                                                        + port
-                                                        + "/api/candidates/search/v2"))
-                                .header("Content-Type", "application/json")
-                                .POST(HttpRequest.BodyPublishers.ofString(body))
-                                .build(),
-                        HttpResponse.BodyHandlers.ofString());
-        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
-        return json.readTree(response.body());
+        return client.send(
+                session.request(
+                                URI.create(
+                                        "http://localhost:" + port + "/api/candidates/search/v2"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 }
