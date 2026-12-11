@@ -84,6 +84,8 @@ public class ExtendedEditService {
                         && before.experiences().stream()
                                 .noneMatch(e -> e.id().equals(clean.experienceId())))
                     throw new CandidateFailure(404, "EXPERIENCE_NOT_FOUND");
+                if (itemId != null && repository.find(section, id, itemId).isEmpty())
+                    throw new CandidateFailure(404, "ITEM_NOT_FOUND");
                 // REFERENCES has no unique index in V21, so its section key is checked here.
                 if (section == ExtendedSection.REFERENCES) duplicateReference(id, itemId, clean);
                 try {

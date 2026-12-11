@@ -1001,6 +1001,75 @@ class ExperiencePublicationIntegrationTests {
         assertThat(flag(c)).isFalse();
     }
 
+    private void hrDelete(long c, String section, String table) {
+        long item =
+                (Long)
+                        rows(table, c).stream()
+                                .filter(r -> !(Boolean) r.get("DELETED"))
+                                .findFirst()
+                                .orElseThrow()
+                                .get("ID");
+        hrEdits.edit(c, queries.detail(c).version(), section, item, null, "DELETE", "hr");
+    }
+
+    @Test
+    void hrDeletedTemplateRowsAreNotResurrectedByRepublishOrAnotherDocument() throws Exception {
+        var first = imported();
+        publishTemplate(first, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long c = profile(first).id();
+        assertThat(rows("LINKS", c).getFirst()).containsEntry("SOURCE", "TEXT");
+        hrDelete(c, "links", "LINKS");
+        hrDelete(c, "salaries", "SALARIES");
+        hrDelete(c, "references", "REFERENCES");
+        hrDelete(c, "achievements", "ACHIEVEMENTS");
+        assertThat(rows("LINKS", c).getFirst())
+                .containsEntry("DELETED", true)
+                .containsEntry("ORIGIN", "USER")
+                .containsEntry("SOURCE", null);
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT \"ACTION\" FROM \"CANDIDATE\".\"HISTORY\" WHERE \"CANDIDATE_ID\"=? AND \"ACTION\" LIKE 'DELETE_%'",
+                                String.class, c))
+                .containsExactlyInAnyOrder(
+                        "DELETE_LINK", "DELETE_SALARY", "DELETE_REFERENCE", "DELETE_ACHIEVEMENT");
+        publishTemplate(first, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        var second = imported();
+        attach(second, c);
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        for (String table : List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
+            assertThat(active(table, c)).as(table).isEmpty();
+    }
+
+    private void editUserOwnedFlagProposal(Boolean explicit) throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long c = profile(first).id();
+        hrFlag(c, new ObjectMapper().getNodeFactory().booleanNode(false));
+        var second = document();
+        attach(second, c);
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        var proposal =
+                queries.proposals(c, null, 100).stream()
+                        .filter(p -> p.kind().equals("PERSONAL_INFO"))
+                        .findFirst()
+                        .orElseThrow();
+        var edit = new ObjectMapper().createObjectNode().put("objective", "Muc tieu sua");
+        if (explicit != null) edit.put("referencesOnRequest", explicit);
+        decide(c, proposal.id(), "EDIT", edit);
+        assertThat(flag(c)).isEqualTo(explicit != null && explicit);
+        assertThat(flagOrigin(c)).isEqualTo("USER");
+    }
+
+    @Test
+    void editedProposalWithoutFlagKeyKeepsTheUserOwnedFlag() throws Exception {
+        editUserOwnedFlagProposal(null);
+    }
+
+    @Test
+    void explicitFlagInEditedProposalIsAUserDecisionEvenOverAUserOwnedFlag() throws Exception {
+        editUserOwnedFlagProposal(true);
+    }
+
     @Test
     void enabledFlagIsNotNewsForALaterPublication() throws Exception {
         var first = imported();
@@ -1547,6 +1616,7 @@ class ExperiencePublicationIntegrationTests {
     @Autowired ObjectMapper json;
     @Autowired PublicationService publication;
     @Autowired CandidateService candidates;
+    @Autowired com.cvcompass.backend.candidate.service.ExtendedEditService hrEdits;
     @Autowired com.cvcompass.backend.candidate.service.CandidateReviewService reviews;
     @Autowired CandidateQueryService queries;
     @Autowired CandidateRevisionService revisions;

@@ -641,4 +641,98 @@ class ExtendedTemplateEditIntegrationTests {
             send(login, c, entry.getKey(), "DELETE", foreign, null, 404);
         }
     }
+
+    @Test
+    void deletingAMappingLinkClearsSourceAndKeepsTombstone() throws Exception {
+        var login = login();
+        long c = candidate();
+        long link =
+                mappingRow(
+                        c,
+                        "LINKS",
+                        "\"URL_RAW\",\"URL_NORMALIZED\",\"KIND\",\"SOURCE\"",
+                        "'github.com/abc','https://github.com/abc','GITHUB','TEXT'");
+        send(login, c, "links", "DELETE", link, null, 200);
+        assertThat(
+                        jdbc.queryForMap(
+                                "SELECT \"DELETED\",\"ORIGIN\",\"SOURCE\" FROM \"CANDIDATE\".\"LINKS\" WHERE \"ID\"=?",
+                                link))
+                .containsEntry("DELETED", true)
+                .containsEntry("ORIGIN", "USER")
+                .containsEntry("SOURCE", null);
+        assertThat(actions(c)).containsExactly("DELETE_LINK");
+    }
+
+    @Test
+    void salaryOverrideMergesWithParserAndValidatesTheResult() throws Exception {
+        var login = login();
+        long c = candidate();
+        send(
+                login,
+                c,
+                "salaries",
+                "SAVE",
+                null,
+                "{\"kind\":\"CURRENT\",\"raw\":\"15-18 triệu/tháng (net)\"}",
+                200);
+        long id =
+                single("SELECT \"ID\" FROM \"CANDIDATE\".\"SALARIES\" WHERE \"CANDIDATE_ID\"=?", c);
+        send(
+                login,
+                c,
+                "salaries",
+                "SAVE",
+                id,
+                "{\"kind\":\"CURRENT\",\"raw\":\"15-18 triệu/tháng (net)\",\"negotiable\":true}",
+                200);
+        var row = jdbc.queryForMap("SELECT * FROM \"CANDIDATE\".\"SALARIES\" WHERE \"ID\"=?", id);
+        assertThat(((java.math.BigDecimal) row.get("MIN_AMOUNT")).longValue())
+                .isEqualTo(15_000_000L);
+        assertThat(row).containsEntry("TAX_BASIS", "NET").containsEntry("NEGOTIABLE", true);
+        send(
+                login,
+                c,
+                "salaries",
+                "SAVE",
+                id,
+                "{\"kind\":\"CURRENT\",\"raw\":\"15-18 triệu/tháng (net)\",\"maxAmount\":null}",
+                200);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"MAX_AMOUNT\" IS NULL FROM \"CANDIDATE\".\"SALARIES\" WHERE \"ID\"=?",
+                                Boolean.class,
+                                id))
+                .isTrue();
+        send(
+                login,
+                c,
+                "salaries",
+                "SAVE",
+                id,
+                "{\"kind\":\"CURRENT\",\"raw\":\"15-18 triệu/tháng (net)\",\"minAmount\":99000000,\"maxAmount\":18000000}",
+                400);
+        // Only min is sent: the merge with the parsed max (18M) must stay ordered.
+        send(
+                login,
+                c,
+                "salaries",
+                "SAVE",
+                null,
+                "{\"kind\":\"EXPECTED\",\"raw\":\"15-18 triệu/tháng\",\"minAmount\":99000000}",
+                400);
+    }
+
+    @Test
+    void missingItemIsNotFoundBeforeKeyComparisonAndLongUrlIsInvalid() throws Exception {
+        var login = login();
+        long c = candidate();
+        send(login, c, "references", "SAVE", null, "{\"name\":\"Dup Ref\"}", 200);
+        send(login, c, "references", "SAVE", 999999999L, "{\"name\":\"Dup Ref\"}", 404);
+        var url = "https://example.invalid/" + "a".repeat(2100);
+        assertThat(
+                        send(login, c, "links", "SAVE", null, "{\"url\":\"" + url + "\"}", 400)
+                                .path("code")
+                                .asString())
+                .isEqualTo("LINK_INVALID");
+    }
 }

@@ -170,13 +170,14 @@ final class ExtendedEditValidator {
                 var kind = text(data, "kind", true);
                 if (!kind.equals("CURRENT") && !kind.equals("EXPECTED")) throw invalid();
                 var raw = text(data, "raw", true);
-                // HR-supplied normalization replaces the parser's result as a whole.
+                // Keys HR sent override the parser result of RAW; the others keep it.
                 boolean manual = NORMALIZED_KEYS.stream().anyMatch(data::has);
                 values = manual ? manualSalary(kind, raw, data) : parsedSalary(kind, raw);
             }
             case LINKS -> {
                 var raw = data.path("url");
-                if (!raw.isString()) throw new CandidateFailure(400, "LINK_INVALID");
+                if (!raw.isString() || raw.asString().length() > 2100)
+                    throw new CandidateFailure(400, "LINK_INVALID");
                 var url = Normalizer.normalize(raw.asString(), Normalizer.Form.NFC).strip();
                 var normalized = UrlNormalizer.normalize(url).orElse(null);
                 if (normalized == null) throw new CandidateFailure(400, "LINK_INVALID");
@@ -254,22 +255,25 @@ final class ExtendedEditValidator {
                 parsed.negotiable());
     }
 
+    /** Parser result of RAW, with every key HR sent (null included) replacing its value. */
     private static List<Object> manualSalary(String kind, String raw, JsonNode data) {
-        var min = amount(data.path("minAmount"));
-        var max = amount(data.path("maxAmount"));
+        var values = new java.util.ArrayList<>(parsedSalary(kind, raw));
+        if (data.has("minAmount")) values.set(2, amount(data.get("minAmount")));
+        if (data.has("maxAmount")) values.set(3, amount(data.get("maxAmount")));
+        if (data.has("currency")) values.set(4, choice(data.get("currency"), null));
+        if (data.has("period"))
+            values.set(5, choice(data.get("period"), List.of("MONTH", "YEAR", "HOUR")));
+        if (data.has("taxBasis"))
+            values.set(6, choice(data.get("taxBasis"), List.of("GROSS", "NET")));
+        if (data.has("negotiable")) {
+            var negotiable = data.get("negotiable");
+            if (!negotiable.isNull() && !negotiable.isBoolean()) throw invalid();
+            values.set(7, negotiable.asBoolean(false));
+        }
+        var min = (BigDecimal) values.get(2);
+        var max = (BigDecimal) values.get(3);
         if (min != null && max != null && min.compareTo(max) > 0) throw invalid();
-        var negotiable = data.path("negotiable");
-        if (!negotiable.isNull() && !negotiable.isMissingNode() && !negotiable.isBoolean())
-            throw invalid();
-        return Arrays.asList(
-                kind,
-                raw,
-                min,
-                max,
-                choice(data.path("currency"), null),
-                choice(data.path("period"), List.of("MONTH", "YEAR", "HOUR")),
-                choice(data.path("taxBasis"), List.of("GROSS", "NET")),
-                negotiable.asBoolean(false));
+        return values;
     }
 
     private static BigDecimal amount(JsonNode node) {
