@@ -562,6 +562,18 @@ trả null, bảng in `-`; delta là null nếu một trong hai cấu hình có 
 Warmup không tính vào số liệu. Usage thiếu do timeout không được suy đoán.
 Mọi báo cáo chỉ chứa số tổng hợp, không in giá trị trích xuất.
 
+### Extraction `tf` (TF-08)
+
+`CVC_LLM_EXTRACTION=tf` giữ mọi hành vi của `v3` (cùng điều kiện rules `v4`, mode `whole`,
+evidence `quote`, name style `clean`) và thêm khối template: `objective`, `hometown`,
+`references`, `referencesOnRequest`, `achievements`, `salary` (schema `whole_schema_tf`, hợp đồng
+[remote template](../docs/contracts/llm-remote-template.md)). Prompt có hậu tố `-x4`, bỏ câu
+gender "display-only". `validate_tf.validate_whole_tf` giữ giá trị nguyên văn trong quote và ghi
+kết quả vào `ExtractionResult.template`; LLM không trả email/phone của người tham chiếu.
+Giới hạn mặc định 10 reference và 50 achievement. Slice này chưa dựng body engine 3.0 trong
+`pull`: `load_pull_config` từ chối `tf` (`INVALID_EXTRACTION`) cho tới slice 09; chỉ dùng `tf` với `run`/bench.
+Provider API xử lý `tf` như `v3` (cache prefix, 6000 output token).
+
 ## Cấu hình `run`
 
 Sao chép `.env.example` thành `llm-worker/.env`, rồi điền tag model đã chuẩn bị

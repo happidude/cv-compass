@@ -466,7 +466,7 @@ def create_provider(
                 else default_max_output_tokens
                 if default_max_output_tokens is not None
                 else 6000
-                if config.extraction == 'v3'
+                if config.extraction in ('v3', 'tf')
                 else 4000
             ),
         )

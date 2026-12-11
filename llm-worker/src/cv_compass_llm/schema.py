@@ -88,6 +88,45 @@ class Extended:
 
 
 @dataclass(frozen=True)
+class TemplateValue:
+    value: str
+    evidence: Evidence
+
+
+@dataclass(frozen=True)
+class Reference:
+    # LLM never returns email/phone; the worker assigns them from the span later.
+    name: str | None
+    title: str | None
+    company: str | None
+    relation: str | None
+    span: Evidence
+    evidence: dict[str, Evidence]
+
+
+@dataclass(frozen=True)
+class Achievement:
+    kind: str
+    name: str
+    organization: str | None
+    year: str | None
+    evidence: dict[str, Evidence]
+
+
+@dataclass(frozen=True)
+class Template:
+    objective: tuple[Evidence, ...] | None
+    hometown: TemplateValue | None
+    references: tuple[Reference, ...]
+    # Quote span of every locatable reference, taken before any value filtering or truncation.
+    reference_spans: tuple[Evidence, ...]
+    references_on_request: Evidence | None
+    achievements: tuple[Achievement, ...]
+    salary_current: TemplateValue | None
+    salary_expected: TemplateValue | None
+
+
+@dataclass(frozen=True)
 class ExtractionResult:
     fields: tuple[FieldValue, ...]
     experiences: tuple[Experience, ...]
@@ -95,12 +134,15 @@ class ExtractionResult:
     prompt_version: str
     provider_name: str
     extended: Extended | None = None
+    template: Template | None = None
 
     def to_dict(self) -> dict:
         """Return extraction records as a JSON-serializable structure."""
         result = asdict(self)
         if self.extended is None:
             del result['extended']
+        if self.template is None:
+            del result['template']
         return result
 
 
@@ -240,6 +282,43 @@ def whole_schema_v3(whole_personal: bool) -> dict:
             'items': object_schema({key: {'type': 'string'} for key in keys}),
         }
         schema['required'].append(name)
+    return schema
+
+
+def whole_schema_tf(whole_personal: bool) -> dict:
+    """Extend a private v3 copy with template keys; v2/v3 schemas stay untouched."""
+    schema = whole_schema_v3(whole_personal)
+    text = {'type': 'string'}
+    quoted = object_schema({'value': text, 'quote': text})
+    schema['properties'].update(
+        {
+            'objective': {
+                'type': 'array',
+                'items': object_schema({'quoteStart': text, 'quoteEnd': text}),
+            },
+            'hometown': deepcopy(quoted),
+            'references': {
+                'type': 'array',
+                'items': object_schema(
+                    {key: text for key in ('name', 'title', 'company', 'relation', 'quote')}
+                ),
+            },
+            'referencesOnRequest': object_schema({'quote': text}),
+            'achievements': {
+                'type': 'array',
+                'items': object_schema(
+                    {
+                        'kind': {'type': 'string', 'enum': ['ACHIEVEMENT', 'TRAINING']},
+                        **{key: text for key in ('name', 'organization', 'year', 'quote')},
+                    }
+                ),
+            },
+            'salary': object_schema({'current': deepcopy(quoted), 'expected': deepcopy(quoted)}),
+        }
+    )
+    schema['required'].extend(
+        ['objective', 'hometown', 'references', 'referencesOnRequest', 'achievements', 'salary']
+    )
     return schema
 
 

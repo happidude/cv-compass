@@ -10,6 +10,7 @@ from .schema import (
     LINES_PERSONAL_SCHEMA,
     PERSONAL_SCHEMA,
     WHOLE_SCHEMA,
+    whole_schema_tf,
     whole_schema_v3,
 )
 
@@ -233,6 +234,50 @@ EXTENDED_INSTRUCTIONS_V3 = (
     '"Bachelor of Lantern Engineering" -> degree="Bachelor", major="Lantern Engineering".\n'
 )
 
+TEMPLATE_INSTRUCTIONS_TF = (
+    'Template fields (trường theo mẫu CV): the rules below apply to the new objective, '
+    'hometown, references, referencesOnRequest, achievements and salary keys. Every '
+    'value must be a verbatim contiguous substring of its quote, with the exact spelling, '
+    'accents and letter case from the CV; never paraphrase, translate, normalize or infer. '
+    'Use an empty string "" for a missing string field and [] for a missing list.\n'
+    'Summary (tóm tắt): only paragraphs under Summary, Profile, Tóm tắt or Giới thiệu bản '
+    'thân. A career-objective section is NOT a summary.\n'
+    'Objective (mục tiêu nghề nghiệp): list EVERY paragraph under Objective, Career '
+    'Objective, Mục tiêu nghề nghiệp or Định hướng nghề nghiệp in reading order as '
+    '{quoteStart, quoteEnd}: copy about 5-12 words from its beginning and end, excluding '
+    'the heading. A paragraph may continue onto the next page. Use [] when absent, at '
+    'most 8 paragraphs and 6000 source characters in total.\n'
+    'Hometown (quê quán): only a value labelled Quê quán, Nguyên quán, Quê, Hometown, '
+    'Native place, Nơi sinh or Place of birth. Copy the value after the label verbatim '
+    'into value, and the labelled text into quote. Never derive it from the current '
+    'address or any other field. Use "" when no such label exists.\n'
+    'References (người tham chiếu): list only specific people named under a section '
+    'labelled References, Người tham chiếu or Người giới thiệu. Each item has name, title, '
+    'company and relation, and a quote that covers that person entry. relation is the '
+    'explicit relationship written in the CV (for example the text in parentheses); never '
+    'infer it from a job title, otherwise "". Do not return email addresses or phone '
+    'numbers as fields. When the section has no specific person, such as "References '
+    'available upon request", return references: [] and put that sentence in '
+    'referencesOnRequest.quote; otherwise referencesOnRequest.quote is "".\n'
+    'Achievements (thành tích, đào tạo): kind ACHIEVEMENT for entries under Thành tích, '
+    'Giải thưởng, Awards or Honors; kind TRAINING for entries under Đào tạo, Khóa học, '
+    'Training or Courses. name is the entry title, organization the issuing or training '
+    'organization, and year only when a 4-digit year is explicitly written in the quote, '
+    'otherwise "".\n'
+    'Salary (mức lương): fill current or expected only when the CV explicitly states a '
+    'current or desired salary. Copy the amount text verbatim into value; never convert '
+    'currency, period or range. Use "" for both value and quote otherwise.\n'
+    'All examples below are fictional; never copy their names or values into output '
+    'unless they actually occur in the CV. '
+    '"Quê quán: Xã Hư Cấu, tỉnh Giả Lập" -> hometown value "Xã Hư Cấu, tỉnh Giả Lập". '
+    '"Trần Văn Mẫu - Trưởng phòng, Công ty Giả Lập (Quản lý trực tiếp) ĐT: 0900 000 000" '
+    '-> name="Trần Văn Mẫu", title="Trưởng phòng", company="Công ty Giả Lập", '
+    'relation="Quản lý trực tiếp"; the phone is not returned. '
+    '"Thu nhập mong muốn: 15-18 triệu/tháng (net)" -> expected value "15-18 triệu/tháng '
+    '(net)". "Giải thưởng - Nhân viên xuất sắc 2022, Công ty Giả Lập" -> kind ACHIEVEMENT, '
+    'year "2022".\n'
+)
+
 
 def prompt_version(mode: str, config: LlmConfig | None = None) -> str:
     """Identify prompt/schema changes only, independently of runtime options."""
@@ -253,6 +298,8 @@ def prompt_version(mode: str, config: LlmConfig | None = None) -> str:
         version += '-r4'
     if config is not None and config.extraction == 'v3':
         version += '-x3.1'
+    if config is not None and config.extraction == 'tf':
+        version += '-x4'
     return version
 
 
@@ -470,6 +517,8 @@ def build_whole_prompt(
     schema = WHOLE_SCHEMA if whole_personal else EXPERIENCE_SCHEMA
     if extraction == 'v3':
         schema = whole_schema_v3(whole_personal)
+    if extraction == 'tf':
+        schema = whole_schema_tf(whole_personal)
     prompt = build_prompt(
         text, schema, schema_text=schema_text, name_style=name_style, prompt_rules=prompt_rules
     )
@@ -490,7 +539,18 @@ def build_whole_prompt(
         ):
             instructions = _replace_required(instructions, old, new)
         prompt = instructions + BEGIN + data
-    if extraction == 'v3':
+    if extraction in ('v3', 'tf'):
         instructions, data = prompt.split(BEGIN, 1)
-        prompt = instructions + EXTENDED_INSTRUCTIONS_V3 + BEGIN + data
+        if extraction == 'tf':
+            # Gender is a template field for display; the old rule is dropped for TF only.
+            if whole_personal:  # otherwise the shared block above already removed it
+                instructions = _replace_required(
+                    instructions,
+                    'MALE/FEMALE/OTHER; it is display-only, never for filtering or ranking. ',
+                    'MALE/FEMALE/OTHER. ',
+                )
+            instructions += EXTENDED_INSTRUCTIONS_V3 + TEMPLATE_INSTRUCTIONS_TF
+        else:
+            instructions += EXTENDED_INSTRUCTIONS_V3
+        prompt = instructions + BEGIN + data
     return prefix + prompt

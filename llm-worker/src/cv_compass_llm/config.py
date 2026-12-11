@@ -320,9 +320,9 @@ def load_config(
     if prompt_rules not in ('v1', 'v3', 'v4'):
         raise ValueError('INVALID_PROMPT_RULES')
     extraction = value('extraction', 'v2')
-    if extraction not in ('v2', 'v3'):
+    if extraction not in ('v2', 'v3', 'tf'):
         raise ValueError('INVALID_EXTRACTION')
-    if extraction == 'v3':
+    if extraction in ('v3', 'tf'):
         if prompt_rules != 'v4':
             raise ValueError('EXTRACTION_V3_REQUIRES_RULES_V4')
         if mode != 'whole' or evidence != 'quote' or name_style != 'clean':
@@ -521,6 +521,7 @@ def load_pull_config(
         )
 
     extraction = value('extraction', 'v2')
+    # 'tf' needs the engine 3.0 body, which arrives with slice 09.
     if extraction not in ('v2', 'v3'):
         raise PullConfigError(ENV_KEYS['extraction'], 'INVALID_EXTRACTION')
     allow_api = value('allow_api', 'false').lower()

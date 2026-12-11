@@ -61,7 +61,7 @@ class AnthropicProvider(_ApiProvider):
         _reduce_schema(sent_schema)
         content = prompt
         config = self.extraction_config
-        if config is not None and config.extraction == 'v3':
+        if config is not None and config.extraction in ('v3', 'tf'):
             parts = split_static_prefix(prompt)
             if parts is not None:
                 static, data = parts
