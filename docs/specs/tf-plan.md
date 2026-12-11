@@ -79,7 +79,7 @@ Objective/quê quán nằm trong `PROFILES.BASIC` (`objective`, `hometown` = ngu
 Evidence link annotation: `{"url": {"extractionId","page","source":"ANNOTATION","index","text"}}`; nguồn text như V18.
 
 **V22 `search_province_names`** (slice 12): `CATALOG.PROVINCE_NAMES (NAME_FOLDED PK, NAME, STATUS IN (CURRENT, FORMER),
-CURRENT_CODE FK PROVINCES NULL)` seed 64 tên (34 CURRENT = tên trùng 34 tỉnh hiện hành, 30 FORMER); test Java ↔ DB.
+CURRENT_CODE FK PROVINCES NULL)` seed 63 tên (34 CURRENT = tên trùng 34 tỉnh hiện hành, 29 FORMER); test Java ↔ DB.
 `SEARCH.CANDIDATE_INDEX` thêm `LOCATION_PROVINCE_KEY`, `HOMETOWN_PROVINCE_KEY` (FK PROVINCE_NAMES) + index.
 
 **V23 `search_about_text`** (slice 13): `CANDIDATE_INDEX.ABOUT_FOLDED text` (fold(summary + "\n" + objective)) + gin trgm.
@@ -195,7 +195,7 @@ bỏ port mặc định và `#fragment`, bỏ `/` cuối; giữ path/query (IDN 
 
 ### 4.4 Tỉnh
 `Provinces.canonical(raw)` sẵn có cho địa chỉ hiện tại và quê quán ⇒ tên như CV ghi (cũ hoặc mới), không gộp.
-Dropdown = `PROVINCE_NAMES` (34 hiện hành + 30 tỉnh cũ đã sáp nhập, tên trùng hiện 1 lần; "Thừa Thiên Huế"/"Huế": OQ 7).
+Dropdown = `PROVINCE_NAMES` (34 hiện hành + 29 tỉnh cũ đã sáp nhập, tổng 63 tên, tên trùng hiện 1 lần; "Thừa Thiên Huế"/"Huế": OQ 7).
 Khớp đúng khóa tên (chọn "Hồ Chí Minh" không gồm "Bình Dương"). Dữ liệu cũ: rebuild tính lại từ nguyên văn
 (`metadata.fields.location.raw`, fallback `BASIC.location`; quê quán từ `BASIC.hometown`) — không gọi LLM.
 

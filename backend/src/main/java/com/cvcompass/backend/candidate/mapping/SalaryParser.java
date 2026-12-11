@@ -30,7 +30,7 @@ public final class SalaryParser {
     private static final String AMBIGUOUS = "?";
     // After a "+" that closes a number or unit: nothing, or only a "/period".
     private static final Pattern PLUS_TAIL = Pattern.compile("\\s*(?:/\\s*\\p{L}+\\s*)?");
-    private static final Pattern TOKEN = Pattern.compile("\\d+(?:[.,]\\d+)*|[a-z]+|-");
+    private static final Pattern TOKEN = Pattern.compile("\\d+(?:[.,]\\d+)*|[a-z]+|-|/");
     private static final Pattern NUMBER = Pattern.compile("\\d.*");
 
     private static final Map<String, BigDecimal> UNITS =
@@ -113,7 +113,7 @@ public final class SalaryParser {
 
         String currency = currency(tokens, units);
         boolean explicitOrImplied = currency != null;
-        String period = single(tokens, PERIOD_WORDS);
+        String period = period(tokens);
         String taxBasis = taxBasis(tokens);
         boolean taxConflict = has(tokens, "gross") && isNet(tokens);
 
@@ -131,6 +131,7 @@ public final class SalaryParser {
             }
             if (!explicitOrImplied || period == null) complete = false;
         }
+        if (detachedFrom(tokens)) complete = false;
         // A "+" inside the text adds something unknown (bonus, allowance, phone prefix).
         if (taxConflict || tokens.contains("plusmark")) complete = false;
         // Only the part before an inner "+" is certain; the upper bound is unknown.
@@ -201,6 +202,51 @@ public final class SalaryParser {
         return found.size() == 1 ? found.iterator().next() : null;
     }
 
+    /** "nam" is a year only as a period marker ("/nam", "moi nam", "15tr nam"), never in place names. */
+    private static String period(List<String> tokens) {
+        Set<String> found = new LinkedHashSet<>();
+        for (int i = 0; i < tokens.size(); i++) {
+            String t = tokens.get(i);
+            String v = PERIOD_WORDS.get(t);
+            if (v == null) continue;
+            if (t.equals("nam") && !yearMarker(tokens, i)) continue;
+            found.add(v);
+        }
+        return found.size() == 1 ? found.iterator().next() : null;
+    }
+
+    private static boolean yearMarker(List<String> tokens, int i) {
+        if (i == 0) return false;
+        String prev = tokens.get(i - 1);
+        return prev.equals("/")
+                || prev.equals("moi")
+                || prev.equals("per")
+                || prev.equals("mot")
+                || prev.equals("1")
+                || NUMBER.matcher(prev).matches()
+                || UNITS.containsKey(prev)
+                || CURRENCY_WORDS.containsKey(prev);
+    }
+
+    /** "tu muc 15tr": "from" separated from the number by one filler word; only a floor, not exact. */
+    private static boolean detachedFrom(List<String> tokens) {
+        for (int i = 0; i + 2 < tokens.size(); i++) {
+            if (tokens.get(i).equals("tu")
+                    && (tokens.get(i + 1).equals("muc") || tokens.get(i + 1).equals("khoang"))
+                    && NUMBER.matcher(tokens.get(i + 2)).matches()) return true;
+        }
+        return false;
+    }
+
+    /** "tu" means "from" only right before a number. */
+    private static boolean startsRange(List<String> tokens) {
+        for (int i = 0; i + 1 < tokens.size(); i++) {
+            if (tokens.get(i).equals("tu") && NUMBER.matcher(tokens.get(i + 1)).matches())
+                return true;
+        }
+        return false;
+    }
+
     private static String currency(List<String> tokens, Set<String> units) {
         Set<String> found = new LinkedHashSet<>();
         for (String t : tokens) {
@@ -269,7 +315,7 @@ public final class SalaryParser {
         }
         boolean atLeast =
                 has(tokens, "tren")
-                        || has(tokens, "tu")
+                        || startsRange(tokens)
                         || has(tokens, "toi", "thieu")
                         || has(tokens, "from")
                         || has(tokens, "at", "least")
@@ -281,7 +327,8 @@ public final class SalaryParser {
                         || has(tokens, "upto")
                         || has(tokens, "den");
         if (atLeast && atMost) return null;
-        if (atLeast) return new BigDecimal[] {values[0], null};
+        // A detached "tu" ("tu muc 15tr") still says "from", so no ceiling is invented.
+        if (atLeast || detachedFrom(tokens)) return new BigDecimal[] {values[0], null};
         if (atMost) return new BigDecimal[] {null, values[0]};
         return new BigDecimal[] {values[0], values[0]};
     }

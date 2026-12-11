@@ -128,7 +128,13 @@ public final class ExtendedItems {
                                 RelationCodes.code(relation),
                                 email,
                                 phone));
-                key = ExtendedKeys.reference(Fold.fold(name), Fold.fold(title), Fold.fold(company));
+                key =
+                        ExtendedKeys.reference(
+                                Fold.fold(name),
+                                Fold.fold(title),
+                                Fold.fold(company),
+                                email,
+                                phone);
             }
             case ACHIEVEMENTS -> {
                 var kind = text(node, "kind");

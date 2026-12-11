@@ -115,7 +115,9 @@ public class ExtendedEditService {
                 ExtendedKeys.reference(
                         (String) clean.values().get(1),
                         (String) clean.values().get(3),
-                        (String) clean.values().get(5));
+                        (String) clean.values().get(5),
+                        (String) clean.values().get(8),
+                        (String) clean.values().get(9));
         var rows = keys.rows(ExtendedSection.REFERENCES, id);
         Long scope = null;
         for (var r : rows) if (itemId != null && r.id() == itemId) scope = r.documentId();

@@ -72,6 +72,18 @@ Khởi động lại backend để kích hoạt config; remap chốt `CONFIG_ID`
 - Bench: không giảm chỉ số hiện có (ví dụ vị trí 0,93/0,96); giảm thì dừng, không bật engine 3.0.
   Bước dừng: nếu bench giảm, dừng ở đây (chưa remap/bật engine 3.0 trên production) và theo mục 6.
 - Rủi ro đo trong bench: số liên hệ nằm sau tiêu đề References; trùng giữa training và certificates.
+- Liên hệ ứng viên bị gán cho người tham chiếu: số hồ sơ có email/phone của ứng viên trùng email/phone của một
+  người tham chiếu (mục tiêu 0). SQL chỉ đọc, chỉ in số đếm, không in giá trị:
+
+  ```sql
+  SELECT count(DISTINCT p."CANDIDATE_ID") FROM "CANDIDATE"."PROFILES" p
+  JOIN "CANDIDATE"."REFERENCES" r ON r."CANDIDATE_ID" = p."CANDIDATE_ID" AND NOT r."DELETED"
+  WHERE lower(btrim(p."EMAIL")) = lower(btrim(r."EMAIL"))
+     OR regexp_replace(p."PHONE", '[^0-9]', '', 'g') <> ''
+        AND regexp_replace(p."PHONE", '[^0-9]', '', 'g') = regexp_replace(r."PHONE", '[^0-9]', '', 'g');
+  ```
+
+  Giới hạn: phone so theo chuỗi chữ số, chưa quy đổi +84/0 nên số thực tế có thể cao hơn.
 
 ## 6. Rollback
 
