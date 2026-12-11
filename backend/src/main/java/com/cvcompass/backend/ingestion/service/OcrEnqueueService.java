@@ -7,6 +7,7 @@ import static org.slf4j.event.Level.INFO;
 
 import com.cvcompass.backend.ingestion.config.OcrIntegrationProperties;
 import com.cvcompass.backend.ingestion.config.OcrJobProperties;
+import com.cvcompass.backend.ingestion.dto.OcrAdmission;
 import com.cvcompass.backend.ingestion.entity.CvDocument;
 import com.cvcompass.backend.ingestion.entity.CvProcessingJob;
 import com.cvcompass.backend.ingestion.enums.JobStatus;
@@ -15,6 +16,7 @@ import com.cvcompass.backend.ingestion.repository.OcrStateRepository;
 import com.cvcompass.backend.web.OperationalLog;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -63,13 +65,23 @@ public class OcrEnqueueService {
             notEnqueued(document, "NOT_ADMITTED");
             return;
         }
-        var enrolled = decision.get();
+        create(document, decision.get(), 1);
+    }
+
+    /** Admin rerun: same snapshot as the first enqueue, newer generation, no document change. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<CvProcessingJob> enqueueRerun(CvDocument document, int generation) {
+        if (!integration.isEnabled()) return Optional.empty();
+        return admission.admit(document).map(enrolled -> create(document, enrolled, generation));
+    }
+
+    private CvProcessingJob create(CvDocument document, OcrAdmission enrolled, int generation) {
         var profile = integration.getProfiles().get(enrolled.profileRevision());
         var job = new CvProcessingJob();
         job.setDocument(document);
         job.setStatus(JobStatus.PENDING);
         job.setProfileRevision(enrolled.profileRevision());
-        job.setGeneration(1);
+        job.setGeneration(generation);
         job.setMaxAttempts(jobs.getMaxAttempts());
         job.setAttemptsStarted(0);
         job.setNextAttemptAt(state.wallClock());
@@ -105,6 +117,7 @@ public class OcrEnqueueService {
         eventContext.put("jobId", job.getId());
         eventContext.put("status", "PENDING");
         OperationalLog.committed(INFO, OCR_ENQUEUED, null, eventContext);
+        return job;
     }
 
     private void notEnqueued(CvDocument document, String reason) {

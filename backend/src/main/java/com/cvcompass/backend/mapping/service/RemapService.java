@@ -71,7 +71,14 @@ public class RemapService {
                     "ROLE_CONTEXT_UNCLASSIFIED",
                     "EMPLOYER_PERIOD_NOT_ASSIGNED",
                     "MONTH_ABBREVIATION_NONSTANDARD",
-                    "TWO_DIGIT_YEAR_ASSUMED");
+                    "TWO_DIGIT_YEAR_ASSUMED",
+                    "CONTACT_IN_REFERENCE",
+                    "SALARY_UNPARSED",
+                    "LINK_INVALID",
+                    "LINKS_TRUNCATED",
+                    "TEMPLATE_EVIDENCE_INVALID",
+                    "TEMPLATE_VALUE_INVALID",
+                    "TEMPLATE_TRUNCATED");
     private final RemapRepository runs;
     private final MappingRepository jobs;
     private final OcrExtractionReader inputs;

@@ -1,0 +1,86 @@
+package com.cvcompass.backend.ingestion.service;
+
+import com.cvcompass.backend.ingestion.dto.OcrBatchRerun;
+import com.cvcompass.backend.ingestion.dto.OcrRerun;
+import com.cvcompass.backend.ingestion.exception.BatchNotFoundException;
+import com.cvcompass.backend.ingestion.exception.DocumentNotFoundException;
+import com.cvcompass.backend.ingestion.exception.OcrRerunException;
+import com.cvcompass.backend.ingestion.repository.CvDocumentRepository;
+import com.cvcompass.backend.ingestion.repository.CvImportBatchRepository;
+import com.cvcompass.backend.ingestion.repository.CvProcessingJobRepository;
+import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Queues a new OCR generation; never touches existing PDFs, jobs, attempts or extractions. */
+@Service
+public class OcrRerunService {
+    public static final int MAX_BATCH_DOCUMENTS = 1000;
+
+    private final CvDocumentRepository documents;
+    private final CvImportBatchRepository batches;
+    private final CvProcessingJobRepository jobs;
+    private final OcrEnqueueService enqueue;
+    private final TransactionTemplate transaction;
+
+    public OcrRerunService(
+            CvDocumentRepository documents,
+            CvImportBatchRepository batches,
+            CvProcessingJobRepository jobs,
+            OcrEnqueueService enqueue,
+            PlatformTransactionManager transactions) {
+        this.documents = documents;
+        this.batches = batches;
+        this.jobs = jobs;
+        this.enqueue = enqueue;
+        this.transaction = new TransactionTemplate(transactions);
+    }
+
+    public OcrRerun rerun(long documentId) {
+        Attempt attempt = attempt(documentId);
+        if (attempt.job().isPresent()) return attempt.job().get();
+        throw new OcrRerunException(409, attempt.active() ? "OCR_JOB_ACTIVE" : "OCR_NOT_ADMITTED");
+    }
+
+    public OcrBatchRerun rerunBatch(long batchId) {
+        if (!batches.existsById(batchId)) throw new BatchNotFoundException();
+        var ids = documents.idsByBatch(batchId, PageRequest.of(0, MAX_BATCH_DOCUMENTS + 1));
+        if (ids.size() > MAX_BATCH_DOCUMENTS) throw new OcrRerunException(400, "BATCH_TOO_LARGE");
+        int queued = 0, active = 0, notAdmitted = 0;
+        for (long id : ids) {
+            Attempt attempt;
+            try {
+                attempt = attempt(id);
+            } catch (DocumentNotFoundException deleted) {
+                continue;
+            }
+            if (attempt.job().isPresent()) queued++;
+            else if (attempt.active()) active++;
+            else notAdmitted++;
+        }
+        return new OcrBatchRerun(ids.size(), queued, active, notAdmitted);
+    }
+
+    private record Attempt(Optional<OcrRerun> job, boolean active) {}
+
+    /** One transaction per document so one conflict never rolls back the others. */
+    private Attempt attempt(long documentId) {
+        try {
+            return transaction.execute(status -> locked(documentId));
+        } catch (DataIntegrityViolationException raced) {
+            // UQ_OCR_ACTIVE_DOCUMENT is the last guard when another writer queued first.
+            return new Attempt(Optional.empty(), true);
+        }
+    }
+
+    private Attempt locked(long documentId) {
+        var document = documents.lockById(documentId).orElseThrow(DocumentNotFoundException::new);
+        if (jobs.hasActive(documentId)) return new Attempt(Optional.empty(), true);
+        int generation = jobs.maxGeneration(documentId) + 1;
+        var job = enqueue.enqueueRerun(document, generation);
+        return new Attempt(job.map(created -> new OcrRerun(created.getId(), generation)), false);
+    }
+}
