@@ -510,9 +510,9 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
             // The index row of one candidate was deleted above, so it has no hometown key.
             var keys =
                     jdbc.queryForList(
-                                    "SELECT \"HOMETOWN_PROVINCE_KEY\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
-                                    String.class,
-                                    row.path("id").asLong())
+                            "SELECT \"HOMETOWN_PROVINCE_KEY\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                            String.class,
+                            row.path("id").asLong());
             String hometown = keys.isEmpty() ? null : keys.getFirst();
             assertThat(row.path("score").asDouble())
                     .isEqualTo("binh duong".equals(hometown) ? 0.05 : 0.0);
