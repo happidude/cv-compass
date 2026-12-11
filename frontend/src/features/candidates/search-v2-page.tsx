@@ -601,6 +601,16 @@ export function SearchV2Page() {
                 )}
                 {error instanceof RequestError &&
                   error.status === 400 &&
+                  error.fields.includes("cursor") && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => save({ ...state, cursors: [null] })}
+                    >
+                      Tải lại từ đầu
+                    </Button>
+                  )}
+                {error instanceof RequestError &&
+                  error.status === 400 &&
                   error.fields.map((field) => (
                     <p key={field} className="field-row__issue">
                       {searchFieldError(field)}

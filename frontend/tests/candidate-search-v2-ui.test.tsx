@@ -10,8 +10,9 @@ import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { SearchPage } from "../src/features/candidates/search-page";
-import { SearchV2Results } from "../src/features/candidates/search-v2-results";
 import { highlightParts } from "../src/features/candidates/search-v2-snippet";
+import { SearchV2Results } from "../src/features/candidates/search-v2-results";
+
 import {
   v2OptionsSchema,
   v2SearchSchema,
@@ -160,4 +161,117 @@ it("groups provinces, finds BRVT by alias and sends the code", async () => {
       filters: { provinces: ["ba ria - vung tau"] },
     }),
   );
+});
+function mountPage() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const router = createMemoryRouter(
+    [{ path: "/search", element: <SearchPage /> }],
+    { initialEntries: ["/search"] },
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+}
+it("parses backend-shaped about and reference evidence", () => {
+  const match = (kind: string, field: string) => ({
+    criterion: "FREE_TEXT",
+    kind,
+    score: 0.8,
+    value: "đoạn minh họa",
+    evidence: { ...evidence, field },
+  });
+  const rows = page([
+    {
+      ...base,
+      province: { code: null, name: null, source: "LOCATION" },
+      matches: [
+        match("SUMMARY", "SUMMARY"),
+        match("OBJECTIVE", "OBJECTIVE"),
+        match("REFERENCE", "REFERENCE_TITLE"),
+      ],
+    },
+  ]);
+  expect(rows[0].matches).toHaveLength(3);
+});
+it("highlights accent-insensitively and ignores one-letter words", () => {
+  const parts = highlightParts("Làm kế toán tổng hợp", ["ke toan", "a"]);
+  expect(parts.filter((p) => p.hit).map((p) => p.text)).toEqual(["kế", "toán"]);
+  expect(parts.map((p) => p.text).join("")).toBe("Làm kế toán tổng hợp");
+});
+it("closes the province panel with Escape and returns focus", async () => {
+  server.use(
+    http.get("/api/candidates/search/v2/options", () =>
+      HttpResponse.json(filterOptions),
+    ),
+  );
+  const user = mountPage();
+  const toggle = await screen.findByRole("button", {
+    name: "Chọn tỉnh/TP (0)",
+  });
+  await user.click(toggle);
+  await user.click(screen.getByLabelText("Tìm tỉnh/TP"));
+  await user.keyboard("{Escape}");
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(toggle).toHaveFocus();
+  expect(
+    document.getElementById(toggle.getAttribute("aria-controls")!),
+  ).toBeTruthy();
+});
+it("keeps a selected province after the search hides it", async () => {
+  const requests: Record<string, unknown>[] = [];
+  server.use(
+    http.get("/api/candidates/search/v2/options", () =>
+      HttpResponse.json(filterOptions),
+    ),
+    http.post("/api/candidates/search/v2", async ({ request }) => {
+      requests.push((await request.json()) as Record<string, unknown>);
+      return HttpResponse.json(searchV2Page);
+    }),
+  );
+  const user = mountPage();
+  await user.click(await screen.findByRole("button", { name: /Chọn tỉnh/ }));
+  await user.click(screen.getByLabelText("Hà Nội"));
+  await user.type(screen.getByLabelText("Tìm tỉnh/TP"), "BRVT");
+  expect(screen.getByText(/Đã chọn: Hà Nội/)).toBeVisible();
+  await user.click(screen.getByLabelText("Bà Rịa - Vũng Tàu"));
+  await waitFor(() =>
+    expect(requests.at(-1)).toMatchObject({
+      filters: { provinces: ["ha noi", "ba ria - vung tau"] },
+    }),
+  );
+});
+it("offers a restart when the cursor is rejected", async () => {
+  const requests: Record<string, unknown>[] = [];
+  server.use(
+    http.post("/api/candidates/search/v2", async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      requests.push(body);
+      return body.cursor
+        ? HttpResponse.json(
+            {
+              code: "VALIDATION_ERROR",
+              message: "Invalid cursor",
+              correlationId: null,
+              details: [{ field: "cursor", message: "Invalid cursor" }],
+            },
+            { status: 400 },
+          )
+        : HttpResponse.json(searchV2Page);
+    }),
+  );
+  const user = mountPage();
+  await user.click(await screen.findByLabelText("Nam", { exact: true }));
+  await user.click(await screen.findByRole("button", { name: "Xem thêm" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Tải lại từ đầu" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Tải lại từ đầu" })).toBeNull(),
+  );
+  await screen.findByRole("link", { name: "Hồ sơ tổng hợp minh họa" });
 });

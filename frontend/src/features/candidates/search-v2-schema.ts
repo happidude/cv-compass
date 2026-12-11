@@ -140,6 +140,8 @@ export const v2SearchSchema = z.object({
               "PRODUCT_NAME",
               "PRODUCT_DOMAIN",
               "COMPANY_INDUSTRY",
+              "SUMMARY",
+              "OBJECTIVE",
               "ABOUT",
               "REFERENCE_TITLE",
             ]),
@@ -160,7 +162,7 @@ export const v2SearchSchema = z.object({
       province: z
         .object({
           code: z.string().nullish(),
-          name: z.string(),
+          name: z.string().nullable(),
           source: z.enum(["LOCATION", "HOMETOWN"]),
         })
         .nullable(),

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button, Empty } from "../../shared/ui";
 import type { SearchV2Options } from "./search-v2-schema";
 
@@ -41,6 +41,11 @@ export function ProvinceSelect({
   const id = useId();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    toggleRef.current?.focus();
+  };
   const found = matchingProvinces(options, text);
   const selected = options.provinces.filter((p) => value.includes(p.code));
   return (
@@ -50,20 +55,22 @@ export function ProvinceSelect({
         type="button"
         variant="secondary"
         size="sm"
+        ref={toggleRef}
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         onClick={() => setOpen(!open)}
         onKeyDown={(event) => {
-          if (event.key === "Escape") setOpen(false);
+          if (event.key === "Escape") close();
         }}
       >
         Chọn tỉnh/TP ({value.length})
       </Button>
-      {open && (
+      {
         <div
           id={`${id}-panel`}
+          hidden={!open}
           onKeyDown={(event) => {
-            if (event.key === "Escape") setOpen(false);
+            if (event.key === "Escape") close();
           }}
         >
           <label className="field">
@@ -105,7 +112,7 @@ export function ProvinceSelect({
             {!found.length && <Empty inline>Không có tỉnh/TP phù hợp.</Empty>}
           </div>
         </div>
-      )}
+      }
       {!!selected.length && (
         <p className="muted">
           Đã chọn: {selected.map((p) => p.name).join(", ")}

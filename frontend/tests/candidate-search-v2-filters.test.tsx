@@ -169,6 +169,11 @@ it("groups loaded rows, shows reasons, missing fields and AI, loads more and car
     expect(screen.getByText(text)).toBeVisible();
   expect(
     within(screen.getByRole("region", { name: "Khớp đúng" })).getByText(
+      /Thành phố Hồ Chí Minh/,
+    ),
+  ).toBeVisible();
+  expect(
+    within(screen.getByRole("region", { name: "Khớp đúng" })).getByText(
       /Vị trí tốt nhất:/,
     ),
   ).toHaveTextContent(

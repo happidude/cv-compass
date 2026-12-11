@@ -1046,7 +1046,7 @@
 }
 .search-v2__province-group h4 {
   margin: var(--sp-2) 0;
-  font-size: var(--text-sm, 0.875rem);
+  font-size: var(--fs-md);
   color: var(--c-ink-2);
 }
 .search-v2__snippet {

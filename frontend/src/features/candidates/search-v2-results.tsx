@@ -104,7 +104,7 @@ export function SearchV2Results({
                   </p>
                   {row.province && (
                     <p>
-                      {row.province.name}
+                      {row.province.name ?? row.province.code}
                       {" · "}
                       <span className="muted">
                         {provinceSource[row.province.source]}
