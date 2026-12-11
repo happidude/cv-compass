@@ -8,6 +8,7 @@ import com.cvcompass.backend.candidate.dto.ExtendedStoredRow;
 import com.cvcompass.backend.candidate.dto.Proposal;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.mapping.ExtendedItems;
+import com.cvcompass.backend.candidate.mapping.TemplateItems;
 import com.cvcompass.backend.candidate.repository.ExtendedWriteRepository;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
 import java.util.ArrayList;
@@ -32,7 +33,17 @@ public class ExtendedPublication {
                     ExtendedSection.SKILLS,
                     ExtendedSection.EDUCATION,
                     ExtendedSection.LANGUAGES,
-                    ExtendedSection.CERTIFICATES);
+                    ExtendedSection.CERTIFICATES,
+                    ExtendedSection.REFERENCES,
+                    ExtendedSection.ACHIEVEMENTS,
+                    ExtendedSection.SALARIES,
+                    ExtendedSection.LINKS);
+    private static final List<ExtendedSection> TEMPLATE =
+            List.of(
+                    ExtendedSection.REFERENCES,
+                    ExtendedSection.ACHIEVEMENTS,
+                    ExtendedSection.SALARIES,
+                    ExtendedSection.LINKS);
     private static final ExtendedPlan NONE = new ExtendedPlan(List.of(), 0);
     private final ExtendedWriteRepository repository;
     private final ObjectMapper json;
@@ -56,6 +67,8 @@ public class ExtendedPublication {
         var sections = new ArrayList<SectionPlan>();
         int suppressed = 0;
         for (var section : KEYED) {
+            // Template sections exist only in envelope 5; an older body must not supersede them.
+            if (TEMPLATE.contains(section) && !extended.has(section.body)) continue;
             var items = ExtendedItems.parse(section, extended.path(section.body));
             var rows = repository.rows(section, candidateId);
             var tombstones = keys(rows, ExtendedStoredRow::hrDeleted);
@@ -133,6 +146,17 @@ public class ExtendedPublication {
                                 "UNVERIFIED",
                                 result.documentId(),
                                 result.id()));
+    }
+
+    /** Envelope 5: the {@code extended} block plus the template list sections as extended ones. */
+    public static JsonNode withTemplate(JsonNode extended, JsonNode template) {
+        if (!template.isObject()) return extended;
+        var merged =
+                extended != null && extended.isObject()
+                        ? (ObjectNode) extended.deepCopy()
+                        : new ObjectMapper().createObjectNode();
+        merged.setAll(TemplateItems.sections(template));
+        return merged;
     }
 
     public static boolean hasItems(JsonNode extended) {

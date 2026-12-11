@@ -8,6 +8,7 @@ import com.cvcompass.backend.candidate.dto.History;
 import com.cvcompass.backend.candidate.dto.ProfileCore;
 import com.cvcompass.backend.candidate.dto.Proposal;
 import com.cvcompass.backend.candidate.dto.Summary;
+import com.cvcompass.backend.mapping.api.Provinces;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -177,12 +178,41 @@ public class CandidateProfileRepository {
             String origin,
             JsonNode extensions) {
         basic(id, value, fields);
+        // Derived from BASIC.hometown like LOCATION_PROVINCE (the CV's own name, not merged).
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"HOMETOWN_PROVINCE\"=? WHERE \"CANDIDATE_ID\"=?",
+                Provinces.canonical(value.path("hometown").asString(null)),
+                id);
         jdbc.update(
                 "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"BASIC_STATE\"=?,\"BASIC_ORIGIN\"=?,\"EXTENSIONS\"=?::jsonb WHERE \"CANDIDATE_ID\"=?",
                 state,
                 origin,
                 extensions.toString(),
                 id);
+    }
+
+    /** Merges personal-field metadata into EXTENSIONS without touching BASIC. */
+    public void personalExtensions(long id, JsonNode extensions) {
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"EXTENSIONS\"=\"EXTENSIONS\" || ?::jsonb WHERE \"CANDIDATE_ID\"=?",
+                extensions.toString(),
+                id);
+    }
+
+    public boolean referencesOnRequestEnabled(long id) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        "SELECT \"REFERENCES_ON_REQUEST\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                        Boolean.class,
+                        id));
+    }
+
+    /** Sets the "references on request" flag; never lowers it. True when the flag changed. */
+    public boolean referencesOnRequest(long id) {
+        return jdbc.update(
+                        "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"REFERENCES_ON_REQUEST\"=true WHERE \"CANDIDATE_ID\"=? AND NOT \"REFERENCES_ON_REQUEST\"",
+                        id)
+                > 0;
     }
 
     public void confirmBasic(long id) {

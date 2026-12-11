@@ -27,13 +27,15 @@ public class CandidateValidator {
                                 "location",
                                 "summary",
                                 "gender",
-                                "dateOfBirth")
+                                "dateOfBirth",
+                                "objective",
+                                "hometown")
                         .containsAll(value.propertyNames())) invalid();
         for (String field : value.propertyNames())
             if (!value.get(field).isNull()
                     && (!value.get(field).isString()
                             || value.get(field).asString().length()
-                                    > (field.equals("summary")
+                                    > (field.equals("summary") || field.equals("objective")
                                             ? 10000
                                             : field.equals("phone") || field.equals("dateOfBirth")
                                                     ? 50

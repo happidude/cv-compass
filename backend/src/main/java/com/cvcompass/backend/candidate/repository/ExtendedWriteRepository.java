@@ -27,6 +27,10 @@ public class ExtendedWriteRepository {
         String keyColumns =
                 switch (section) {
                     case SKILLS, CERTIFICATES -> "\"NAME_FOLDED\"";
+                    case REFERENCES -> "\"NAME_FOLDED\",\"TITLE_FOLDED\",\"COMPANY_FOLDED\"";
+                    case ACHIEVEMENTS -> "\"KIND\",\"NAME_FOLDED\"";
+                    case SALARIES -> "\"KIND\"";
+                    case LINKS -> "\"URL_NORMALIZED\"";
                     case LANGUAGES -> "\"LANGUAGE_CODE\",\"LANGUAGE_FOLDED\"";
                     case EDUCATION ->
                             "\"SCHOOL_FOLDED\",\"DEGREE_LEVEL\",\"MAJOR_FOLDED\",\"START_DATE\",\"END_DATE\"";
@@ -57,6 +61,15 @@ public class ExtendedWriteRepository {
                                                     rs.getString(8),
                                                     date(rs.getObject(9, LocalDate.class)),
                                                     date(rs.getObject(10, LocalDate.class)));
+                                    case REFERENCES ->
+                                            ExtendedKeys.reference(
+                                                    rs.getString(6),
+                                                    rs.getString(7),
+                                                    rs.getString(8));
+                                    case ACHIEVEMENTS ->
+                                            ExtendedKeys.achievement(
+                                                    rs.getString(6), rs.getString(7));
+                                    case SALARIES, LINKS -> ExtendedKeys.single(rs.getString(6));
                                     default -> ExtendedKeys.name(rs.getString(6));
                                 }),
                 candidateId);

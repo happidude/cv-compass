@@ -28,6 +28,8 @@ public final class SalaryParser {
     // "đô" with its diacritics on raw text, so "độ"/"do" in prose never reads as dollars.
     private static final Pattern DONG_SIGN = Pattern.compile("(?<!\\p{L})[đĐ][ôÔ](?!\\p{L})");
     private static final String AMBIGUOUS = "?";
+    // After a "+" that closes a number or unit: nothing, or only a "/period".
+    private static final Pattern PLUS_TAIL = Pattern.compile("\\s*(?:/\\s*\\p{L}+\\s*)?");
     private static final Pattern TOKEN = Pattern.compile("\\d+(?:[.,]\\d+)*|[a-z]+|-");
     private static final Pattern NUMBER = Pattern.compile("\\d.*");
 
@@ -129,18 +131,20 @@ public final class SalaryParser {
             }
             if (!explicitOrImplied || period == null) complete = false;
         }
-        if (taxConflict) complete = false;
+        // A "+" inside the text adds something unknown (bonus, allowance, phone prefix).
+        if (taxConflict || tokens.contains("plusmark")) complete = false;
+        // Only the part before an inner "+" is certain; the upper bound is unknown.
+        if (tokens.contains("plusmark")) max = null;
         return new ParsedSalary(min, max, currency, period, taxBasis, negotiable, complete);
     }
 
     private static List<String> tokenize(String raw) {
         String s =
                 DONG_SIGN
-                        .matcher(Normalizer.normalize(raw, Normalizer.Form.NFC))
+                        .matcher(lowerBounds(Normalizer.normalize(raw, Normalizer.Form.NFC)))
                         .replaceAll(" usd ")
                         .replace(">=", " atleast ")
                         .replace(">", " atleast ")
-                        .replace("+", " atleast ")
                         .replace("<=", " upto ")
                         .replace("<", " upto ")
                         .replace("≥", " atleast ")
@@ -161,6 +165,24 @@ public final class SalaryParser {
         List<String> tokens = new ArrayList<>();
         while (matcher.find()) tokens.add(matcher.group());
         return tokens;
+    }
+
+    /** Turns a "+" that closes a number or unit and ends the text into the "atleast" word. */
+    private static String lowerBounds(String text) {
+        var out = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c != '+') {
+                out.append(c);
+                continue;
+            }
+            int before = out.length() - 1;
+            while (before >= 0 && Character.isWhitespace(out.charAt(before))) before--;
+            boolean attached = before >= 0 && Character.isLetterOrDigit(out.charAt(before));
+            boolean last = PLUS_TAIL.matcher(text.substring(i + 1)).matches();
+            out.append(attached && last ? " atleast " : " plusmark ");
+        }
+        return out.toString();
     }
 
     private static boolean has(List<String> tokens, String... seq) {

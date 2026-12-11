@@ -368,6 +368,12 @@ class RemapIntegrationTests {
             jdbc.update(
                     "DELETE FROM \"INGESTION\".\"PROCESSING_JOBS\" WHERE \"CV_DOCUMENT_ID\" IN (SELECT \"ID\" FROM \"INGESTION\".\"DOCUMENTS\" WHERE \"BATCH_ID\"=?)",
                     batch);
+            for (String table : List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
+                jdbc.update(
+                        "DELETE FROM \"CANDIDATE\".\""
+                                + table
+                                + "\" WHERE \"DOCUMENT_ID\" IN (SELECT \"ID\" FROM \"INGESTION\".\"DOCUMENTS\" WHERE \"BATCH_ID\"=?)",
+                        batch);
             jdbc.update("DELETE FROM \"INGESTION\".\"DOCUMENTS\" WHERE \"BATCH_ID\"=?", batch);
             jdbc.update("DELETE FROM \"INGESTION\".\"IMPORT_BATCHES\" WHERE \"ID\"=?", batch);
         }

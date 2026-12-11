@@ -57,6 +57,8 @@ class CvBatchIntegrationTests {
     @AfterEach
     void clean() throws Exception {
         jdbc.execute("DELETE FROM \"INGESTION\".\"IMPORT_ITEMS\"");
+        for (String table : java.util.List.of("REFERENCES", "ACHIEVEMENTS", "SALARIES", "LINKS"))
+            jdbc.execute("DELETE FROM \"CANDIDATE\".\"" + table + "\"");
         jdbc.execute("DELETE FROM \"INGESTION\".\"DOCUMENTS\"");
         jdbc.execute("DELETE FROM \"INGESTION\".\"IMPORT_BATCHES\"");
         try (var files = Files.list(DATABASE.storageRoot())) {

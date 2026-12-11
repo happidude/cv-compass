@@ -62,20 +62,47 @@ public class CandidateReviewService {
         if ("PERSONAL_INFO".equals(proposal.kind())) {
             if (target != null) throw new CandidateFailure(400, "VALIDATION_ERROR");
             if (!"REJECT".equals(decision)) {
-                var patch = "EDIT".equals(decision) ? edited : proposal.data().path("patch");
+                boolean edit = "EDIT".equals(decision);
+                var proposed = proposal.data().path("patch");
+                var patch = edit ? edited : proposed;
+                boolean flag = proposal.data().path("referencesOnRequest").asBoolean();
+                if (edit && edited != null && edited.isObject()) {
+                    // A missing flag in the edit keeps the proposal's value; false drops it.
+                    if (edited.has("referencesOnRequest"))
+                        flag &= edited.path("referencesOnRequest").asBoolean(false);
+                    var copy = (ObjectNode) edited.deepCopy();
+                    copy.remove("referencesOnRequest");
+                    patch = copy;
+                }
                 validator.validateBasic(patch);
-                var merged = PersonalInfoMapper.merge(before.basic(), patch);
-                repository.mappedBasic(
-                        id,
-                        merged,
-                        new CandidateValueMapper().basic(merged),
-                        "EDIT".equals(decision) ? "EDITED" : "CONFIRMED",
-                        "EDIT".equals(decision) ? "USER" : "MAPPING",
-                        PersonalInfoMapper.extensions(
-                                before.extensions(),
-                                proposal.data().path("metadata"),
-                                patch.propertyNames(),
-                                "EDIT".equals(decision)));
+                var kept = new ArrayList<String>();
+                var changed = new ArrayList<String>();
+                for (String name : patch.propertyNames())
+                    if (!edit
+                            || patch.get(name).isString()
+                                    && PersonalInfoMapper.same(
+                                            name, proposed.path(name), patch.get(name).asString()))
+                        kept.add(name);
+                    else changed.add(name);
+                if (flag) kept.add("referencesOnRequest");
+                var metadata = proposal.data().path("metadata");
+                var extensions =
+                        PersonalInfoMapper.extensions(before.extensions(), metadata, kept, false);
+                // Only fields HR really changed are marked as user-edited.
+                if (!changed.isEmpty())
+                    extensions = PersonalInfoMapper.extensions(extensions, metadata, changed, true);
+                if (patch.isEmpty()) repository.personalExtensions(id, extensions);
+                else {
+                    var merged = PersonalInfoMapper.merge(before.basic(), patch);
+                    repository.mappedBasic(
+                            id,
+                            merged,
+                            new CandidateValueMapper().basic(merged),
+                            edit ? "EDITED" : "CONFIRMED",
+                            edit ? "USER" : "MAPPING",
+                            extensions);
+                }
+                if (flag) repository.referencesOnRequest(id);
             }
         } else if ("EXTENDED".equals(proposal.kind())) {
             if (target != null || "EDIT".equals(decision))
