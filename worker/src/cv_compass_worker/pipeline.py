@@ -10,7 +10,7 @@ import tempfile
 import time
 import logging
 from .observability import context, event, Event
-from .contracts import classify, page, validate_page, validate_request
+from .contracts import classify, ensure_links, page, validate_page, validate_request
 from .sandbox import ChildFailure, run_child
 
 
@@ -220,7 +220,12 @@ def _process(request, workspace, config, diagnostics=None, *, cancelled=None):
             attempt_started = time.monotonic()
             try:
                 item = child(
-                    dict(action='page', source=str(source), number=n),
+                    dict(
+                        action='page',
+                        source=str(source),
+                        number=n,
+                        schema_version=request['schema_version'],
+                    ),
                     directory,
                     min(config.page_timeout, remaining),
                 )
@@ -228,7 +233,7 @@ def _process(request, workspace, config, diagnostics=None, *, cancelled=None):
                 # Check structure/status before accepting IPC. Result validation
                 # also checks semantic page order and configured text ceilings.
                 try:
-                    validate_page(item, n, config)
+                    validate_page(item, n, config, request['schema_version'])
                 except Exception:
                     raise ChildFailure('ENGINE_CRASH') from None
                 chars = len(item['raw_text'])
@@ -328,6 +333,7 @@ def _process(request, workspace, config, diagnostics=None, *, cancelled=None):
             # operator inspects the owned directory; no automatic stale recovery.
         result['timings_ms']['cleanup'] = (time.monotonic() - tick) * 1000
     result['timings_ms']['total'] = (time.monotonic() - started) * 1000
+    ensure_links(result)
     result['status'] = classify(result['pages'], result['errors'])
     return result
 

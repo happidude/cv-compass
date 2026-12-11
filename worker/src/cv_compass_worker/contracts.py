@@ -6,12 +6,26 @@ import re
 from jsonschema import Draft202012Validator
 from .config import DESIGN
 
-SCHEMA = json.loads((DESIGN / 'ocr-v2.schema.json').read_text(encoding='utf-8'))
-VALIDATOR = Draft202012Validator(SCHEMA)
+V20 = 'cv-compass.ocr/2.0'
+V21 = 'cv-compass.ocr/2.1'
+SCHEMAS = {
+    V20: json.loads((DESIGN / 'ocr-v2.schema.json').read_text(encoding='utf-8')),
+    V21: json.loads((DESIGN / 'ocr-v2.1.schema.json').read_text(encoding='utf-8')),
+}
+VALIDATORS = {version: Draft202012Validator(schema) for version, schema in SCHEMAS.items()}
+# 2.0 stays the default: error codes are shared and 2.0 requests/results are byte-stable.
+SCHEMA = SCHEMAS[V20]
+VALIDATOR = VALIDATORS[V20]
+
+
+def version_of(value: object) -> str:
+    """Schema version of a request/result; anything unknown validates (and fails) as 2.0."""
+    version = value.get('schema_version') if isinstance(value, dict) else None
+    return version if version in SCHEMAS else V20
 
 
 def validate_request(request):
-    VALIDATOR.validate(request)
+    VALIDATORS[version_of(request)].validate(request)
     if request['type'] != 'request':
         raise ValueError('INVALID_REQUEST')
     for key, pattern in (
@@ -58,8 +72,15 @@ def encoded(result):
     )
 
 
+def ensure_links(result: dict) -> None:
+    """2.1 pages always carry `links`; synthesized placeholder pages get an empty list."""
+    if version_of(result) == V21:
+        for item in result['pages']:
+            item.setdefault('links', [])
+
+
 def validate_result(result, config):
-    VALIDATOR.validate(result)
+    VALIDATORS[version_of(result)].validate(result)
     pages, count = result['pages'], result['page_count']
     if (count is None and pages) or (
         count is not None and (len(pages) != count or count > config.max_pages)
@@ -70,11 +91,12 @@ def validate_result(result, config):
     if result['status'] != classify(pages, result['errors']):
         raise ValueError('DOCUMENT_STATUS')
     for index, item in enumerate(pages, 1):
-        validate_page(item, index, config)
+        validate_page(item, index, config, result['schema_version'])
 
 
-def validate_page(item, number, config):
-    Draft202012Validator({'$ref': '#/$defs/page', '$defs': SCHEMA['$defs']}).validate(item)
+def validate_page(item, number, config, version=V20):
+    schema = SCHEMAS[version]
+    Draft202012Validator({'$ref': '#/$defs/page', '$defs': schema['$defs']}).validate(item)
     if item['page_number'] != number:
         raise ValueError('PAGE_ORDER')
     if len(item['raw_text']) > config.max_text_code_points_per_field:
@@ -107,6 +129,7 @@ def fit_result(result, config):
     if limited:
         add_limit()
     for keep in range(len(original), -1, -1):
+        ensure_links(result)
         result['status'] = classify(result['pages'], result['errors'])
         data = encoded(result)
         if len(data) <= config.max_result_bytes:

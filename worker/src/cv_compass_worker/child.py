@@ -2,15 +2,55 @@
 
 import json
 import math
+from typing import Any
 from pathlib import Path
 import sys
 import time
 from .config import Config
-from .contracts import SCHEMA, page
+from .contracts import SCHEMA, V21, page
 from .layout import usable
 
 
-def _process_page(path, number, config, root, result):
+MAX_LINKS = 200
+MAX_URI = 2048
+MAX_LINK_TEXT = 500
+
+
+def _link_text(p, link):
+    """Text inside the annotation frame, clamped to the page; None when empty or unreadable."""
+    try:
+        x0, top, x1, bottom = p.bbox
+        box = (
+            max(x0, min(x1, link['x0'])),
+            max(top, min(bottom, link['top'])),
+            max(x0, min(x1, link['x1'])),
+            max(top, min(bottom, link['bottom'])),
+        )
+        text = (p.crop(box).extract_text() or '').strip()
+    except Exception:
+        return None
+    return text[:MAX_LINK_TEXT] or None
+
+
+def page_links(p: Any) -> tuple[list[dict], bool]:
+    """Embedded URI annotations of one pdfplumber page as (links, truncated).
+
+    URIs are kept verbatim (any scheme); invalid lengths are dropped, never rewritten.
+    """
+    try:
+        found = list(p.hyperlinks)
+    except Exception:
+        return [], False
+    valid = [
+        h
+        for h in found
+        if isinstance(h, dict) and isinstance(h.get('uri'), str) and 1 <= len(h['uri']) <= MAX_URI
+    ]
+    links = [{'uri': h['uri'], 'text': _link_text(p, h)} for h in valid[:MAX_LINKS]]
+    return links, len(valid) > MAX_LINKS
+
+
+def _process_page(path, number, config, root, result, with_links=False):
     import pdfplumber
     import pypdfium2 as pdfium
     from .ocr import recognize, rotation
@@ -23,6 +63,11 @@ def _process_page(path, number, config, root, result):
     try:
         with pdfplumber.open(path) as pdf:
             p = pdf.pages[number - 1]
+            if with_links:
+                links, truncated = page_links(p)
+                result['links'] = links
+                if truncated:
+                    result['warnings'].append('LINKS_TRUNCATED')
             raw = p.extract_text(layout=False) or ''
             area = max(1, p.width * p.height)
             image_area = sum(
@@ -117,16 +162,21 @@ def _process_page(path, number, config, root, result):
     if len(result['raw_text']) > config.max_text_code_points_per_field:
         result = page(number, status='failed', code='OUTPUT_LIMIT', stage='output')
         result['timings_ms'] = timings
+        if with_links:
+            result['links'] = []
     result['warnings'] = list(dict.fromkeys(result['warnings']))
     timings['total'] = (time.monotonic() - started) * 1000
     return result
 
 
-def process_page(path, number, config, root):
+def process_page(path, number, config, root, schema_version: str | None = None):
     started = time.monotonic()
+    with_links = schema_version == V21
     result = page(number)
+    if with_links:
+        result['links'] = []
     try:
-        result = _process_page(path, number, config, root, result)
+        result = _process_page(path, number, config, root, result, with_links)
     except Exception as exc:
         known = SCHEMA['$defs']['error']['properties']['code']['enum']
         code = (
@@ -158,6 +208,8 @@ def process_page(path, number, config, root):
             confidence=None,
             error={'code': code, 'stage': stage},
         )
+        if with_links:
+            result['links'] = []
     result['warnings'] = list(dict.fromkeys(result['warnings']))
     result['timings_ms']['total'] = (time.monotonic() - started) * 1000
     return result
@@ -181,7 +233,9 @@ def main():
                 'page_count': preflight(source, config.max_pages),
             }
         elif task['action'] == 'page':
-            value = process_page(source, task['number'], config, spec.parent)
+            value = process_page(
+                source, task['number'], config, spec.parent, task.get('schema_version')
+            )
         else:
             raise ValueError('INTERNAL_ERROR')
         response = {'value': value}

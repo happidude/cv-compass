@@ -9,3 +9,7 @@ This is a breaking successor to the frozen `cv-compass.ocr/1.0` request/result c
 - Stored v1 JSONB remains byte-for-byte unchanged. UI projection reads only `raw_text`. It never substitutes v1 `text` if raw text is absent.
 
 No mapping, data migration, backfill or old-spool byte conversion is part of v2. See `backend/RAW_TEXT_V2_LOCAL.md` for transition and local commands.
+
+## v2.1: liên kết nhúng trong PDF
+
+`cv-compass.ocr/2.1` = v2 + mảng `links` bắt buộc (có thể rỗng) ở mỗi trang: `{uri, text}` lấy từ annotation URI (`pdfplumber` `page.hyperlinks`, child vẫn offline). `uri` nguyên văn mọi scheme (1..2048 ký tự, mục sai độ dài bị bỏ); `text` là chữ trong khung annotation (strip, rỗng = null, tối đa 500). Tối đa 200 link/trang, vượt thì cắt và thêm warning `LINKS_TRUNCATED`. Trang OCR ảnh vẫn mang link của PDF. Worker chọn hành vi theo `schema_version` của request: 2.0 giữ nguyên byte, 2.1 xuất schema 2.1. `ocr-v2.1.schema.json`/`ocr-v2.1.limits.json` giống byte với bản trong `backend/src/main/resources/ocr/` (có test); không sửa file v2. Trang lỗi hoặc placeholder (OUTPUT_LIMIT, timeout...) có `links: []`. Không log `uri`/`text`.
