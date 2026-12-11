@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
-import { RequestError, errorMessage } from "../../shared/http";
 import { Button } from "../../shared/ui";
+export { editErrorMessage } from "./edit-error";
 import { ExtendedForm } from "./extended-form";
 import { sectionMeta, type SectionKey } from "./extended-specs";
 import type { ExtendedItem } from "./schema";
@@ -56,27 +56,6 @@ export function makeExtendedEdit(
   };
 }
 
-/** Message for a failed write; the server body is never shown, only its code and field names. */
-export function editErrorMessage(error: unknown) {
-  if (error instanceof RequestError && error.kind === "http") {
-    if (error.code === "DUPLICATE_VALUE")
-      return "Giá trị này đã có trong hồ sơ (trùng). Không thêm hai lần.";
-    if (error.code === "LINK_INVALID")
-      return "Liên kết không hợp lệ. Chỉ nhận địa chỉ http hoặc https.";
-    if (error.code === "VALIDATION_ERROR" || error.status === 400)
-      return (
-        "Dữ liệu chưa hợp lệ. Kiểm tra lại các ô đã nhập." +
-        (error.fields.length ? ` Trường lỗi: ${error.fields.join(", ")}.` : "")
-      );
-    if (
-      error.code === "ITEM_NOT_FOUND" ||
-      error.code === "EXPERIENCE_NOT_FOUND"
-    )
-      return "Mục không còn tồn tại. Tải lại hồ sơ.";
-  }
-  return errorMessage(error);
-}
-
 /** Confirm / edit / delete of one item plus its inline edit form. */
 export function ItemActions({
   section,
@@ -90,7 +69,7 @@ export function ItemActions({
   fixed?: Record<string, unknown>;
 }) {
   const [open, setOpen] = useState(false);
-  const { noun, fields } = sectionMeta[section];
+  const { noun, fields, validate } = sectionMeta[section];
   return (
     <>
       <div className="btn-row">
@@ -108,6 +87,7 @@ export function ItemActions({
         <Button
           size="sm"
           variant="secondary"
+          disabled={edit.saving}
           aria-label={`Sửa ${noun}`}
           onClick={() => setOpen(true)}
         >
@@ -134,6 +114,11 @@ export function ItemActions({
           fields={fields}
           initial={item}
           fixed={fixed}
+          validate={validate}
+          allNormalized={
+            section === "salaries" &&
+            (item.origin === "USER" || item.state === "EDITED")
+          }
           onSave={async (data) => {
             await edit.save(section, item.id, data);
             setOpen(false);
@@ -157,7 +142,7 @@ export function AddItem({
 }) {
   const [open, setOpen] = useState(false);
   if (!edit) return null;
-  const { noun, fields } = sectionMeta[section];
+  const { noun, fields, validate } = sectionMeta[section];
   return (
     <div>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
@@ -169,6 +154,7 @@ export function AddItem({
           title={`Thêm ${noun}`}
           fields={fields}
           fixed={fixed}
+          validate={validate}
           onSave={async (data) => {
             await edit.save(section, null, data);
             setOpen(false);

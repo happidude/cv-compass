@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../shared/ui";
+import { editErrorMessage } from "./edit-error";
 import type { Field } from "./extended-specs";
 import type { ExtendedItem } from "./schema";
 
@@ -35,6 +36,8 @@ export function ExtendedForm({
   fields,
   initial,
   fixed = {},
+  allNormalized = false,
+  validate,
   onSave,
   onCancel,
 }: {
@@ -42,6 +45,9 @@ export function ExtendedForm({
   fields: readonly Field[];
   initial?: ExtendedItem;
   fixed?: Record<string, unknown>;
+  /** Send every normalized key (rows HR already edited keep no parser result to fall back on). */
+  allNormalized?: boolean;
+  validate?: (data: Record<string, unknown>) => string | undefined;
   onSave: (data: Record<string, unknown>) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -55,7 +61,10 @@ export function ExtendedForm({
   );
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
   const set = (key: string, value: Value) => {
+    const field = fields.find((f) => f.key === key);
+    if (field?.upper && typeof value === "string") value = value.toUpperCase();
     setValues({ ...values, [key]: value });
     setTouched(new Set(touched).add(key));
   };
@@ -65,12 +74,23 @@ export function ExtendedForm({
       aria-label={title}
       onSubmit={async (event) => {
         event.preventDefault();
+        setError(undefined);
+        const data = buildPayload(
+          fields,
+          values,
+          allNormalized
+            ? new Set(fields.filter((f) => f.normalized).map((f) => f.key))
+            : touched,
+          fixed,
+        );
+        const invalid = validate?.(data);
+        if (invalid) return setError(invalid);
         setBusy(true);
         try {
-          // The page shows the server error; the form stays open for correction.
-          await onSave(buildPayload(fields, values, touched, fixed));
-        } catch {
-          /* handled by the caller */
+          // The form stays open for correction; the page alert shows the same message.
+          await onSave(data);
+        } catch (failure) {
+          setError(editErrorMessage(failure));
         } finally {
           setBusy(false);
         }
@@ -108,7 +128,10 @@ export function ExtendedForm({
                   f.type === "year" || f.type === "number" ? "number" : "text"
                 }
                 step={f.type === "number" ? "any" : undefined}
-                min={f.type === "year" || f.type === "number" ? 0 : undefined}
+                min={
+                  f.type === "year" ? 1950 : f.type === "number" ? 0 : undefined
+                }
+                max={f.type === "year" ? 2100 : undefined}
                 required={f.required}
                 maxLength={f.maxLength}
                 placeholder={f.hint}
@@ -121,8 +144,14 @@ export function ExtendedForm({
       </div>
       {fields.some((f) => f.normalized) && (
         <p className="form-note">
-          Phần chuẩn hóa chỉ được gửi khi bạn sửa; xóa trống một ô đã sửa là yêu
-          cầu xóa giá trị đó.
+          {allNormalized
+            ? "Dòng đã chỉnh tay: mọi ô chuẩn hóa được giữ như hiện tại, trừ ô bạn sửa."
+            : 'Ô chuẩn hóa bạn không sửa sẽ được tính lại từ "Nguyên văn"; xóa trống một ô đã sửa là yêu cầu xóa giá trị đó.'}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
         </p>
       )}
       <div className="btn-row">

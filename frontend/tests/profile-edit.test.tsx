@@ -69,7 +69,12 @@ type Write = { url: string; body: Record<string, unknown> };
 function setup({
   proposals = [] as unknown[],
   fail,
-}: { proposals?: unknown[]; fail?: { status: number; code: string } } = {}) {
+  profile = base as unknown,
+}: {
+  proposals?: unknown[];
+  fail?: { status: number; code: string };
+  profile?: unknown;
+} = {}) {
   const writes: Write[] = [];
   vi.stubGlobal(
     "fetch",
@@ -92,11 +97,11 @@ function setup({
             },
             { status: fail.status },
           );
-        return Response.json(base);
+        return Response.json(profile);
       }
       if (url.endsWith("/proposals")) return Response.json(proposals);
       if (url.endsWith("/history")) return Response.json([]);
-      return Response.json(base);
+      return Response.json(profile);
     }),
   );
   const router = createMemoryRouter(
@@ -200,9 +205,10 @@ it("shows the link error from a 400 LINK_INVALID and keeps the form open", async
     "ftp://synthetic.invalid",
   );
   await user.click(basic.getByRole("button", { name: "Lưu" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Chỉ nhận địa chỉ http hoặc https",
-  );
+  const alerts = await screen.findAllByRole("alert");
+  expect(alerts.length).toBeGreaterThanOrEqual(2);
+  for (const a of alerts)
+    expect(a).toHaveTextContent("Chỉ nhận địa chỉ http hoặc https");
   expect(basic.getByLabelText("Địa chỉ liên kết")).toBeInTheDocument();
 });
 
@@ -226,7 +232,7 @@ it("reports DUPLICATE_VALUE", async () => {
   await user.click(skills.getByRole("button", { name: "Thêm kỹ năng" }));
   await user.type(skills.getByLabelText("Tên kỹ năng"), "Synthetic Skill");
   await user.click(skills.getByRole("button", { name: "Lưu" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("trùng");
+  expect((await screen.findAllByRole("alert"))[0]).toHaveTextContent("trùng");
 });
 
 it("renders an EXTENDED proposal and accepts or rejects it", async () => {
@@ -314,4 +320,258 @@ it("sends the references flag and objective through the basic edit", async () =>
     confirm: false,
     version: 7,
   });
+});
+
+const EXP = "00000000-0000-4000-8000-000000000009";
+const rich = {
+  ...base,
+  experiences: [
+    {
+      id: EXP,
+      state: "UNVERIFIED",
+      origin: "MAPPING",
+      documentId: 1,
+      resultId: null,
+      data: {
+        company: { raw: "Synthetic Co" },
+        title: { raw: "Dev" },
+        period: { ongoingAsStated: false, state: "PROPOSED" },
+      },
+    },
+  ],
+  extended: {
+    products: [item(101, { nameRaw: "P", experienceId: EXP })],
+    skills: [],
+    educations: [item(102, { schoolRaw: "S" })],
+    languages: [item(103, { languageRaw: "L" })],
+    certificates: [item(104, { nameRaw: "C" })],
+  },
+  template: {
+    ...base.template,
+    achievements: [item(105, { kind: "TRAINING", nameRaw: "A" })],
+    links: [
+      item(106, {
+        urlRaw: "https://synthetic.invalid/a",
+        urlNormalized: "https://synthetic.invalid/a",
+        kind: "OTHER",
+      }),
+    ],
+  },
+};
+type Case = [
+  string,
+  string,
+  Record<string, string>,
+  Record<string, unknown>,
+  number,
+];
+const cases: Case[] = [
+  [
+    "products",
+    "sản phẩm",
+    { "Tên sản phẩm": "Synthetic Product" },
+    {
+      experienceId: EXP,
+      name: "Synthetic Product",
+      client: null,
+      domainCode: null,
+      domainOtherLabel: null,
+    },
+    101,
+  ],
+  [
+    "educations",
+    "học vấn",
+    { Trường: "Synthetic Univ", "Bắt đầu": "2015-09", "Kết thúc": "2019" },
+    {
+      school: "Synthetic Univ",
+      degree: null,
+      major: null,
+      start: "2015-09",
+      end: "2019",
+    },
+    102,
+  ],
+  [
+    "languages",
+    "ngoại ngữ",
+    { "Ngôn ngữ": "Synthetic Lang" },
+    { language: "Synthetic Lang", level: null },
+    103,
+  ],
+  [
+    "certificates",
+    "chứng chỉ",
+    { "Tên chứng chỉ": "Synthetic Cert", Năm: "2020" },
+    { name: "Synthetic Cert", issuer: null, year: 2020 },
+    104,
+  ],
+  [
+    "achievements",
+    "thành tích",
+    { Loại: "TRAINING", Tên: "Synthetic Course", Năm: "2021" },
+    {
+      kind: "TRAINING",
+      name: "Synthetic Course",
+      organization: null,
+      year: 2021,
+    },
+    105,
+  ],
+  [
+    "links",
+    "liên kết",
+    { "Địa chỉ liên kết": "https://synthetic.invalid/x" },
+    { url: "https://synthetic.invalid/x" },
+    106,
+  ],
+];
+it.each(cases)(
+  "%s: SAVE, CONFIRM and DELETE send the expected URL and body",
+  async (section, noun, input, data, id) => {
+    const writes = setup({ profile: rich });
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await user.click(
+      await screen.findByRole("button", { name: `Thêm ${noun}` }),
+    );
+    for (const [label, value] of Object.entries(input)) {
+      const field = screen.getByLabelText(label);
+      if (field.tagName === "SELECT") await user.selectOptions(field, value);
+      else await user.type(field, value);
+    }
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await user.click(screen.getByRole("button", { name: `Xác nhận ${noun}` }));
+    await user.click(screen.getByRole("button", { name: `Xóa ${noun}` }));
+    await waitFor(() => expect(writes).toHaveLength(3));
+    expect(writes.map((w) => [w.url.split("/api")[1], w.body])).toEqual([
+      [
+        `/candidates/1/extended/${section}`,
+        { operation: "SAVE", data, version: 7 },
+      ],
+      [
+        `/candidates/1/extended/${section}`,
+        { operation: "CONFIRM", itemId: id, version: 7 },
+      ],
+      [
+        `/candidates/1/extended/${section}`,
+        { operation: "DELETE", itemId: id, version: 7 },
+      ],
+    ]);
+  },
+);
+
+const salaryProfile = (
+  current: Record<string, unknown>,
+  state: string,
+  origin: string,
+) => ({
+  ...base,
+  template: {
+    ...base.template,
+    salaries: {
+      current: { ...item(21, current, state), origin },
+      expected: null,
+    },
+  },
+});
+it("clearing a touched salary amount sends an explicit null", async () => {
+  const writes = setup();
+  const user = userEvent.setup();
+  const salary = within(await region("Lương"));
+  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  await user.clear(salary.getByLabelText("Tối thiểu"));
+  await user.click(salary.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0].body.data).toEqual({
+    kind: "CURRENT",
+    raw: "30 triệu",
+    minAmount: null,
+  });
+});
+it("sends all six normalized keys for a hand-edited salary", async () => {
+  const writes = setup({
+    profile: salaryProfile(
+      {
+        kind: "CURRENT",
+        raw: "30 triệu",
+        minAmount: 30000000,
+        currency: "VND",
+        normalized: true,
+        negotiable: false,
+      },
+      "EDITED",
+      "USER",
+    ),
+  });
+  const user = userEvent.setup();
+  const salary = within(await region("Lương"));
+  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  const raw = salary.getByLabelText("Nguyên văn");
+  await user.clear(raw);
+  await user.type(raw, "31 triệu");
+  await user.click(salary.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0].body.data).toEqual({
+    kind: "CURRENT",
+    raw: "31 triệu",
+    minAmount: 30000000,
+    maxAmount: null,
+    currency: "VND",
+    period: null,
+    taxBasis: null,
+    negotiable: false,
+  });
+});
+it("an untouched personal proposal flag is not sent on EDIT", async () => {
+  const writes = setup({
+    proposals: [
+      {
+        ...proposalBase,
+        kind: "PERSONAL_INFO",
+        data: {
+          patch: { objective: "Synthetic goal" },
+          metadata: { schemaVersion: 1, fields: {} },
+          referencesOnRequest: true,
+        },
+      },
+    ],
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: "Sửa đề xuất rồi lưu" }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Lưu thông tin cơ bản" }),
+  );
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0].body.data).toEqual({ objective: "Synthetic goal" });
+});
+it("hides confirm on a confirmed item and does not delete when the prompt is cancelled", async () => {
+  const writes = setup({
+    profile: {
+      ...base,
+      extended: {
+        ...base.extended,
+        skills: [item(11, { nameRaw: "Synthetic Skill" }, "CONFIRMED")],
+      },
+    },
+  });
+  const user = userEvent.setup();
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  const skills = within(await region("Skills"));
+  expect(skills.queryByRole("button", { name: "Xác nhận kỹ năng" })).toBeNull();
+  await user.click(skills.getByRole("button", { name: "Xóa kỹ năng" }));
+  expect(writes).toHaveLength(0);
+});
+it("blocks an education with neither school nor degree before sending", async () => {
+  const writes = setup();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Thêm học vấn" }));
+  await user.type(screen.getByLabelText("Chuyên ngành"), "Synthetic Major");
+  await user.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "ít nhất trường hoặc bằng cấp",
+  );
+  expect(writes).toHaveLength(0);
 });

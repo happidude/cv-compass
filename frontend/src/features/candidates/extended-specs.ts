@@ -21,6 +21,7 @@ export type Field = {
   /** Normalized salary values are sent only when HR touched them. */
   normalized?: boolean;
   maxLength?: number;
+  upper?: boolean;
   hint?: string;
   read: (item: ExtendedItem) => string | boolean;
 };
@@ -75,7 +76,12 @@ const normalizedNumber = (key: string, label: string): Field => ({
 
 export const sectionMeta: Record<
   SectionKey,
-  { noun: string; fields: Field[] }
+  {
+    noun: string;
+    fields: Field[];
+    /** Client-side check that mirrors a backend rule; returns a message when it fails. */
+    validate?: (data: Record<string, unknown>) => string | undefined;
+  }
 > = {
   products: {
     noun: "sản phẩm",
@@ -94,6 +100,10 @@ export const sectionMeta: Record<
   },
   educations: {
     noun: "học vấn",
+    validate: (data) =>
+      data.school || data.degree
+        ? undefined
+        : "Nhập ít nhất trường hoặc bằng cấp.",
     fields: [
       plain("school", "Trường", "schoolRaw"),
       plain("degree", "Bằng cấp", "degreeRaw"),
@@ -159,6 +169,7 @@ export const sectionMeta: Record<
         type: "text",
         normalized: true,
         maxLength: 3,
+        upper: true,
         hint: "Mã 3 chữ in hoa, ví dụ VND",
         read: (item) => str(item, "currency"),
       },
