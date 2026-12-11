@@ -493,6 +493,11 @@ class ExtendedEditIntegrationTests {
                         "{\"email\":\"A@example.test\"}",
                         409);
         assertThat(error.path("code").asString()).isEqualTo("DUPLICATE_VALUE");
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM \"CANDIDATE\".\"REFERENCES\" WHERE \"CANDIDATE_ID\"=?",
+                                candidate))
+                .isEqualTo(2);
     }
 
     @Test
