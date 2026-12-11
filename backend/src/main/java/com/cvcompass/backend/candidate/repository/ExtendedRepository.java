@@ -131,7 +131,13 @@ public class ExtendedRepository {
                                 "relationCode", rs.getString(14),
                                 "email", rs.getString(15),
                                 "phone", rs.getString(16)),
-                rs -> ExtendedKeys.reference(rs.getString(8), rs.getString(10), rs.getString(12)),
+                rs ->
+                        ExtendedKeys.reference(
+                                rs.getString(8),
+                                rs.getString(10),
+                                rs.getString(12),
+                                rs.getString(15),
+                                rs.getString(16)),
                 null);
     }
 

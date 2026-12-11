@@ -20,8 +20,35 @@ public final class ExtendedKeys {
                 "|", nz(schoolFolded), nz(degreeLevel), nz(majorFolded), nz(start), nz(end));
     }
 
-    public static String reference(String nameFolded, String titleFolded, String companyFolded) {
+    /**
+     * A reference is identified by name/title/company; only when all three are blank do the
+     * normalized email/phone identify it, under a prefix that cannot collide with the name key.
+     */
+    public static String reference(
+            String nameFolded,
+            String titleFolded,
+            String companyFolded,
+            String email,
+            String phone) {
+        boolean noName =
+                nz(nameFolded).isBlank()
+                        && nz(titleFolded).isBlank()
+                        && nz(companyFolded).isBlank();
+        String mail = nz(email).trim().toLowerCase(java.util.Locale.ROOT);
+        String tel = digits(phone);
+        if (noName && (!mail.isEmpty() || !tel.isEmpty())) return "contact|" + mail + "|" + tel;
         return String.join("|", nz(nameFolded), nz(titleFolded), nz(companyFolded));
+    }
+
+    private static String digits(String phone) {
+        String p = nz(phone).trim();
+        var out = new StringBuilder();
+        if (p.startsWith("+")) out.append('+');
+        for (int i = 0; i < p.length(); i++) {
+            char c = p.charAt(i);
+            if (c >= '0' && c <= '9') out.append(c);
+        }
+        return out.length() == 1 && out.charAt(0) == '+' ? "" : out.toString();
     }
 
     public static String achievement(String kind, String nameFolded) {
