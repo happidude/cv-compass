@@ -43,6 +43,13 @@ class OcrRerunIntegrationTests extends OcrRerunTestSupport {
     void adminRerunAddsNextGenerationAndLeavesOldJobsUntouched() throws Exception {
         long doc = document(null);
         long old = job(doc, "COMPLETED", 3);
+        long extraction =
+                jdbc.queryForObject(
+                        "INSERT INTO \"INGESTION\".\"EXTRACTIONS\" (\"CV_DOCUMENT_ID\",\"PROCESSING_JOB_ID\",\"EXTRACTION_METHOD\") VALUES (?,?,'OCR') RETURNING \"ID\"",
+                        Long.class,
+                        doc,
+                        old);
+        String extractionBefore = row("EXTRACTIONS", extraction);
         String before =
                 jdbc.queryForObject(
                         "SELECT to_jsonb(j)::text FROM \"INGESTION\".\"PROCESSING_JOBS\" j WHERE \"ID\"=?",
@@ -72,8 +79,26 @@ class OcrRerunIntegrationTests extends OcrRerunTestSupport {
         assertThat(active.statusCode()).isEqualTo(409);
         assertThat(code(active)).isEqualTo("OCR_JOB_ACTIVE");
         assertThat(jobs(doc)).isEqualTo(2);
+        assertThat(row("EXTRACTIONS", extraction)).isEqualTo(extractionBefore);
         assertThat(post(admin, "/api/admin/documents/9223372036854775807/ocr-reruns").statusCode())
                 .isEqualTo(404);
+    }
+
+    @Test
+    void batchOverTheLimitIsRejectedBeforeAnyJobIsCreated() throws Exception {
+        long batch = batch();
+        jdbc.update(
+                "INSERT INTO \"INGESTION\".\"DOCUMENTS\" (\"BATCH_ID\",\"ORIGINAL_FILENAME\",\"STORAGE_PATH\",\"FILE_SIZE\",\"MIME_TYPE\",\"SHA256\",\"STATUS\") SELECT ?,'s.pdf','s.pdf',1,'application/pdf',repeat('a',64),'COMPLETED' FROM generate_series(1,1001)",
+                batch);
+        var response = post(session("ADMIN"), "/api/admin/batches/" + batch + "/ocr-reruns");
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(code(response)).isEqualTo("BATCH_TOO_LARGE");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM \"INGESTION\".\"PROCESSING_JOBS\" WHERE \"CV_DOCUMENT_ID\" IN (SELECT \"ID\" FROM \"INGESTION\".\"DOCUMENTS\" WHERE \"BATCH_ID\"=?)",
+                                Integer.class,
+                                batch))
+                .isZero();
     }
 
     @Test

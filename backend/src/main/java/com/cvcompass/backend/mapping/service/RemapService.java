@@ -20,6 +20,8 @@ import tools.jackson.databind.ObjectMapper;
 public class RemapService {
     // Mapping engines have no shared issue-code catalog; include their codes here and accept
     // worker-owned codes already persisted in results through hasIssueCode.
+    // Codes such as SALARY_UNPARSED and LINKS_TRUNCATED are not mapping-result issues, so they are
+    // intentionally absent.
     private static final Set<String> ISSUE_CODES =
             Set.of(
                     "INVALID_PHONE",
@@ -73,12 +75,15 @@ public class RemapService {
                     "MONTH_ABBREVIATION_NONSTANDARD",
                     "TWO_DIGIT_YEAR_ASSUMED",
                     "CONTACT_IN_REFERENCE",
-                    "SALARY_UNPARSED",
                     "LINK_INVALID",
-                    "LINKS_TRUNCATED",
                     "TEMPLATE_EVIDENCE_INVALID",
                     "TEMPLATE_VALUE_INVALID",
-                    "TEMPLATE_TRUNCATED");
+                    "TEMPLATE_TRUNCATED",
+                    "V3_LIMIT_EXCEEDED",
+                    "DOMAIN_INVALID",
+                    "DOMAIN_NOT_IN_TABLE",
+                    "EDUCATION_EMPTY",
+                    "PRODUCT_UNLINKED");
     private final RemapRepository runs;
     private final MappingRepository jobs;
     private final OcrExtractionReader inputs;

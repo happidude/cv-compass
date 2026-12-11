@@ -89,4 +89,11 @@ abstract class OcrRerunTestSupport {
                 Integer.class,
                 document);
     }
+
+    String row(String table, long id) {
+        return jdbc.queryForObject(
+                "SELECT to_jsonb(t)::text FROM \"INGESTION\".\"" + table + "\" t WHERE \"ID\"=?",
+                String.class,
+                id);
+    }
 }

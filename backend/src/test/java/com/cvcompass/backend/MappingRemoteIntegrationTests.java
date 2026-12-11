@@ -105,6 +105,9 @@ class MappingRemoteIntegrationTests {
         properties.setEnabled(true);
     }
 
+    private String extraRaw;
+    @Autowired com.cvcompass.backend.mapping.service.RemapService remaps;
+
     private long seed() {
         return seed(null, MappingRemoteFixtures.definition());
     }
@@ -140,7 +143,11 @@ class MappingRemoteIntegrationTests {
         result.put("schema_version", "cv-compass.ocr/2.0");
         var page = (ObjectNode) result.path("pages").get(0);
         page.remove("text");
-        page.put("raw_text", MappingRemoteFixtures.RAW);
+        page.put(
+                "raw_text",
+                extraRaw == null
+                        ? MappingRemoteFixtures.RAW
+                        : MappingRemoteFixtures.RAW + extraRaw);
         long extraction =
                 ocr.complete(
                                 new OcrAttemptKey(claim.attemptId(), request.workerId(), HASH),
@@ -425,6 +432,64 @@ class MappingRemoteIntegrationTests {
                     LlmRemoteContractFixtures.assertFixture(prefix + endpoint, payload);
             }
         }
+    }
+
+    @Test
+    void remapWithV6ConfigRunsEngineThreeEndToEndIntoProfileTemplate() throws Exception {
+        extraRaw = "\nhttps://example.invalid/profile";
+        long first = seed(null, MappingRemoteFixtures.definitionV2());
+        extraRaw = null;
+        var v6 = MappingRemoteFixtures.definitionV3();
+        long config = mapping.register(v6.revision(), v6);
+        // A terminal first mapping makes the extraction eligible for remap.
+        jdbc.update(
+                "UPDATE \"MAPPING\".\"JOBS\" SET \"STATUS\"='FAILED',\"COMPLETED_AT\"=clock_timestamp(),\"INPUT_SHA256\"=? WHERE \"ID\"=?",
+                "a".repeat(64),
+                first);
+        mapping.activate(config);
+        var run =
+                remaps.create(
+                        new com.cvcompass.backend.mapping.dto.RemapRequest(
+                                "ALL", null, null, null, null),
+                        "synthetic-admin");
+        remaps.advance(run.id());
+        long job =
+                jdbc.queryForObject(
+                        "SELECT \"ID\" FROM \"MAPPING\".\"JOBS\" WHERE \"REMAP_RUN_ID\"=?",
+                        Long.class,
+                        run.id());
+        var claim = claimEngine("llm-extraction/3.0");
+        assertThat(claim.status()).isEqualTo(201);
+        assertThat(claim.data().get("engineVersion")).isEqualTo("llm-extraction/3.0");
+        String url = "https://example.invalid/profile";
+        int start =
+                MappingRemoteFixtures.RAW.codePointCount(0, MappingRemoteFixtures.RAW.length()) + 1;
+        var body = MappingRemoteFixtures.resultV3((String) claim.data().get("inputSha256"));
+        var link =
+                ((tools.jackson.databind.node.ArrayNode) body.path("template").path("links"))
+                        .addObject();
+        link.put("url", url).put("source", "TEXT");
+        link.putObject("evidence")
+                .put("page", 1)
+                .put("start", start)
+                .put("end", start + url.length())
+                .put("text", url);
+        remote.result("synthetic_worker", id(claim), HASH, body.toString());
+        long resultId =
+                jdbc.queryForObject(
+                        "SELECT \"ID\" FROM \"MAPPING\".\"RESULTS\" WHERE \"JOB_ID\"=? AND \"SCHEMA_VERSION\"=5",
+                        Long.class,
+                        job);
+        assertThat(publication.publish(resultId)).isTrue();
+        long candidate =
+                jdbc.queryForObject(
+                        "SELECT d.\"CANDIDATE_ID\" FROM \"INGESTION\".\"DOCUMENTS\" d JOIN \"INGESTION\".\"EXTRACTIONS\" e ON e.\"CV_DOCUMENT_ID\"=d.\"ID\" JOIN \"MAPPING\".\"JOBS\" j ON j.\"EXTRACTION_ID\"=e.\"ID\" WHERE j.\"ID\"=?",
+                        Long.class,
+                        job);
+        var template = candidateQueries.detail(candidate).template();
+        assertThat(template.links()).hasSize(1);
+        assertThat(json.valueToTree(template.links().getFirst()).toString())
+                .contains("example.invalid/profile");
     }
 
     private MappingRemoteService.Reply claim(UUID request) {

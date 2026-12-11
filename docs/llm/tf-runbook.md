@@ -14,6 +14,8 @@ Không chứa secret, đường dẫn thật hoặc dữ liệu CV.
 
 ## 2. Cấu hình backend (config v6 + engine 3.0)
 
+> Chạy bench (mục 5) ở **môi trường thử** trước; chỉ active config v6 trên production khi bench không làm giảm chỉ số hiện có. Nếu bench giảm: dừng, không active v6 (hoặc làm mục 6 Rollback).
+
 ```properties
 cv.mapping.definition-file=<repo>/backend/src/main/resources/mapping/llm-extraction-config-v3.json
 cv.mapping.revision=llm-extraction-v3-r1
@@ -36,8 +38,8 @@ Khởi động lại backend để kích hoạt config; remap chốt `CONFIG_ID`
 
 ## 4. Các bước rerun
 
-1. OCR lại toàn bộ để có link nhúng, theo từng đợt (tối đa 1000 tài liệu/đợt; đợt lớn hơn bị từ chối
-   `400 BATCH_TOO_LARGE`, hãy chia theo batch nhỏ hơn):
+1. OCR lại toàn bộ để có link nhúng, theo từng batch (tối đa `cv.batch.max-files` tài liệu/batch, trần cứng 1000; batch lớn hơn bị từ chối
+   `400 BATCH_TOO_LARGE`). Tài liệu không thuộc batch nào (BATCH_ID null) dùng API từng tài liệu:
 
    ```bash
    curl -fsS -b "$COOKIE_JAR" -H "X-XSRF-TOKEN: $CSRF" -X POST \
@@ -53,8 +55,8 @@ Khởi động lại backend để kích hoạt config; remap chốt `CONFIG_ID`
 2. Chờ OCR xong: extraction mới ⇒ mapping scan hiện có xử lý ⇒ publish (bản mới nhất thắng; HR đã sửa ⇒ proposal).
 3. Remap engine 3.0 sau khi config v6 đã active (xem [remap-runbook](../search/remap-runbook.md)):
    `POST /api/admin/mapping/remaps` với `{"scope":"ALL"}` hoặc `{"scope":"BATCH","batchId":<id>}`.
-   Mã `ISSUE` mới được chấp nhận: `CONTACT_IN_REFERENCE`, `SALARY_UNPARSED`, `LINK_INVALID`, `LINKS_TRUNCATED`,
-   `TEMPLATE_EVIDENCE_INVALID`, `TEMPLATE_VALUE_INVALID`, `TEMPLATE_TRUNCATED`.
+   Mã `ISSUE` mới được chấp nhận: `CONTACT_IN_REFERENCE`, `LINK_INVALID`, `TEMPLATE_EVIDENCE_INVALID`, `TEMPLATE_VALUE_INVALID`, `TEMPLATE_TRUNCATED`
+   và mã llm-worker `V3_LIMIT_EXCEEDED`, `DOMAIN_INVALID`, `DOMAIN_NOT_IN_TABLE`, `EDUCATION_EMPTY`, `PRODUCT_UNLINKED`.
 4. Rebuild search index (tính lại `ABOUT_FOLDED`, khóa tên tỉnh): `POST /api/admin/search/rebuild`
    ([search-v2-runbook](../search/search-v2-runbook.md)). Đổi tỉnh làm kết quả lọc theo tỉnh cũ thay đổi - đúng
    thiết kế; rebuild sau deploy.
@@ -68,6 +70,7 @@ Khởi động lại backend để kích hoạt config; remap chốt `CONFIG_ID`
   `REMAP_RUN_ID`; `GET /api/admin/mapping/remaps/{id}` cho tiến độ.
 - Đếm issue code TF trong `MAPPING.RESULTS` bằng cách đọc mảng `issues` (không in nội dung CV).
 - Bench: không giảm chỉ số hiện có (ví dụ vị trí 0,93/0,96); giảm thì dừng, không bật engine 3.0.
+  Bước dừng: nếu bench giảm, dừng ở đây (chưa remap/bật engine 3.0 trên production) và theo mục 6.
 - Rủi ro đo trong bench: số liên hệ nằm sau tiêu đề References; trùng giữa training và certificates.
 
 ## 6. Rollback

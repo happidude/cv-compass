@@ -281,12 +281,15 @@ class RemapIntegrationTests {
         for (String code :
                 List.of(
                         "CONTACT_IN_REFERENCE",
-                        "SALARY_UNPARSED",
                         "LINK_INVALID",
-                        "LINKS_TRUNCATED",
                         "TEMPLATE_EVIDENCE_INVALID",
                         "TEMPLATE_VALUE_INVALID",
-                        "TEMPLATE_TRUNCATED"))
+                        "TEMPLATE_TRUNCATED",
+                        "V3_LIMIT_EXCEEDED",
+                        "DOMAIN_INVALID",
+                        "DOMAIN_NOT_IN_TABLE",
+                        "EDUCATION_EMPTY",
+                        "PRODUCT_UNLINKED"))
             assertThat(
                             remaps.create(
                                             new RemapRequest("ISSUE", null, null, null, code),

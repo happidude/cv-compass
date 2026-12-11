@@ -1,5 +1,6 @@
 package com.cvcompass.backend.ingestion.service;
 
+import com.cvcompass.backend.ingestion.config.BatchProperties;
 import com.cvcompass.backend.ingestion.dto.OcrBatchRerun;
 import com.cvcompass.backend.ingestion.dto.OcrRerun;
 import com.cvcompass.backend.ingestion.exception.BatchNotFoundException;
@@ -18,8 +19,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Queues a new OCR generation; never touches existing PDFs, jobs, attempts or extractions. */
 @Service
 public class OcrRerunService {
-    public static final int MAX_BATCH_DOCUMENTS = 1000;
-
     private final CvDocumentRepository documents;
     private final CvImportBatchRepository batches;
     private final CvProcessingJobRepository jobs;
@@ -47,8 +46,9 @@ public class OcrRerunService {
 
     public OcrBatchRerun rerunBatch(long batchId) {
         if (!batches.existsById(batchId)) throw new BatchNotFoundException();
-        var ids = documents.idsByBatch(batchId, PageRequest.of(0, MAX_BATCH_DOCUMENTS + 1));
-        if (ids.size() > MAX_BATCH_DOCUMENTS) throw new OcrRerunException(400, "BATCH_TOO_LARGE");
+        var ids = documents.idsByBatch(batchId, PageRequest.of(0, BatchProperties.MAX_FILES + 1));
+        if (ids.size() > BatchProperties.MAX_FILES)
+            throw new OcrRerunException(400, "BATCH_TOO_LARGE");
         int queued = 0, active = 0, notAdmitted = 0;
         for (long id : ids) {
             Attempt attempt;
@@ -61,7 +61,7 @@ public class OcrRerunService {
             else if (attempt.active()) active++;
             else notAdmitted++;
         }
-        return new OcrBatchRerun(ids.size(), queued, active, notAdmitted);
+        return new OcrBatchRerun(queued + active + notAdmitted, queued, active, notAdmitted);
     }
 
     private static final class Attempt {
@@ -87,9 +87,21 @@ public class OcrRerunService {
         try {
             return transaction.execute(status -> locked(documentId));
         } catch (DataIntegrityViolationException raced) {
-            // UQ_OCR_ACTIVE_DOCUMENT is the last guard when another writer queued first.
+            // UQ_OCR_ACTIVE_DOCUMENT is the last guard when another writer queued first;
+            // any other integrity failure is a real error and must surface.
+            if (!activeJobConflict(raced)) throw raced;
             return new Attempt(Optional.empty(), true);
         }
+    }
+
+    private static boolean activeJobConflict(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause())
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && violation.getConstraintName() != null
+                    && (violation.getConstraintName().contains("UQ_OCR_ACTIVE_DOCUMENT")
+                            || violation.getConstraintName().contains("UQ_OCR_JOB_GENERATION")))
+                return true;
+        return false;
     }
 
     private Attempt locked(long documentId) {
