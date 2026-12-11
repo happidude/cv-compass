@@ -7,7 +7,7 @@ Implement: subagent Claude `implementer` → `verifier` (affected) → `reviewer
 
 ## 0. Hiện trạng đã kiểm lại (khác/bổ sung so với brief)
 
-- **Tỉnh khi lưu không bị gộp.** `PersonalInfoProvinces` (63 tên: 34 hiện hành + 29 tỉnh cũ đã sáp nhập; "Thừa Thiên Huế" là alias của "Huế") trả đúng tên CV ghi;
+- **Tỉnh khi lưu không bị gộp.** `PersonalInfoProvinces` (63 tỉnh cũ + "Huế") trả đúng tên CV ghi;
   `PROFILES.LOCATION_PROVINCE` = tên đó. Việc quy về 34 tỉnh xảy ra ở **index**: `SearchIndexer` gọi
   `SearchIndexRepository.provinceCode(fold(province))` tra `PROVINCE_ALIASES` (30 dòng `OLD_NAME`) → `PROVINCE_CODE`.
   `Provinces.canonical` trả null khi chuỗi chứa 2 tỉnh khác nhau (giữ nguyên tính thận trọng này).
