@@ -9,6 +9,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestContextManager;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -82,6 +83,24 @@ class OcrRerunIntegrationTests extends OcrRerunTestSupport {
         assertThat(row("EXTRACTIONS", extraction)).isEqualTo(extractionBefore);
         assertThat(post(admin, "/api/admin/documents/9223372036854775807/ocr-reruns").statusCode())
                 .isEqualTo(404);
+    }
+
+    @MockitoSpyBean com.cvcompass.backend.ingestion.repository.CvProcessingJobRepository jobSpy;
+
+    @Test
+    void realUniqueViolationOnTheActiveIndexBecomesConflict() throws Exception {
+        long doc = document(null);
+        job(doc, "PENDING", 1);
+        // Skip the pre-check so the insert hits UQ_OCR_ACTIVE_DOCUMENT in Postgres.
+        org.mockito.Mockito.doReturn(false).when(jobSpy).hasActive(doc);
+        try {
+            var response = post(session("ADMIN"), "/api/admin/documents/" + doc + "/ocr-reruns");
+            assertThat(response.statusCode()).isEqualTo(409);
+            assertThat(code(response)).isEqualTo("OCR_JOB_ACTIVE");
+            assertThat(jobs(doc)).isEqualTo(1);
+        } finally {
+            org.mockito.Mockito.reset(jobSpy);
+        }
     }
 
     @Test

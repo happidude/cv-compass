@@ -436,6 +436,21 @@ class MappingRemoteIntegrationTests {
 
     @Test
     void remapWithV6ConfigRunsEngineThreeEndToEndIntoProfileTemplate() throws Exception {
+        Long previous =
+                jdbc.queryForObject(
+                        "SELECT \"ACTIVE_CONFIG_ID\" FROM \"MAPPING\".\"SETTINGS\" WHERE \"ID\"=1",
+                        Long.class);
+        try {
+            remapV6EndToEnd();
+        } finally {
+            // Do not leak the activated v6 config into other tests.
+            jdbc.update(
+                    "UPDATE \"MAPPING\".\"SETTINGS\" SET \"ACTIVE_CONFIG_ID\"=? WHERE \"ID\"=1",
+                    previous);
+        }
+    }
+
+    private void remapV6EndToEnd() throws Exception {
         extraRaw = "\nhttps://example.invalid/profile";
         long first = seed(null, MappingRemoteFixtures.definitionV2());
         extraRaw = null;

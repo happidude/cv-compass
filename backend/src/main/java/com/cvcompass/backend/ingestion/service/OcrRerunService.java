@@ -95,13 +95,29 @@ public class OcrRerunService {
     }
 
     private static boolean activeJobConflict(Throwable failure) {
-        for (Throwable cause = failure; cause != null; cause = cause.getCause())
-            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
-                    && violation.getConstraintName() != null
-                    && (violation.getConstraintName().contains("UQ_OCR_ACTIVE_DOCUMENT")
-                            || violation.getConstraintName().contains("UQ_OCR_JOB_GENERATION")))
-                return true;
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            String name = null;
+            if (cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState()))
+                name = postgresConstraint(sql);
+            else if (cause instanceof org.hibernate.exception.ConstraintViolationException v)
+                name = v.getConstraintName();
+            if (name != null
+                    && (name.contains("UQ_OCR_ACTIVE_DOCUMENT")
+                            || name.contains("UQ_OCR_JOB_GENERATION"))) return true;
+        }
         return false;
+    }
+
+    // The driver is runtime-only, so read the locale-independent constraint field reflectively.
+    private static String postgresConstraint(java.sql.SQLException sql) {
+        try {
+            Object message = sql.getClass().getMethod("getServerErrorMessage").invoke(sql);
+            return message == null
+                    ? null
+                    : (String) message.getClass().getMethod("getConstraint").invoke(message);
+        } catch (ReflectiveOperationException | RuntimeException notPostgres) {
+            return null;
+        }
     }
 
     private Attempt locked(long documentId) {
