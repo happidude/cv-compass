@@ -1102,5 +1102,12 @@
     ],
     "ongoingReferenceDates": ["2026-01-01"],
     "hasYearOnlyPeriods": false
+  },
+  "extended": {
+    "products": [],
+    "skills": [],
+    "educations": [],
+    "languages": [],
+    "certificates": []
   }
 }

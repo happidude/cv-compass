@@ -14,4 +14,5 @@ public record Profile(
         List<Experience> experiences,
         List<ExperienceGroup> experienceGroups,
         List<CandidateDocuments.Document> documents,
-        ExperienceSummary experienceSummary) {}
+        ExperienceSummary experienceSummary,
+        Extended extended) {}

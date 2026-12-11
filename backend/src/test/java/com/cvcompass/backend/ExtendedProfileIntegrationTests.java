@@ -1,0 +1,300 @@
+package com.cvcompass.backend;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.cvcompass.backend.candidate.service.CandidateQueryService;
+import com.cvcompass.backend.mapping.dto.PersonalInfoDefinition;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestContextManager;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+@SpringBootTest(properties = {"cv.mapping.enabled=false", "cv.candidate.publication.enabled=false"})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@Transactional
+class ExtendedProfileIntegrationTests {
+    private static final IsolatedPostgresSchema DATABASE = new IsolatedPostgresSchema();
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired CandidateQueryService queries;
+    @Autowired com.cvcompass.backend.mapping.service.MappingService mapping;
+    @Autowired com.cvcompass.backend.candidate.service.CandidateRevisionService revisions;
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) throws Exception {
+        DATABASE.configure(registry);
+    }
+
+    @AfterAll
+    static void cleanup() throws Exception {
+        new TestContextManager(ExtendedProfileIntegrationTests.class)
+                .getTestContext()
+                .markApplicationContextDirty(DirtiesContext.HierarchyMode.EXHAUSTIVE);
+        DATABASE.close();
+    }
+
+    @Test
+    void profileExposesMergedNotDeletedExtendedRowsWithSources() throws Exception {
+        long candidate =
+                jdbc.queryForObject(
+                        "INSERT INTO \"CANDIDATE\".\"CANDIDATES\" (\"CREATED_AT\") VALUES (CURRENT_TIMESTAMP) RETURNING \"ID\"",
+                        Long.class);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"PROFILES\" (\"CANDIDATE_ID\") VALUES (?)", candidate);
+        long older = document(candidate, "2026-01-01T00:00:00Z");
+        long newer = document(candidate, "2026-01-02T00:00:00Z");
+        var live = experience(candidate, false);
+        var gone = experience(candidate, true);
+
+        skill(candidate, older, "Synthetic Tool", "synthetic tool", false);
+        skill(candidate, newer, "synthetic  TOOL", "synthetic tool", false);
+        skill(candidate, newer, "Removed Tool", "removed tool", true);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"LANGUAGES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"LANGUAGE_RAW\",\"LANGUAGE_FOLDED\",\"LANGUAGE_CODE\",\"LEVEL_RAW\") VALUES (?,'UNVERIFIED','USER',?,'Tiếng Anh','tieng anh','en','B2')",
+                candidate,
+                older);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"CERTIFICATES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"NAME_RAW\",\"NAME_FOLDED\",\"ISSUER_RAW\",\"YEAR\") VALUES (?,'EDITED','USER','Synthetic Cert','synthetic cert','Synthetic Body',2020)",
+                candidate);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"EDUCATIONS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"SCHOOL_RAW\",\"SCHOOL_FOLDED\",\"DEGREE_RAW\",\"DEGREE_LEVEL\",\"START_DATE\",\"START_PRECISION\",\"END_DATE\",\"END_PRECISION\") VALUES (?,'UNVERIFIED','USER',?,'Synthetic Uni','synthetic uni','Cử nhân','BACHELOR','2010-01-01','YEAR','2014-01-01','YEAR')",
+                candidate,
+                older);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"EDUCATIONS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"SCHOOL_RAW\",\"SCHOOL_FOLDED\",\"DEGREE_RAW\",\"DEGREE_LEVEL\",\"START_DATE\",\"START_PRECISION\",\"END_DATE\",\"END_PRECISION\") VALUES (?,'UNVERIFIED','USER',?,'Synthetic Uni','synthetic uni','Cu nhan','BACHELOR','2010-01-01','YEAR','2014-01-01','YEAR')",
+                candidate,
+                newer);
+        product(candidate, live, newer, "Alpha", "alpha", "BANKING", null, false);
+        product(candidate, live, null, "Beta", "beta", "OTHER", "Synthetic Field", false);
+        product(candidate, gone, newer, "Hidden", "hidden", "BANKING", null, false);
+
+        var extended = queries.detail(candidate).extended();
+        assertThat(extended.skills()).hasSize(1);
+        assertThat(extended.skills().getFirst().documentId()).isEqualTo(newer);
+        assertThat(extended.skills().getFirst().sources()).hasSize(2);
+        assertThat(extended.languages().getFirst().values())
+                .containsEntry("languageCode", "en")
+                .containsEntry("levelRaw", "B2");
+        assertThat(extended.certificates().getFirst().values()).containsEntry("year", 2020);
+        assertThat(extended.educations()).hasSize(1);
+        assertThat(extended.educations().getFirst().sources()).hasSize(2);
+        assertThat(extended.educations().getFirst().values())
+                .containsEntry("degreeLevel", "BACHELOR")
+                .containsEntry("startDate", "2010-01-01")
+                .containsEntry("startPrecision", "YEAR");
+        assertThat(extended.products())
+                .extracting(item -> item.values().get("nameRaw"))
+                .containsExactly("Alpha", "Beta");
+        assertThat(extended.products().getFirst().values())
+                .containsEntry("domainLabel", "Ngân hàng")
+                .containsEntry("experienceId", live.toString());
+        assertThat(extended.products().get(1).values())
+                .containsEntry("domainOtherLabel", "Synthetic Field");
+        var node = json.valueToTree(queries.detail(candidate));
+        assertThat(node.path("extended").path("skills").get(0).path("nameRaw").asString())
+                .isEqualTo("synthetic  TOOL");
+        assertThat(node.path("extended").path("skills").get(0).path("evidence").isObject())
+                .isTrue();
+    }
+
+    private long candidate() {
+        long candidate =
+                jdbc.queryForObject(
+                        "INSERT INTO \"CANDIDATE\".\"CANDIDATES\" (\"CREATED_AT\") VALUES (CURRENT_TIMESTAMP) RETURNING \"ID\"",
+                        Long.class);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"PROFILES\" (\"CANDIDATE_ID\") VALUES (?)", candidate);
+        return candidate;
+    }
+
+    @Test
+    void deletedLanguagesEducationsAndCertificatesAreExcluded() {
+        long candidate = candidate();
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"LANGUAGES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"LANGUAGE_RAW\",\"LANGUAGE_FOLDED\",\"DELETED\") VALUES (?,'EDITED','USER','Synthetic Tongue','synthetic tongue',true)",
+                candidate);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"EDUCATIONS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"SCHOOL_RAW\",\"SCHOOL_FOLDED\",\"DELETED\") VALUES (?,'EDITED','USER','Synthetic Uni','synthetic uni',true)",
+                candidate);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"CERTIFICATES\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"NAME_RAW\",\"NAME_FOLDED\",\"DELETED\") VALUES (?,'EDITED','USER','Synthetic Cert','synthetic cert',true)",
+                candidate);
+        var extended = queries.detail(candidate).extended();
+        assertThat(extended.languages()).isEmpty();
+        assertThat(extended.educations()).isEmpty();
+        assertThat(extended.certificates()).isEmpty();
+    }
+
+    @Test
+    void hrRowBeatsNewerDocumentRow() throws Exception {
+        long candidate = candidate();
+        long older = document(candidate, "2026-01-01T00:00:00Z");
+        long newer = document(candidate, "2026-01-02T00:00:00Z");
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"SKILLS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'EDITED','USER',?,'Hr Skill','synthetic skill')",
+                candidate,
+                older);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"SKILLS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"RESULT_ID\",\"NAME_RAW\",\"NAME_FOLDED\") VALUES (?,'UNVERIFIED','MAPPING',?,?,'Newer Skill','synthetic skill')",
+                candidate,
+                newer,
+                mappingResult(newer));
+        var skills = queries.detail(candidate).extended().skills();
+        assertThat(skills).hasSize(1);
+        assertThat(skills.getFirst().values()).containsEntry("nameRaw", "Hr Skill");
+        assertThat(skills.getFirst().state()).isEqualTo("EDITED");
+        assertThat(skills.getFirst().sources()).hasSize(2);
+    }
+
+    @Test
+    void productsOfTwoPositionsInOneGroupMergeAcrossDocuments() {
+        long candidate = candidate();
+        long older = document(candidate, "2026-01-01T00:00:00Z");
+        long newer = document(candidate, "2026-01-02T00:00:00Z");
+        var first = groupedExperience(candidate, older);
+        var second = groupedExperience(candidate, newer);
+        product(candidate, first, older, "Alpha", "alpha", null, null, false);
+        product(candidate, second, newer, "Alpha", "alpha", "BANKING", null, false);
+        var groups = queries.detail(candidate);
+        assertThat(groups.experienceGroups()).hasSize(1);
+        var products = groups.extended().products();
+        assertThat(products).hasSize(1);
+        assertThat(products.getFirst().documentId()).isEqualTo(newer);
+        assertThat(products.getFirst().sources()).hasSize(2);
+    }
+
+    @Test
+    void productWithoutDomainHasNoLabel() {
+        long candidate = candidate();
+        var experience = experience(candidate, false);
+        product(candidate, experience, null, "Alpha", "alpha", null, null, false);
+        var values = queries.detail(candidate).extended().products().getFirst().values();
+        assertThat(values).containsEntry("domainCode", null).containsEntry("domainLabel", null);
+    }
+
+    @Test
+    void historySnapshotKeepsExtendedButNotDerivedSummaries() {
+        long candidate = candidate();
+        skill(
+                candidate,
+                document(candidate, "2026-01-01T00:00:00Z"),
+                "Synthetic Tool",
+                "synthetic tool",
+                false);
+        var profile = queries.detail(candidate);
+        revisions.revision(candidate, profile.version(), "synthetic", "TEST", null, profile);
+        var after = revisions.history(candidate, null, 10).getFirst().after();
+        assertThat(after.has("extended")).isTrue();
+        assertThat(after.path("extended").path("skills")).hasSize(1);
+        assertThat(after.has("experienceSummary")).isFalse();
+        assertThat(after.has("experienceGroups")).isFalse();
+    }
+
+    /** Minimal valid MAPPING.RESULTS row for a document, so ORIGIN=MAPPING rows satisfy V18. */
+    private long mappingResult(long document) throws Exception {
+        var tree =
+                (ObjectNode)
+                        json.readTree(
+                                getClass()
+                                        .getResourceAsStream(
+                                                "/mapping/personal-info-config-v3.5.json"));
+        tree.put("revision", "synthetic-extended-" + UUID.randomUUID());
+        var definition = json.treeToValue(tree, PersonalInfoDefinition.class);
+        long config = mapping.register(definition.revision(), definition);
+        long ocrJob =
+                jdbc.queryForObject(
+                        "INSERT INTO \"INGESTION\".\"PROCESSING_JOBS\" (\"CV_DOCUMENT_ID\",\"STATUS\") VALUES (?,'PENDING') RETURNING \"ID\"",
+                        Long.class,
+                        document);
+        long extraction =
+                jdbc.queryForObject(
+                        "INSERT INTO \"INGESTION\".\"EXTRACTIONS\" (\"CV_DOCUMENT_ID\",\"PROCESSING_JOB_ID\",\"EXTRACTION_METHOD\") VALUES (?,?,'OCR') RETURNING \"ID\"",
+                        Long.class,
+                        document,
+                        ocrJob);
+        long job =
+                jdbc.queryForObject(
+                        "INSERT INTO \"MAPPING\".\"JOBS\" (\"EXTRACTION_ID\",\"CONFIG_ID\",\"ENGINE_VERSION\") VALUES (?,?,'synthetic-engine') RETURNING \"ID\"",
+                        Long.class,
+                        extraction,
+                        config);
+        return jdbc.queryForObject(
+                "INSERT INTO \"MAPPING\".\"RESULTS\" (\"JOB_ID\",\"SCHEMA_VERSION\",\"QUALITY\",\"DIGEST\",\"RESULT\") VALUES (?,3,'NEEDS_REVIEW',?,'{}'::jsonb) RETURNING \"ID\"",
+                Long.class,
+                job,
+                "a".repeat(64));
+    }
+
+    private UUID groupedExperience(long candidate, long document) {
+        var id = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"EXPERIENCES\" (\"ID\",\"CANDIDATE_ID\",\"DATA\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"START_DATE\",\"START_PRECISION\",\"END_DATE\",\"END_PRECISION\") VALUES (?,?,'{\"company\":{\"raw\":\"Synthetic Co\"},\"title\":{\"raw\":\"Synthetic Role\"}}'::jsonb,'EDITED','USER',?,'2020-01-01','DAY','2022-12-31','DAY')",
+                id,
+                candidate,
+                document);
+        return id;
+    }
+
+    private long document(long candidate, String importedAt) {
+        return jdbc.queryForObject(
+                """
+                INSERT INTO "INGESTION"."DOCUMENTS" ("CANDIDATE_ID","ORIGINAL_FILENAME","STORAGE_PATH","FILE_SIZE","MIME_TYPE","SHA256","STATUS","CREATED_AT")
+                VALUES (?,'synthetic.pdf','synthetic.pdf',1,'application/pdf',?,'COMPLETED',?) RETURNING "ID"
+                """,
+                Long.class,
+                candidate,
+                "a".repeat(64),
+                OffsetDateTime.parse(importedAt));
+    }
+
+    private UUID experience(long candidate, boolean deleted) {
+        var id = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"EXPERIENCES\" (\"ID\",\"CANDIDATE_ID\",\"DATA\",\"STATE\",\"ORIGIN\",\"DELETED\") VALUES (?,?,'{}'::jsonb,'EDITED','USER',?)",
+                id,
+                candidate,
+                deleted);
+        return id;
+    }
+
+    private void skill(long candidate, long document, String raw, String folded, boolean deleted) {
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"SKILLS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"NAME_RAW\",\"NAME_FOLDED\",\"DELETED\") VALUES (?,'UNVERIFIED','USER',?,?,?,?)",
+                candidate,
+                document,
+                raw,
+                folded,
+                deleted);
+    }
+
+    private void product(
+            long candidate,
+            UUID experience,
+            Long document,
+            String raw,
+            String folded,
+            String domain,
+            String other,
+            boolean deleted) {
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" (\"CANDIDATE_ID\",\"STATE\",\"ORIGIN\",\"DOCUMENT_ID\",\"EXPERIENCE_ID\",\"NAME_RAW\",\"NAME_FOLDED\",\"DOMAIN_CODE\",\"DOMAIN_OTHER_LABEL\",\"DELETED\") VALUES (?,'UNVERIFIED','USER',?,?,?,?,?,?,?)",
+                candidate,
+                document,
+                experience,
+                raw,
+                folded,
+                domain,
+                other,
+                deleted);
+    }
+}

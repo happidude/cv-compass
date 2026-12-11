@@ -1,12 +1,14 @@
 package com.cvcompass.backend.candidate.service;
 
 import com.cvcompass.backend.candidate.dto.ExperienceReadRow;
+import com.cvcompass.backend.candidate.dto.Extended;
 import com.cvcompass.backend.candidate.dto.Page;
 import com.cvcompass.backend.candidate.dto.Profile;
 import com.cvcompass.backend.candidate.dto.Proposal;
 import com.cvcompass.backend.candidate.dto.Summary;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
+import com.cvcompass.backend.candidate.repository.ExtendedRepository;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -14,14 +16,17 @@ import org.springframework.stereotype.Service;
 @Service
 public class CandidateQueryService {
     private final CandidateProfileRepository repository;
+    private final ExtendedRepository extended;
     private final CandidateDocuments documents;
     private final CandidateExperienceTotals experienceTotals;
 
     public CandidateQueryService(
             CandidateProfileRepository repository,
+            ExtendedRepository extended,
             CandidateDocuments documents,
             CandidateExperienceTotals experienceTotals) {
         this.repository = repository;
+        this.extended = extended;
         this.documents = documents;
         this.experienceTotals = experienceTotals;
     }
@@ -44,6 +49,7 @@ public class CandidateQueryService {
         var row = rows.getFirst();
         var experienceRows = repository.experiences(id);
         var linkedDocuments = documents.list(id);
+        var groups = ExperienceGroups.group(experienceRows, linkedDocuments);
         var totals = experienceTotals.summarize(experienceRows, linkedDocuments);
         return new Profile(
                 id,
@@ -53,9 +59,15 @@ public class CandidateQueryService {
                 row.basicOrigin(),
                 row.extensions(),
                 experienceRows.stream().map(ExperienceReadRow::experience).toList(),
-                ExperienceGroups.group(experienceRows, linkedDocuments),
+                groups,
                 linkedDocuments,
-                totals);
+                totals,
+                new Extended(
+                        ExtendedGroups.products(extended.products(id), groups, linkedDocuments),
+                        ExtendedGroups.merge(extended.skills(id), linkedDocuments),
+                        ExtendedGroups.merge(extended.educations(id), linkedDocuments),
+                        ExtendedGroups.merge(extended.languages(id), linkedDocuments),
+                        ExtendedGroups.merge(extended.certificates(id), linkedDocuments)));
     }
 
     public List<Proposal> proposals(long id, Long ignored, int size) {

@@ -21,7 +21,14 @@
           "filename": "synthetic.pdf",
           "importedAt": "2026-01-01T00:00:00Z"
         }
-      ]
+      ],
+      "extended": {
+        "products": [],
+        "skills": [],
+        "educations": [],
+        "languages": [],
+        "certificates": []
+      }
     },
     "after": {
       "id": 1,
@@ -1047,7 +1054,14 @@
           "filename": "synthetic.pdf",
           "importedAt": "2026-01-01T00:00:00Z"
         }
-      ]
+      ],
+      "extended": {
+        "products": [],
+        "skills": [],
+        "educations": [],
+        "languages": [],
+        "certificates": []
+      }
     },
     "at": "2026-01-01T00:00:00Z"
   }

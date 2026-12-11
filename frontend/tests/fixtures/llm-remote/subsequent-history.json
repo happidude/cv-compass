@@ -1028,7 +1028,14 @@
           "resultId": 1,
           "documentId": 1
         }
-      ]
+      ],
+      "extended": {
+        "products": [],
+        "skills": [],
+        "educations": [],
+        "languages": [],
+        "certificates": []
+      }
     },
     "after": {
       "id": 1,
@@ -2054,7 +2061,14 @@
           "resultId": 1,
           "documentId": 1
         }
-      ]
+      ],
+      "extended": {
+        "products": [],
+        "skills": [],
+        "educations": [],
+        "languages": [],
+        "certificates": []
+      }
     },
     "at": "2026-01-01T00:00:00Z"
   },
@@ -2080,7 +2094,14 @@
         "schemaVersion": 1
       },
       "basicOrigin": "MAPPING",
-      "experiences": []
+      "experiences": [],
+      "extended": {
+        "products": [],
+        "skills": [],
+        "educations": [],
+        "languages": [],
+        "certificates": []
+      }
     },
     "after": {
       "id": 1,
@@ -3106,7 +3127,14 @@
           "resultId": 1,
           "documentId": 1
         }
-      ]
+      ],
+      "extended": {
+        "products": [],
+        "skills": [],
+        "educations": [],
+        "languages": [],
+        "certificates": []
+      }
     },
     "at": "2026-01-01T00:00:00Z"
   }
