@@ -2,6 +2,7 @@ import { Button, Empty, ErrorNotice, Loading } from "../../shared/ui";
 import { ExperienceForm } from "./experience-form";
 import { ExperienceValues, type Evidence } from "./experience";
 import { PersonalProposal } from "./personal-info";
+import { ExtendedProposal } from "./proposal-extended";
 import type { Basic, Profile, Proposal } from "./schema";
 import type { UseQueryResult } from "@tanstack/react-query";
 type Act = (
@@ -74,6 +75,18 @@ export function ProposalsSection({
                     decision,
                     targetExperienceId: null,
                     ...(edited ? { data: edited } : {}),
+                  })
+                }
+              />
+            ) : proposal.kind === "EXTENDED" ? (
+              <ExtendedProposal
+                key={proposal.id}
+                proposal={proposal}
+                saving={saving}
+                onDecision={(decision) =>
+                  run("/proposals/" + proposal.id, "POST", {
+                    decision,
+                    targetExperienceId: null,
                   })
                 }
               />

@@ -1,5 +1,6 @@
 import { Badge } from "../../shared/ui";
 import { EvidenceButton } from "./evidence";
+import { AddItem } from "./extended-edit";
 import { List, text, type Source } from "./profile-parts";
 import type { Basic, ExtendedItem, PersonalInfo } from "./schema";
 
@@ -92,7 +93,7 @@ export function BasicExtras({
           <strong>Liên kết:</strong>
         </p>
         <div className="field-row__body">
-          <List items={links} {...source}>
+          <List items={links} section="links" {...source}>
             {(item) => {
               const raw = text(item, "urlRaw");
               const href =
@@ -112,6 +113,7 @@ export function BasicExtras({
               );
             }}
           </List>
+          <AddItem section="links" edit={source.edit} />
         </div>
       </div>
     </div>

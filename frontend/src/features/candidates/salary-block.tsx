@@ -1,4 +1,5 @@
 import { Empty } from "../../shared/ui";
+import { AddItem } from "./extended-edit";
 import { amount, Block, join, List, text, type Source } from "./profile-parts";
 import type { ExtendedItem, Profile } from "./schema";
 
@@ -67,11 +68,23 @@ export function SalaryBlock({
               </p>
               <div className="field-row__body">
                 {item ? (
-                  <List items={[item]} {...source}>
+                  <List
+                    items={[item]}
+                    section="salaries"
+                    fixed={{ kind: kind.toUpperCase() }}
+                    {...source}
+                  >
                     {(row) => <SalaryValue item={row} />}
                   </List>
                 ) : (
-                  <Empty inline>Chưa có</Empty>
+                  <>
+                    <Empty inline>Chưa có</Empty>
+                    <AddItem
+                      section="salaries"
+                      edit={source.edit}
+                      fixed={{ kind: kind.toUpperCase() }}
+                    />
+                  </>
                 )}
               </div>
             </div>

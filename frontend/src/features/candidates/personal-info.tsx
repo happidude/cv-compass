@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { z } from "zod";
 import { Badge, Button } from "../../shared/ui";
 import { EvidenceButton } from "./evidence";
+import { PersonalProposalExtras } from "./proposal-extended";
 import type { Basic, PersonalInfo, Proposal, evidenceSchema } from "./schema";
 export const personalFields = [
   "fullName",
@@ -12,7 +13,12 @@ export const personalFields = [
   "summary",
   "gender",
 ] as const;
-const labels: Record<(typeof personalFields)[number], string> = {
+/** Basic fields HR can edit: the shared personal ones plus objective and hometown. */
+const formFields = [...personalFields, "objective", "hometown"] as const;
+export type BasicPatch = Basic & { referencesOnRequest?: boolean };
+const labels: Record<(typeof formFields)[number], string> = {
+  objective: "Mục tiêu",
+  hometown: "Quê quán",
   fullName: "Họ tên",
   dateOfBirth: "Ngày sinh",
   email: "Email",
@@ -173,18 +179,22 @@ export function PersonalFields({
 }
 export function PersonalForm({
   initial,
+  referencesOnRequest,
   onSave,
   onCancel,
 }: {
   initial: Basic;
-  onSave: (patch: Basic) => Promise<void>;
+  /** When defined, the form offers the "references on request" flag. */
+  referencesOnRequest?: boolean;
+  onSave: (patch: BasicPatch) => Promise<void>;
   onCancel: () => void;
 }) {
   const [data, setData] = useState(initial);
-  const [dirty, setDirty] = useState<Basic>({});
+  const [flag, setFlag] = useState(referencesOnRequest ?? false);
+  const [dirty, setDirty] = useState<BasicPatch>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  function update(key: (typeof personalFields)[number], value: string) {
+  function update(key: (typeof formFields)[number], value: string) {
     setData({ ...data, [key]: value });
     setDirty({ ...dirty, [key]: value === "" ? null : value });
   }
@@ -205,13 +215,16 @@ export function PersonalForm({
       }}
     >
       <div className="form-grid">
-        {personalFields.map((key) => (
+        {formFields.map((key) => (
           <label
             key={key}
-            className={"field" + (key === "summary" ? " span-2" : "")}
+            className={
+              "field" +
+              (key === "summary" || key === "objective" ? " span-2" : "")
+            }
           >
             {labels[key]}
-            {key === "summary" ? (
+            {key === "summary" || key === "objective" ? (
               <textarea
                 className="textarea"
                 value={data[key] ?? ""}
@@ -228,6 +241,22 @@ export function PersonalForm({
             )}
           </label>
         ))}
+        {referencesOnRequest !== undefined && (
+          <label className="field span-2">
+            Cung cấp người tham chiếu khi được yêu cầu
+            <input
+              type="checkbox"
+              checked={flag}
+              onChange={(event) => {
+                setFlag(event.target.checked);
+                setDirty({
+                  ...dirty,
+                  referencesOnRequest: event.target.checked,
+                });
+              }}
+            />
+          </label>
+        )}
       </div>
       <p className="form-note">
         Chỉ field đã sửa được gửi. Xóa hết nội dung một field là yêu cầu xóa rõ
@@ -263,7 +292,7 @@ export function PersonalProposal({
   saving: boolean;
   onDecision: (
     decision: "ACCEPT" | "EDIT" | "REJECT",
-    edited?: Basic,
+    edited?: BasicPatch,
   ) => Promise<void>;
   onEvidence: (doc: string, span: Evidence) => void;
 }) {
@@ -291,6 +320,10 @@ export function PersonalProposal({
           />
         </div>
       </div>
+      <PersonalProposalExtras
+        patch={proposal.data.patch}
+        referencesOnRequest={proposal.data.referencesOnRequest === true}
+      />
       <div className="btn-row">
         <Button
           disabled={saving}
@@ -320,6 +353,7 @@ export function PersonalProposal({
       {editing && (
         <PersonalForm
           initial={{ ...basic, ...proposal.data.patch }}
+          referencesOnRequest={proposal.data.referencesOnRequest ?? false}
           onSave={async (patch) => {
             await onDecision("EDIT", { ...proposal.data.patch, ...patch });
             setEditing(false);
