@@ -213,8 +213,10 @@ public class MappingService {
                                 new InProcessMappingProvider(
                                         PersonalInfoEngineV35.VERSION, grammarV35Engine::map),
                                 new RemoteMappingProvider(),
+                                new RemoteMappingProvider(LlmExtractionV2Definition.ENGINE_VERSION),
                                 new RemoteMappingProvider(
-                                        LlmExtractionV2Definition.ENGINE_VERSION)));
+                                        com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition
+                                                .ENGINE_VERSION)));
     }
 
     public long register(String revision, MappingConfig definition) {
@@ -226,6 +228,9 @@ public class MappingService {
                 && !revision.equals(llm.revision()))
             throw new IllegalArgumentException("MAPPING_REVISION_MISMATCH");
         if (definition instanceof LlmExtractionV2Definition llm && !revision.equals(llm.revision()))
+            throw new IllegalArgumentException("MAPPING_REVISION_MISMATCH");
+        if (definition instanceof com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition llm3
+                && !revision.equals(llm3.revision()))
             throw new IllegalArgumentException("MAPPING_REVISION_MISMATCH");
         if (definition instanceof PersonalInfoDefinition personal
                 && !revision.equals(personal.revision()))

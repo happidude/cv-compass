@@ -6,9 +6,8 @@ import com.cvcompass.backend.ingestion.api.OcrExtractionReader;
 import com.cvcompass.backend.ingestion.api.OcrExtractionReader.Extraction;
 import com.cvcompass.backend.mapping.config.MappingProperties;
 import com.cvcompass.backend.mapping.config.MappingRemoteProperties;
-import com.cvcompass.backend.mapping.dto.LlmExtractionDefinition;
-import com.cvcompass.backend.mapping.dto.LlmExtractionV2Definition;
 import com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition;
+import com.cvcompass.backend.mapping.dto.MappingVersions;
 import com.cvcompass.backend.mapping.remote.MappingRemoteException;
 import com.cvcompass.backend.mapping.remote.MappingRemoteJson;
 import com.cvcompass.backend.mapping.repository.MappingRemoteRepository;
@@ -79,10 +78,7 @@ public class MappingRemoteService {
                 engines.isArray()
                         && engines.size() == 1
                         && engines.get(0).isString()
-                        && Set.of(
-                                        LlmExtractionDefinition.ENGINE_VERSION,
-                                        LlmExtractionV2Definition.ENGINE_VERSION)
-                                .contains(engines.get(0).asString()),
+                        && MappingVersions.REMOTE_ENGINES.contains(engines.get(0).asString()),
                 422,
                 "INVALID_RESULT");
         JsonNode provenance = MappingRemoteJson.provenance(body.path("provenance"));

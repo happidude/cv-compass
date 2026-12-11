@@ -90,7 +90,7 @@ public class PublicationService {
         }
         var body = json.readTree(result.body());
         boolean v3 = mapping.personalInfo();
-        var extendedBody = mapping.schemaVersion() == 4 ? body.path("extended") : null;
+        var extendedBody = mapping.schemaVersion() >= 4 ? body.path("extended") : null;
         var personal =
                 PersonalInfoMapper.patch(
                         body, json.createObjectNode(), mapping.canonicalPersonalValues());
