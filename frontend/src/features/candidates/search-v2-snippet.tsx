@@ -5,7 +5,9 @@ function foldChar(char: string) {
     .replace(/[đĐ]/g, "d")
     .toLowerCase();
   // Keep positions 1:1 with the original text.
-  return Array.from(base)[0] ?? char;
+  const first = Array.from(base)[0];
+  // A lone combining mark folds to nothing or itself: use a placeholder that no keyword can match.
+  return !first || /[\u0300-\u036f]/.test(first) ? "\u0000" : first;
 }
 function fold(text: string) {
   return Array.from(text.normalize("NFC")).map(foldChar);
@@ -20,7 +22,7 @@ export function highlightParts(text: string, keywords: string[]) {
   const words = keywords
     .flatMap((keyword) => keyword.split(/\s+/))
     .map((word) => fold(word).join(""))
-    .filter((word) => Array.from(word).length >= 2);
+    .filter((word) => Array.from(word).length >= 2 && !word.includes("\u0000"));
   const marked = new Array<boolean>(original.length).fill(false);
   const haystack = folded.join("");
   for (const word of new Set(words)) {

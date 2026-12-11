@@ -102,7 +102,7 @@ export function SearchV2Results({
                       "Chưa có thông tin"
                     )}
                   </p>
-                  {row.province && (
+                  {row.province && (row.province.name ?? row.province.code) && (
                     <p>
                       {row.province.name ?? row.province.code}
                       {" · "}

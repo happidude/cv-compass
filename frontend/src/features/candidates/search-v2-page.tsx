@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -30,6 +31,7 @@ import {
   SearchV2Filters,
   type FilterDraft,
 } from "./search-v2-filters";
+import { candidateKeys } from "./api";
 import { SearchV2Results } from "./search-v2-results";
 import { RequestError } from "../../shared/http";
 
@@ -136,6 +138,7 @@ function choiceChip(choice: SearchChoice): SearchChip {
 export function SearchV2Page() {
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const state: SearchState = location.state?.searchV2 ?? initial;
   const options = useSearchV2Options();
   const latest = useRef(state);
@@ -604,7 +607,14 @@ export function SearchV2Page() {
                   error.fields.includes("cursor") && (
                     <Button
                       variant="secondary"
-                      onClick={() => save({ ...state, cursors: [null] })}
+                      onClick={() => {
+                        queryClient.removeQueries({
+                          queryKey: candidateKeys
+                            .v2Search(state.request, null)
+                            .slice(0, 2),
+                        });
+                        save({ ...state, cursors: [null] });
+                      }}
                     >
                       Tải lại từ đầu
                     </Button>

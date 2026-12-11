@@ -245,23 +245,30 @@ it("keeps a selected province after the search hides it", async () => {
     }),
   );
 });
-it("offers a restart when the cursor is rejected", async () => {
+it("restarts from the first page after a rejected cursor", async () => {
   const requests: Record<string, unknown>[] = [];
+  let rejected = false;
   server.use(
     http.post("/api/candidates/search/v2", async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
       requests.push(body);
-      return body.cursor
-        ? HttpResponse.json(
-            {
-              code: "VALIDATION_ERROR",
-              message: "Invalid cursor",
-              correlationId: null,
-              details: [{ field: "cursor", message: "Invalid cursor" }],
-            },
-            { status: 400 },
-          )
-        : HttpResponse.json(searchV2Page);
+      if (body.cursor && !rejected) {
+        rejected = true;
+        return HttpResponse.json(
+          {
+            code: "VALIDATION_ERROR",
+            message: "Invalid cursor",
+            correlationId: null,
+            details: [{ field: "cursor", message: "Invalid cursor" }],
+          },
+          { status: 400 },
+        );
+      }
+      return HttpResponse.json(
+        body.cursor
+          ? { ...searchV2Page, nextCursor: null, hasNext: false }
+          : { ...searchV2Page, nextCursor: "fresh-cursor" },
+      );
     }),
   );
   const user = mountPage();
@@ -271,7 +278,30 @@ it("offers a restart when the cursor is rejected", async () => {
     await screen.findByRole("button", { name: "Tải lại từ đầu" }),
   );
   await waitFor(() =>
+    expect(requests.filter((r) => r.cursor === null)).toHaveLength(2),
+  );
+  await user.click(await screen.findByRole("button", { name: "Xem thêm" }));
+  await waitFor(() =>
+    expect(requests.at(-1)).toMatchObject({ cursor: "fresh-cursor" }),
+  );
+  await waitFor(() =>
     expect(screen.queryByRole("button", { name: "Tải lại từ đầu" })).toBeNull(),
   );
-  await screen.findByRole("link", { name: "Hồ sơ tổng hợp minh họa" });
+});
+it("hides the province line when name and code are both missing", () => {
+  renderRows([
+    { ...base, province: { code: null, name: null, source: "HOMETOWN" } },
+  ]);
+  expect(screen.queryByText("Quê quán")).toBeNull();
+});
+it("ignores lone combining marks and emoji when highlighting", () => {
+  const nfd = "ke\u0301 toa\u0301n";
+  const parts = highlightParts(nfd, ["ke toan"]);
+  expect(parts.map((p) => p.text).join("")).toBe(nfd.normalize("NFC"));
+  expect(parts.filter((p) => p.hit).map((p) => p.text)).toEqual(["ké", "toán"]);
+  const emoji = highlightParts("😀 kế toán", ["toan"]);
+  expect(emoji.filter((p) => p.hit).map((p) => p.text)).toEqual(["toán"]);
+  expect(highlightParts("a\u0301", ["\u0301\u0301"])).toEqual([
+    { text: "á", hit: false },
+  ]);
 });
