@@ -29,7 +29,7 @@
 | [CATALOG.TAXONOMY_CODES](CATALOG.TAXONOMY_CODES.md) | 5 | Bảng mã phân loại theo phiên bản đã duyệt. | BASE TABLE |
 | [CATALOG.ENTRIES](CATALOG.ENTRIES.md) | 14 | Danh mục công ty và chức danh chuẩn hóa theo loại. | BASE TABLE |
 | [CATALOG.ALIASES](CATALOG.ALIASES.md) | 15 | Ánh xạ cách viết bí danh tới mục danh mục và hàng đợi chuẩn hóa; ENTRY_ID để trống khi bí danh đang chờ chuẩn hóa. | BASE TABLE |
-| [SEARCH.CANDIDATE_INDEX](SEARCH.CANDIDATE_INDEX.md) | 21 | Bản chỉ mục tìm kiếm tổng hợp theo ứng viên. | BASE TABLE |
+| [SEARCH.CANDIDATE_INDEX](SEARCH.CANDIDATE_INDEX.md) | 24 | Bản chỉ mục tìm kiếm tổng hợp theo ứng viên. | BASE TABLE |
 | [MAPPING.REMAP_RUNS](MAPPING.REMAP_RUNS.md) | 14 | Lượt chạy lại mapping theo phạm vi và cấu hình được chốt khi tạo. | BASE TABLE |
 | [CANDIDATE.EXPERIENCE_PRODUCTS](CANDIDATE.EXPERIENCE_PRODUCTS.md) | 18 | Sản phẩm gắn với từng vị trí kinh nghiệm của ứng viên. | BASE TABLE |
 | [CANDIDATE.SKILLS](CANDIDATE.SKILLS.md) | 12 | Kỹ năng của ứng viên theo từng tài liệu nguồn. | BASE TABLE |
@@ -44,6 +44,7 @@
 | [CANDIDATE.ACHIEVEMENTS](CANDIDATE.ACHIEVEMENTS.md) | 15 | Thành tích và khóa đào tạo ghi trong CV của ứng viên, theo từng tài liệu nguồn. | BASE TABLE |
 | [CANDIDATE.SALARIES](CANDIDATE.SALARIES.md) | 18 | Mức lương hiện tại hoặc mong muốn ghi trong CV của ứng viên, theo từng tài liệu nguồn. | BASE TABLE |
 | [CANDIDATE.LINKS](CANDIDATE.LINKS.md) | 14 | Liên kết ghi trong CV của ứng viên (chữ hoặc annotation), theo từng tài liệu nguồn. | BASE TABLE |
+| [CATALOG.PROVINCE_NAMES](CATALOG.PROVINCE_NAMES.md) | 4 | Tên tỉnh thành đúng như CV ghi (hiện hành và trước sáp nhập) dùng cho bộ lọc tìm kiếm. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -129,6 +130,8 @@ erDiagram
 "CATALOG.ALIASES" }o--|| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;ENTRY_ID#quot;, #quot;KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;) ON DELETE CASCADE"
 "SEARCH.CANDIDATE_INDEX" |o--|| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;) ON DELETE CASCADE"
 "SEARCH.CANDIDATE_INDEX" }o--o| "CATALOG.PROVINCES" : "FOREIGN KEY (#quot;PROVINCE_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCES#quot;(#quot;CODE#quot;)"
+"SEARCH.CANDIDATE_INDEX" }o--o| "CATALOG.PROVINCE_NAMES" : "FOREIGN KEY (#quot;HOMETOWN_PROVINCE_KEY#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCE_NAMES#quot;(#quot;NAME_FOLDED#quot;)"
+"SEARCH.CANDIDATE_INDEX" }o--o| "CATALOG.PROVINCE_NAMES" : "FOREIGN KEY (#quot;LOCATION_PROVINCE_KEY#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCE_NAMES#quot;(#quot;NAME_FOLDED#quot;)"
 "MAPPING.REMAP_RUNS" }o--|| "MAPPING.CONFIGS" : "FOREIGN KEY (#quot;CONFIG_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;CONFIGS#quot;(#quot;ID#quot;)"
 "CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.EXPERIENCE_PRODUCTS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
@@ -162,6 +165,7 @@ erDiagram
 "CANDIDATE.LINKS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.LINKS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
 "CANDIDATE.LINKS" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CATALOG.PROVINCE_NAMES" }o--o| "CATALOG.PROVINCES" : "FOREIGN KEY (#quot;CURRENT_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCES#quot;(#quot;CODE#quot;)"
 
 "public.event_publication" {
   uuid id
@@ -522,6 +526,9 @@ erDiagram
   text NAME_FOLDED
   text EMAIL_NORMALIZED
   text PHONE_NORMALIZED
+  varchar_80_ LOCATION_PROVINCE_KEY FK
+  varchar_80_ HOMETOWN_PROVINCE_KEY FK
+  text ABOUT_FOLDED
 }
 "MAPPING.REMAP_RUNS" {
   bigint ID
@@ -733,6 +740,12 @@ erDiagram
   text URL_NORMALIZED
   varchar_16_ KIND
   varchar_12_ SOURCE
+}
+"CATALOG.PROVINCE_NAMES" {
+  varchar_80_ NAME_FOLDED
+  varchar_80_ NAME
+  varchar_8_ STATUS
+  varchar_8_ CURRENT_CODE FK
 }
 ```
 

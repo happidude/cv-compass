@@ -8,7 +8,7 @@ Danh mục tỉnh thành hiệu lực phục vụ bộ lọc tìm kiếm.
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| CODE | varchar(8) |  | false | [SEARCH.CANDIDATE_INDEX](SEARCH.CANDIDATE_INDEX.md) [CATALOG.PROVINCE_ALIASES](CATALOG.PROVINCE_ALIASES.md) |  | Mã tỉnh thành hai chữ số theo Quyết định 19/2025/QĐ-TTg. |
+| CODE | varchar(8) |  | false | [SEARCH.CANDIDATE_INDEX](SEARCH.CANDIDATE_INDEX.md) [CATALOG.PROVINCE_ALIASES](CATALOG.PROVINCE_ALIASES.md) [CATALOG.PROVINCE_NAMES](CATALOG.PROVINCE_NAMES.md) |  | Mã tỉnh thành hai chữ số theo Quyết định 19/2025/QĐ-TTg. |
 | NAME | text |  | false |  |  | Tên tỉnh thành hiển thị. |
 | NAME_FOLDED | text |  | false |  |  | Tên tỉnh thành bỏ dấu, chữ thường và gộp khoảng trắng. |
 | ACTIVE | boolean | true | false |  |  | Tỉnh thành còn được sử dụng trong bộ lọc. |
@@ -35,6 +35,7 @@ erDiagram
 
 "SEARCH.CANDIDATE_INDEX" }o--o| "CATALOG.PROVINCES" : "FOREIGN KEY (#quot;PROVINCE_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCES#quot;(#quot;CODE#quot;)"
 "CATALOG.PROVINCE_ALIASES" }o--|| "CATALOG.PROVINCES" : "FOREIGN KEY (#quot;PROVINCE_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCES#quot;(#quot;CODE#quot;)"
+"CATALOG.PROVINCE_NAMES" }o--o| "CATALOG.PROVINCES" : "FOREIGN KEY (#quot;CURRENT_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCES#quot;(#quot;CODE#quot;)"
 
 "CATALOG.PROVINCES" {
   varchar_8_ CODE
@@ -64,12 +65,21 @@ erDiagram
   text NAME_FOLDED
   text EMAIL_NORMALIZED
   text PHONE_NORMALIZED
+  varchar_80_ LOCATION_PROVINCE_KEY FK
+  varchar_80_ HOMETOWN_PROVINCE_KEY FK
+  text ABOUT_FOLDED
 }
 "CATALOG.PROVINCE_ALIASES" {
   text ALIAS_FOLDED
   varchar_8_ PROVINCE_CODE FK
   text ALIAS_NAME
   varchar_8_ KIND
+}
+"CATALOG.PROVINCE_NAMES" {
+  varchar_80_ NAME_FOLDED
+  varchar_80_ NAME
+  varchar_8_ STATUS
+  varchar_8_ CURRENT_CODE FK
 }
 ```
 
