@@ -70,7 +70,9 @@ function setup({
   proposals = [] as unknown[],
   fail,
   profile = base as unknown,
+  hold,
 }: {
+  hold?: Promise<void>;
   proposals?: unknown[];
   fail?: { status: number; code: string };
   profile?: unknown;
@@ -87,6 +89,7 @@ function setup({
         });
       if (init?.method && init.method !== "GET") {
         writes.push({ url, body: JSON.parse(String(init.body)) });
+        if (hold) await hold;
         if (fail)
           return Response.json(
             {
@@ -489,8 +492,8 @@ it("clearing a touched salary amount sends an explicit null", async () => {
     minAmount: null,
   });
 });
-it("sends all six normalized keys for a hand-edited salary", async () => {
-  const writes = setup({
+const editedSalary = () =>
+  setup({
     profile: salaryProfile(
       {
         kind: "CURRENT",
@@ -504,24 +507,71 @@ it("sends all six normalized keys for a hand-edited salary", async () => {
       "USER",
     ),
   });
+it("sends all six normalized keys for a hand-edited salary when raw is unchanged", async () => {
+  const writes = editedSalary();
+  const user = userEvent.setup();
+  const salary = within(await region("Lương"));
+  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  await user.selectOptions(salary.getByLabelText("Chu kỳ"), "MONTH");
+  await user.click(salary.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0].body.data).toEqual({
+    kind: "CURRENT",
+    raw: "30 triệu",
+    minAmount: 30000000,
+    maxAmount: null,
+    currency: "VND",
+    period: "MONTH",
+    taxBasis: null,
+    negotiable: false,
+  });
+});
+it("sends only kind, raw and touched keys when a hand-edited salary changes raw", async () => {
+  const writes = editedSalary();
   const user = userEvent.setup();
   const salary = within(await region("Lương"));
   await user.click(salary.getByRole("button", { name: "Sửa lương" }));
   const raw = salary.getByLabelText("Nguyên văn");
   await user.clear(raw);
   await user.type(raw, "31 triệu");
+  await user.selectOptions(salary.getByLabelText("Gross/Net"), "NET");
   await user.click(salary.getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0].body.data).toEqual({
     kind: "CURRENT",
     raw: "31 triệu",
-    minAmount: 30000000,
-    maxAmount: null,
-    currency: "VND",
-    period: null,
-    taxBasis: null,
-    negotiable: false,
+    taxBasis: "NET",
   });
+});
+it("a mapping salary with only raw edited sends no normalized key, and currency is upper-cased", async () => {
+  const writes = setup();
+  const user = userEvent.setup();
+  const salary = within(await region("Lương"));
+  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  const raw = salary.getByLabelText("Nguyên văn");
+  await user.clear(raw);
+  await user.type(raw, "32 triệu");
+  await user.click(salary.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0].body.data).toEqual({ kind: "CURRENT", raw: "32 triệu" });
+  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  const currency = salary.getByLabelText("Tiền tệ");
+  await user.clear(currency);
+  await user.type(currency, "vnd");
+  await user.click(salary.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(writes[1].body.data).toMatchObject({ currency: "VND" });
+});
+it("disables edit buttons while a write is in flight", async () => {
+  let release = () => {};
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  const writes = setup({ hold });
+  const user = userEvent.setup();
+  const skills = within(await region("Skills"));
+  await user.click(skills.getByRole("button", { name: "Xác nhận kỹ năng" }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(skills.getByRole("button", { name: "Sửa kỹ năng" })).toBeDisabled();
+  release();
 });
 it("an untouched personal proposal flag is not sent on EDIT", async () => {
   const writes = setup({

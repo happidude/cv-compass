@@ -62,6 +62,11 @@ export function ExtendedForm({
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // A changed "Nguyên văn" makes the backend re-parse, so old normalized values must not be pinned.
+  const rawChanged =
+    !!initial &&
+    fields.some((f) => f.key === "raw" && values.raw !== f.read(initial));
+  const sendAll = allNormalized && !rawChanged;
   const set = (key: string, value: Value) => {
     const field = fields.find((f) => f.key === key);
     if (field?.upper && typeof value === "string") value = value.toUpperCase();
@@ -78,7 +83,7 @@ export function ExtendedForm({
         const data = buildPayload(
           fields,
           values,
-          allNormalized
+          sendAll
             ? new Set(fields.filter((f) => f.normalized).map((f) => f.key))
             : touched,
           fixed,
@@ -144,8 +149,8 @@ export function ExtendedForm({
       </div>
       {fields.some((f) => f.normalized) && (
         <p className="form-note">
-          {allNormalized
-            ? "Dòng đã chỉnh tay: mọi ô chuẩn hóa được giữ như hiện tại, trừ ô bạn sửa."
+          {sendAll
+            ? 'Dòng đã chỉnh tay: mọi ô chuẩn hóa được giữ như hiện tại, trừ ô bạn sửa. Nếu bạn đổi "Nguyên văn", các ô chuẩn hóa bạn không sửa sẽ được tính lại.'
             : 'Ô chuẩn hóa bạn không sửa sẽ được tính lại từ "Nguyên văn"; xóa trống một ô đã sửa là yêu cầu xóa giá trị đó.'}
         </p>
       )}
