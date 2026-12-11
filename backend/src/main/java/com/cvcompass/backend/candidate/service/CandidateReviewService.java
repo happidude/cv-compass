@@ -67,14 +67,24 @@ public class CandidateReviewService {
                 var proposed = proposal.data().path("patch");
                 var patch = edit ? edited : proposed;
                 boolean flag = proposal.data().path("referencesOnRequest").asBoolean();
+                // An explicit value in an EDIT is HR's own decision on the flag.
+                Boolean explicit = null;
                 if (edit && edited != null && edited.isObject()) {
                     // A missing flag in the edit keeps the proposal's value; false drops it.
+                    if (edited.has("referencesOnRequest")
+                            && !edited.path("referencesOnRequest").isBoolean())
+                        throw new CandidateFailure(400, "VALIDATION_ERROR");
                     if (edited.has("referencesOnRequest"))
-                        flag &= edited.path("referencesOnRequest").asBoolean(false);
+                        explicit = edited.path("referencesOnRequest").asBoolean();
                     var copy = (ObjectNode) edited.deepCopy();
                     copy.remove("referencesOnRequest");
                     patch = copy;
                 }
+                // A flag HR already decided is not turned on by a stale proposal.
+                flag =
+                        explicit == null
+                                && flag
+                                && !PersonalInfoMapper.flagOwnedByUser(before.extensions());
                 patch = DerivedBasic.strip(patch);
                 validator.validateBasic(patch);
                 var kept = new ArrayList<String>();
@@ -93,6 +103,13 @@ public class CandidateReviewService {
                 // Only fields HR really changed are marked as user-edited.
                 if (!changed.isEmpty())
                     extensions = PersonalInfoMapper.extensions(extensions, metadata, changed, true);
+                if (explicit != null)
+                    extensions =
+                            PersonalInfoMapper.extensions(
+                                    extensions,
+                                    metadata,
+                                    java.util.List.of("referencesOnRequest"),
+                                    true);
                 if (patch.isEmpty()) repository.personalExtensions(id, extensions);
                 else {
                     var merged = PersonalInfoMapper.merge(before.basic(), patch);
@@ -105,6 +122,7 @@ public class CandidateReviewService {
                             extensions);
                 }
                 if (flag) repository.referencesOnRequest(id);
+                if (explicit != null) repository.setReferencesOnRequest(id, explicit);
             }
         } else if ("EXTENDED".equals(proposal.kind())) {
             if (target != null || "EDIT".equals(decision))

@@ -16,6 +16,8 @@ import tools.jackson.databind.JsonNode;
 
 @Service
 public class CandidateService {
+    private static final String FLAG = "referencesOnRequest";
+
     private final ApplicationEventPublisher events;
     private final CandidateProfileRepository repository;
     private final CandidateQueryService queries;
@@ -60,6 +62,15 @@ public class CandidateService {
     @Transactional
     public Profile basic(long id, long version, JsonNode value, boolean confirm, String actor) {
         value = DerivedBasic.strip(value);
+        // The flag is a boolean on its own column, not a BASIC text field.
+        Boolean flag = null;
+        if (!confirm && value != null && value.isObject() && value.has(FLAG)) {
+            if (!value.get(FLAG).isBoolean()) throw new CandidateFailure(400, "VALIDATION_ERROR");
+            flag = value.get(FLAG).asBoolean();
+            var copy = (tools.jackson.databind.node.ObjectNode) value.deepCopy();
+            copy.remove(FLAG);
+            value = copy;
+        }
         revisions.expected(id, version);
         Profile before = queries.detail(id);
         if (!confirm) {
@@ -78,19 +89,28 @@ public class CandidateService {
                 if (equal) actual.remove(field);
                 else changed.add(field);
             }
-            if (changed.isEmpty()) return before;
-            var merged = PersonalInfoMapper.merge(before.basic(), actual);
-            repository.mappedBasic(
-                    id,
-                    merged,
-                    mapper.basic(merged),
-                    "EDITED",
-                    "USER",
+            // An explicit HR choice is recorded even when it equals the current value, so that a
+            // later publish cannot flip it.
+            boolean flagChanged =
+                    flag != null
+                            && (flag != before.template().referencesOnRequest()
+                                    || !PersonalInfoMapper.flagOwnedByUser(before.extensions()));
+            if (changed.isEmpty() && !flagChanged) return before;
+            var marked = new java.util.HashSet<>(changed);
+            if (flagChanged) marked.add(FLAG);
+            var extensions =
                     PersonalInfoMapper.extensions(
                             before.extensions(),
                             before.extensions().path("personalInfo"),
-                            changed,
-                            true));
+                            marked,
+                            true);
+            if (changed.isEmpty()) repository.personalExtensions(id, extensions);
+            else {
+                var merged = PersonalInfoMapper.merge(before.basic(), actual);
+                repository.mappedBasic(
+                        id, merged, mapper.basic(merged), "EDITED", "USER", extensions);
+            }
+            if (flagChanged) repository.setReferencesOnRequest(id, flag);
         } else {
             if ("CONFIRMED".equals(before.basicState())) return before;
             repository.confirmBasic(id);

@@ -260,7 +260,10 @@ public class PublicationService {
                         || !proposed.isEmpty()
                         || extendedPlan.changed();
         // A flag the profile already has is not news: no proposal, metadata or revision for it.
-        boolean newFlag = referencesOnRequest && !repository.referencesOnRequestEnabled(id);
+        // HR's own decision on the flag (either way) is never overridden by a later publish.
+        boolean flagByUser = PersonalInfoMapper.flagOwnedByUser(before.extensions());
+        boolean newFlag =
+                referencesOnRequest && !flagByUser && !repository.referencesOnRequestEnabled(id);
         if (v3 && (!patch.isEmpty() || newFlag)) {
             var metadata =
                     PersonalInfoMapper.metadata(personalBody, result.documentId(), result.id());
@@ -276,7 +279,13 @@ public class PublicationService {
                         PersonalInfoMapper.extensions(
                                 before.extensions(),
                                 metadata,
-                                metadata.path("fields").propertyNames(),
+                                metadata.path("fields").propertyNames().stream()
+                                        .filter(
+                                                name ->
+                                                        !flagByUser
+                                                                || !name.equals(
+                                                                        "referencesOnRequest"))
+                                        .toList(),
                                 false));
                 if (newFlag) repository.referencesOnRequest(id);
                 changed = true;

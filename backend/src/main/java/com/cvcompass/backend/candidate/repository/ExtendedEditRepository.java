@@ -28,6 +28,7 @@ public class ExtendedEditRepository {
                 "UPDATE \"CANDIDATE\".\""
                         + section.table
                         + "\" SET \"DELETED\"=true,\"STATE\"='EDITED',\"ORIGIN\"='USER',"
+                        + (section == ExtendedSection.LINKS ? "\"SOURCE\"=NULL," : "")
                         + TOUCH
                         + " WHERE \"ID\"=? AND \"CANDIDATE_ID\"=? AND NOT \"DELETED\""
                         + liveParent(section),
