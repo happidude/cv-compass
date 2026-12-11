@@ -15,7 +15,8 @@ public record CandidateSearchV2Page(List<Result> content, String nextCursor, boo
             List<Match> matches,
             List<String> unknown,
             Province province,
-            boolean aiSuggested) {}
+            boolean aiSuggested,
+            boolean viaReference) {}
 
     public record BestExperience(
             UUID id,

@@ -35,7 +35,34 @@ class SearchV2PropertiesTests {
                     assertThat(properties.getProductSimilarity()).isEqualByComparingTo("0.5");
                     assertThat(properties.getFreeTextSimilarity()).isEqualByComparingTo("0.5");
                     assertThat(properties.getGroupScore()).isEqualByComparingTo("0.7");
+                    assertThat(properties.getAboutWeight()).isEqualByComparingTo("0.8");
+                    assertThat(properties.getReferenceWeight()).isEqualByComparingTo("0.5");
+                    assertThat(properties.getHometownBonus()).isEqualByComparingTo("0.05");
                 });
+    }
+
+    @Test
+    void weightsAndBonusAreConfigurableAndBounded() {
+        context.withPropertyValues(
+                        "cv.search.v2.about-weight=0.6",
+                        "cv.search.v2.reference-weight=0.3",
+                        "cv.search.v2.hometown-bonus=0")
+                .run(
+                        app -> {
+                            assertThat(app).hasNotFailed();
+                            var properties = app.getBean(SearchV2Properties.class);
+                            assertThat(properties.getAboutWeight()).isEqualByComparingTo("0.6");
+                            assertThat(properties.getReferenceWeight()).isEqualByComparingTo("0.3");
+                            assertThat(properties.getHometownBonus()).isEqualByComparingTo("0");
+                        });
+        for (String invalid :
+                new String[] {
+                    "cv.search.v2.about-weight=0",
+                    "cv.search.v2.reference-weight=1.1",
+                    "cv.search.v2.hometown-bonus=0.6"
+                }) {
+            context.withPropertyValues(invalid).run(app -> assertThat(app).hasFailed());
+        }
     }
 
     @Test

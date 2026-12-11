@@ -36,7 +36,9 @@ final class SearchV2Evidence {
                         .addValue("domains", c.products().domains().toArray(String[]::new))
                         .addValue("groupScore", properties.getGroupScore())
                         .addValue("productThreshold", properties.getProductSimilarity())
-                        .addValue("freeThreshold", properties.getFreeTextSimilarity());
+                        .addValue("freeThreshold", properties.getFreeTextSimilarity())
+                        .addValue("aboutWeight", properties.getAboutWeight())
+                        .addValue("referenceWeight", properties.getReferenceWeight());
         var groups = new ArrayList<String>();
         for (int n = 0; n < page.size(); n++) {
             var hit = page.get(n);
@@ -157,6 +159,33 @@ final class SearchV2Evidence {
                             + param
                             + ",source.folded)>=:freeThreshold");
         }
+        for (int n = 0; n < c.freeText().size(); n++) {
+            String param = "free" + n;
+            String key = "'FREE_TEXT" + n + "'";
+            // About and reference text are candidate-level; the weighted score decides the winner.
+            branches.add(
+                    "SELECT page.candidate_id,'FREE_TEXT',"
+                            + key
+                            + ",'SUMMARY',(word_similarity(:"
+                            + param
+                            + ",ci.\"ABOUT_FOLDED\")*CAST(:aboutWeight AS double precision))::numeric,:"
+                            + param
+                            + "Raw,NULL::uuid,NULL::bigint,'ABOUT',NULL::bigint,0,"
+                            + (4 + n)
+                            + " FROM page JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci ON ci.\"CANDIDATE_ID\"=page.candidate_id WHERE word_similarity(:"
+                            + param
+                            + ",ci.\"ABOUT_FOLDED\")*CAST(:aboutWeight AS double precision)>=:freeThreshold");
+            branches.add(
+                    "SELECT page.candidate_id,'FREE_TEXT',"
+                            + key
+                            + ",'REFERENCE',(word_similarity(:"
+                            + param
+                            + ",r.\"TITLE_FOLDED\")*CAST(:referenceWeight AS double precision))::numeric,r.\"TITLE_RAW\",NULL::uuid,NULL::bigint,'REFERENCE_TITLE',r.\"DOCUMENT_ID\",0,"
+                            + (4 + n)
+                            + " FROM page JOIN \"CANDIDATE\".\"REFERENCES\" r ON r.\"CANDIDATE_ID\"=page.candidate_id AND NOT r.\"DELETED\" WHERE word_similarity(:"
+                            + param
+                            + ",r.\"TITLE_FOLDED\")*CAST(:referenceWeight AS double precision)>=:freeThreshold");
+        }
         if (branches.isEmpty()) return Map.of();
         String sql =
                 "WITH "
@@ -209,6 +238,52 @@ final class SearchV2Evidence {
                                                                 rs.getObject(
                                                                         "document_id",
                                                                         Long.class)))));
-        return result;
+        return withSnippets(result);
+    }
+
+    /** Replaces the keyword placeholder of about matches with a snippet of the stored text. */
+    private Map<Long, List<Match>> withSnippets(Map<Long, List<Match>> matches) {
+        var ids =
+                matches.entrySet().stream()
+                        .filter(
+                                e ->
+                                        e.getValue().stream()
+                                                .anyMatch(
+                                                        m -> "ABOUT".equals(m.evidence().field())))
+                        .map(Map.Entry::getKey)
+                        .toArray(Long[]::new);
+        if (ids.length == 0) return matches;
+        var texts = new HashMap<Long, String[]>();
+        jdbc.query(
+                "SELECT \"CANDIDATE_ID\",\"SUMMARY\",\"BASIC\"->>'objective' AS objective FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=ANY(CAST(:ids AS bigint[]))",
+                new MapSqlParameterSource("ids", ids),
+                (RowCallbackHandler)
+                        rs ->
+                                texts.put(
+                                        rs.getLong("CANDIDATE_ID"),
+                                        new String[] {
+                                            rs.getString("SUMMARY"), rs.getString("objective")
+                                        }));
+        for (var id : ids) {
+            var source = texts.getOrDefault(id, new String[] {null, null});
+            var list = new ArrayList<Match>();
+            for (var m : matches.get(id)) {
+                if (!"ABOUT".equals(m.evidence().field())) {
+                    list.add(m);
+                    continue;
+                }
+                var about = AboutSnippets.pick(source[0], source[1], String.valueOf(m.value()));
+                if (about == null) continue;
+                list.add(
+                        new Match(
+                                m.criterion(),
+                                about.kind(),
+                                m.score(),
+                                about.snippet(),
+                                new Evidence(null, null, about.kind(), null)));
+            }
+            matches.put(id, list);
+        }
+        return matches;
     }
 }

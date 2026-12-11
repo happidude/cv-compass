@@ -84,7 +84,7 @@ public class CatalogLinkRepository {
                         """
                 SELECT "FULL_NAME","LOCATION","SUMMARY","BASIC"->>'gender',
                   "BASIC"->>'dateOfBirth',"EMAIL","PHONE",
-                  "BASIC"->>'hometown' FROM "CANDIDATE"."PROFILES"
+                  "BASIC"->>'hometown',"BASIC"->>'objective' FROM "CANDIDATE"."PROFILES"
                 WHERE "CANDIDATE_ID"=? FOR UPDATE
                 """,
                         (rs, row) ->
@@ -96,7 +96,8 @@ public class CatalogLinkRepository {
                                         rs.getString(5),
                                         rs.getString(6),
                                         rs.getString(7),
-                                        rs.getString(8)),
+                                        rs.getString(8),
+                                        rs.getString(9)),
                         candidateId)
                 .stream()
                 .findFirst();

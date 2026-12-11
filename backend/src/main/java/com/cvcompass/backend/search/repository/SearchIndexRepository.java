@@ -86,9 +86,9 @@ public class SearchIndexRepository {
                   "INDUSTRY_CODES","SCOPE_CODES","LOCATION_PROVINCE","TOTAL_EXPERIENCE_MONTHS",
                   "HAS_AI_NORMALIZATION","PROVINCE_CODE","BIRTH_YEAR","GENDER","LANGUAGE_CODES",
                   "NAME_FOLDED","EMAIL_NORMALIZED","PHONE_NORMALIZED","LOCATION_PROVINCE_KEY",
-                  "HOMETOWN_PROVINCE_KEY","UPDATED_AT")
+                  "HOMETOWN_PROVINCE_KEY","ABOUT_FOLDED","UPDATED_AT")
                 VALUES (?,?,to_tsvector('simple',?),?::bigint[],?::bigint[],?::bigint[],?::text[],
-                  ?::text[],?::text[],?::text[],?,?,?,?,?,?,?::text[],?,?,?,?,?,clock_timestamp())
+                  ?::text[],?::text[],?::text[],?,?,?,?,?,?,?::text[],?,?,?,?,?,?,clock_timestamp())
                 ON CONFLICT ("CANDIDATE_ID") DO UPDATE SET
                   "SEARCH_TEXT"=EXCLUDED."SEARCH_TEXT","SEARCH_TSV"=EXCLUDED."SEARCH_TSV",
                   "COMPANY_IDS"=EXCLUDED."COMPANY_IDS","PARENT_COMPANY_IDS"=EXCLUDED."PARENT_COMPANY_IDS",
@@ -102,7 +102,8 @@ public class SearchIndexRepository {
                   "NAME_FOLDED"=EXCLUDED."NAME_FOLDED","EMAIL_NORMALIZED"=EXCLUDED."EMAIL_NORMALIZED",
                   "PHONE_NORMALIZED"=EXCLUDED."PHONE_NORMALIZED",
                   "LOCATION_PROVINCE_KEY"=EXCLUDED."LOCATION_PROVINCE_KEY",
-                  "HOMETOWN_PROVINCE_KEY"=EXCLUDED."HOMETOWN_PROVINCE_KEY"
+                  "HOMETOWN_PROVINCE_KEY"=EXCLUDED."HOMETOWN_PROVINCE_KEY",
+                  "ABOUT_FOLDED"=EXCLUDED."ABOUT_FOLDED"
                 """,
                 value.candidateId(),
                 value.text(),
@@ -125,6 +126,7 @@ public class SearchIndexRepository {
                 value.emailNormalized(),
                 value.phoneNormalized(),
                 value.locationProvinceKey(),
-                value.hometownProvinceKey());
+                value.hometownProvinceKey(),
+                value.aboutFolded());
     }
 }

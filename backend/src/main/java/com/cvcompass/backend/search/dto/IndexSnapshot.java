@@ -23,4 +23,5 @@ public record IndexSnapshot(
         String emailNormalized,
         String phoneNormalized,
         String locationProvinceKey,
-        String hometownProvinceKey) {}
+        String hometownProvinceKey,
+        String aboutFolded) {}

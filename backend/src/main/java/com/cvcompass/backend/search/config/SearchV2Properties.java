@@ -58,6 +58,22 @@ public class SearchV2Properties {
     @DecimalMax("1")
     private BigDecimal groupScore = new BigDecimal("0.7");
 
+    // Weights scale a weaker source before it competes with a direct title/company/product match.
+    @NotNull
+    @DecimalMin(value = "0", inclusive = false)
+    @DecimalMax("1")
+    private BigDecimal aboutWeight = new BigDecimal("0.8");
+
+    @NotNull
+    @DecimalMin(value = "0", inclusive = false)
+    @DecimalMax("1")
+    private BigDecimal referenceWeight = new BigDecimal("0.5");
+
+    @NotNull
+    @DecimalMin("0")
+    @DecimalMax("0.5")
+    private BigDecimal hometownBonus = new BigDecimal("0.05");
+
     @AssertTrue(message = "defaultLimit must not exceed maxLimit")
     public boolean isLimitRangeValid() {
         return defaultLimit <= maxLimit;

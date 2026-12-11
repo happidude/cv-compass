@@ -45,6 +45,7 @@ public class CandidateSearchV2Service {
             nextCursor =
                     new SearchV2Cursor(
                                     last.rank(),
+                                    last.result().viaReference(),
                                     last.result().score(),
                                     last.result().id(),
                                     SearchV2Cursor.fingerprint(request))

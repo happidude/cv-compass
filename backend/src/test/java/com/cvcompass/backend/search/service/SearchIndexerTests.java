@@ -27,7 +27,7 @@ class SearchIndexerTests {
                 .thenReturn(
                         Optional.of(
                                 new CatalogLinks.IndexProfile(
-                                        null, null, null, null, "2099", null, null, null)));
+                                        null, null, null, null, "2099", null, null, null, null)));
         var repository = mock(SearchIndexRepository.class);
         Clock clock = Clock.fixed(Instant.parse("2099-01-01T00:00:00Z"), ZoneOffset.UTC);
         var indexer =
@@ -52,7 +52,7 @@ class SearchIndexerTests {
                 .thenReturn(
                         Optional.of(
                                 new CatalogLinks.IndexProfile(
-                                        null, "Hà Nội", null, null, null, null, null, null)));
+                                        null, "Hà Nội", null, null, null, null, null, null, null)));
         var repository = mock(SearchIndexRepository.class);
         when(repository.provinceCode("ha noi")).thenReturn(null);
         var indexer =
@@ -86,7 +86,8 @@ class SearchIndexerTests {
                                         null,
                                         null,
                                         null,
-                                        "Xã Synthetic, tỉnh Bình Dương")));
+                                        "Xã Synthetic, tỉnh Bình Dương",
+                                        null)));
         var repository = mock(SearchIndexRepository.class);
         when(repository.provinceKey("Hà Nội")).thenReturn("ha noi");
         when(repository.provinceKey("Bình Dương")).thenReturn("binh duong");

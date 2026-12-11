@@ -505,8 +505,9 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
                 .doesNotContain(wrong);
         var filterOnly = query("", filters);
         assertThat(resultIds(filterOnly)).contains(known, missing).doesNotContain(wrong);
+        // Filters add no score except the hometown bonus of rows born in a selected province.
         for (var row : filterOnly.path("content"))
-            assertThat(row.path("score").asDouble()).isZero();
+            assertThat(row.path("score").asDouble()).isIn(0.0, 0.05);
     }
 
     @Test
