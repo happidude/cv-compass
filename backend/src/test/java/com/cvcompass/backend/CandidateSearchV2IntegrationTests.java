@@ -372,6 +372,68 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         assertThat(resultIds(query(titles(role), "\"provinces\":[\"hue\"]"))).contains(modern, old);
     }
 
+    @Test
+    void multiProvinceFilterIsAnOrAcrossCurrentAndFormerAndDoesNotDuplicateCandidates()
+            throws Exception {
+        long role = title(unique("S12 multi"));
+        long current = profile();
+        long former = profile();
+        long both = profile();
+        long other = profile();
+        for (long id : List.of(current, former, both, other)) experience(id, null, role);
+        setPlaces(current, "Hà Nội", null);
+        setPlaces(former, "Hà Tây", null);
+        setPlaces(both, "Hà Nội", "Bình Dương");
+        setPlaces(other, "Đà Nẵng", null);
+        rebuild(current, former, both, other);
+        var page = query(titles(role), "\"provinces\":[\"ha noi\",\"binh duong\"]");
+        var ids = resultIds(page);
+        assertThat(ids).contains(current, both).doesNotContain(other);
+        assertThat(ids).doesNotHaveDuplicates();
+        for (var row : page.path("content"))
+            if (row.path("id").asLong() == both)
+                assertThat(row.path("province").path("source").asString()).isEqualTo("LOCATION");
+    }
+
+    @Test
+    void unlistedLocationWithMatchingHometownIsReturnedAsHometown() throws Exception {
+        long role = title(unique("S12 unlisted"));
+        long candidate = profile();
+        experience(candidate, null, role);
+        setPlaces(candidate, "Synthetic Nowhere", "Bình Dương");
+        rebuild(candidate);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"LOCATION_PROVINCE_KEY\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                candidate))
+                .isNull();
+        var rows = query(titles(role), "\"provinces\":[\"binh duong\"]").path("content");
+        assertThat(rows.size()).isEqualTo(1);
+        assertThat(rows.get(0).path("province").path("source").asString()).isEqualTo("HOMETOWN");
+    }
+
+    @Test
+    void provinceCodeIsStillWrittenButUnknownProvinceKeysAreRejected() throws Exception {
+        long role = title(unique("S12 code"));
+        long candidate = profile();
+        experience(candidate, null, role);
+        setPlaces(candidate, "Hồ Chí Minh", null);
+        rebuild(candidate);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"PROVINCE_CODE\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                candidate))
+                .isEqualTo("79");
+        // Current behaviour: a key that is not in PROVINCE_NAMES (including old numeric codes) is a
+        // 400.
+        var response = post("{\"filters\":{\"provinces\":[\"no such key\"]}}");
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("VALIDATION_ERROR", "filters.provinces[0]");
+        assertThat(post("{\"filters\":{\"provinces\":[\"79\"]}}").statusCode()).isEqualTo(400);
+    }
+
     private void setPlaces(long id, String location, String hometown) {
         jdbc.update(
                 "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"LOCATION\"=?,\"BASIC\"=?::jsonb WHERE \"CANDIDATE_ID\"=?",
