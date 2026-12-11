@@ -1,5 +1,6 @@
 package com.cvcompass.backend.mapping.repository;
 
+import com.cvcompass.backend.ingestion.api.OcrExtractionEligibility;
 import com.cvcompass.backend.mapping.dto.MappingClaim;
 import com.cvcompass.backend.mapping.dto.MappingVersions;
 import com.cvcompass.backend.web.OperationalLog;
@@ -59,6 +60,56 @@ public class MappingRepository {
                 """,
                 String.class,
                 id);
+    }
+
+    /** Claim guard for every engine: latest extraction of its document, document not being OCR'd again. */
+    static String claimable(String job) {
+        return "EXISTS (SELECT 1 FROM \"INGESTION\".\"EXTRACTIONS\" e WHERE e.\"ID\"="
+                + job
+                + ".\"EXTRACTION_ID\" AND "
+                + OcrExtractionEligibility.mappable("e")
+                + ")";
+    }
+
+    /** Jobs the remote claim will never pick: remote engine whose config is not the active one. */
+    static String remoteOfInactiveConfig(String job) {
+        String engines =
+                com.cvcompass.backend.mapping.dto.MappingVersions.REMOTE_ENGINES.stream()
+                        .map(engine -> "'" + engine + "'")
+                        .collect(java.util.stream.Collectors.joining(","));
+        return job
+                + ".\"ENGINE_VERSION\" IN ("
+                + engines
+                + ") AND "
+                + job
+                + ".\"CONFIG_ID\" IS DISTINCT FROM (SELECT \"ACTIVE_CONFIG_ID\" FROM \"MAPPING\".\"SETTINGS\" WHERE \"ID\"=1)";
+    }
+
+    /** Remote (LLM) engines additionally claim only jobs of the active config; others stay PENDING. */
+    static String claimableRemote(String job) {
+        return job
+                + ".\"CONFIG_ID\"=(SELECT \"ACTIVE_CONFIG_ID\" FROM \"MAPPING\".\"SETTINGS\" WHERE \"ID\"=1) AND "
+                + claimable(job);
+    }
+
+    /** Closes at most limit PENDING jobs whose extraction has a newer one; returns jobId/documentId. */
+    public List<long[]> closeSuperseded(int limit) {
+        return jdbc.query(
+                """
+                WITH stale AS (
+                  SELECT j."ID" AS job_id, e."CV_DOCUMENT_ID" AS document_id FROM "MAPPING"."JOBS" j
+                  JOIN "INGESTION"."EXTRACTIONS" e ON e."ID"=j."EXTRACTION_ID"
+                  WHERE j."STATUS"='PENDING' AND\s
+                """
+                        + OcrExtractionEligibility.superseded("e")
+                        + """
+                  ORDER BY j."ID" LIMIT ? FOR UPDATE OF j SKIP LOCKED)
+                UPDATE "MAPPING"."JOBS" j SET "STATUS"='FAILED',"ERROR_CODE"='EXTRACTION_SUPERSEDED',
+                "COMPLETED_AT"=clock_timestamp(),"TOKEN"=NULL,"LEASE_EXPIRES_AT"=NULL
+                FROM stale WHERE j."ID"=stale.job_id RETURNING stale.job_id, stale.document_id
+                """,
+                (rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)},
+                limit);
     }
 
     public long[] lockSettings() {
@@ -251,9 +302,13 @@ public class MappingRepository {
         var ids =
                 jdbc.query(
                         """
-                SELECT "ID" FROM "MAPPING"."JOBS" WHERE "STATUS"='PENDING'
-                AND "ENGINE_VERSION" IN (?,?,?,?,?,?,?,?) AND ("ENGINE_VERSION" NOT IN ('personal-info-mapping/3.0','personal-info-mapping/3.1','personal-info-mapping/3.2','personal-info-mapping/3.3','personal-info-mapping/3.4','personal-info-mapping/3.5') OR EXISTS(SELECT 1 FROM "MAPPING"."CONFIGS" c WHERE c."ID"="MAPPING"."JOBS"."CONFIG_ID" AND c."DEFINITION"->>'engineCompatibility'="MAPPING"."JOBS"."ENGINE_VERSION")) AND "NEXT_ATTEMPT_AT"<=clock_timestamp() AND "ATTEMPTS"<"MAX_ATTEMPTS"
-                ORDER BY "PRIORITY","NEXT_ATTEMPT_AT","ID" LIMIT 1 FOR UPDATE SKIP LOCKED
+                SELECT "ID" FROM "MAPPING"."JOBS" j WHERE "STATUS"='PENDING'
+                AND "ENGINE_VERSION" IN (?,?,?,?,?,?,?,?) AND ("ENGINE_VERSION" NOT IN ('personal-info-mapping/3.0','personal-info-mapping/3.1','personal-info-mapping/3.2','personal-info-mapping/3.3','personal-info-mapping/3.4','personal-info-mapping/3.5') OR EXISTS(SELECT 1 FROM "MAPPING"."CONFIGS" c WHERE c."ID"=j."CONFIG_ID" AND c."DEFINITION"->>'engineCompatibility'=j."ENGINE_VERSION")) AND "NEXT_ATTEMPT_AT"<=clock_timestamp() AND "ATTEMPTS"<"MAX_ATTEMPTS"
+                AND\s
+                """
+                                + claimable("j")
+                                + """
+                 ORDER BY "PRIORITY","NEXT_ATTEMPT_AT","ID" LIMIT 1 FOR UPDATE OF j SKIP LOCKED
                 """,
                         (rs, n) -> rs.getLong(1),
                         engine,

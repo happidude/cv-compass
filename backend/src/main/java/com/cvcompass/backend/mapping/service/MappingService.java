@@ -271,6 +271,13 @@ public class MappingService {
                                 Map.of());
                         throw new IllegalStateException("MAPPING_ACTIVE_CONFIG_REQUIRED");
                     }
+                    // Bounded cleanup of jobs whose extraction was replaced by a newer OCR result.
+                    for (long[] closed : repository.closeSuperseded(limit))
+                        OperationalLog.committed(
+                                Level.INFO,
+                                OperationalLog.Event.MAPPING_JOB_SUPERSEDED,
+                                "EXTRACTION_SUPERSEDED",
+                                Map.of("jobId", closed[0], "documentId", closed[1]));
                     long upperId = settings[2] == 0 ? inputs.upperId() : settings[2];
                     var ids = inputs.scanAfter(settings[1], upperId, limit);
                     String selectedEngine =
@@ -407,7 +414,7 @@ public class MappingService {
                             properties.getRetryBackoff());
                     OperationalLog.committed(
                             Level.WARN,
-                            OperationalLog.Event.MAPPING_ATTEMPT_FAILED,
+                            OperationalLog.Event.MAPPING_JOB_SUPERSEDED,
                             code,
                             Map.of("jobId", claim.jobId()));
                 });
@@ -432,7 +439,7 @@ public class MappingService {
                                     properties.getRetryBackoff());
                             OperationalLog.committed(
                                     Level.WARN,
-                                    OperationalLog.Event.MAPPING_ATTEMPT_FAILED,
+                                    OperationalLog.Event.MAPPING_JOB_SUPERSEDED,
                                     "LEASE_EXPIRED",
                                     Map.of("jobId", id));
                         }
