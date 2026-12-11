@@ -98,4 +98,15 @@ class OcrWorkerServiceTests {
         assertThatThrownBy(()->service.result(principal,key,raw,json.readTree(raw))).isInstanceOf(OcrHttpException.class);
         verifyNoInteractions(jobs);
     }
+    @Test void v21SnapshotPinsRequestVersionAndAcceptsMatchingResult() {
+        var job=seed(); var snapshot=new HashMap<>(job.getAdmissionSnapshot()); snapshot.put("result_version","cv-compass.ocr/2.1");
+        job.setAdmissionSnapshot(snapshot); when(jobs.claim(any())).thenReturn(Optional.of(claim()));
+        var reply=service.claim(principal,id,"a".repeat(64),"test-v1");
+        assertThat(((Map<?,?>)reply.data().get("ocr_request")).get("schema_version")).isEqualTo("cv-compass.ocr/2.1");
+        var raw=envelope(true).replace("cv-compass.ocr/1.0","cv-compass.ocr/2.1");
+        when(jobs.complete(key,raw)).thenReturn(new OcrReceipt(1,id,4L,true));
+        assertThat(service.result(principal,key,raw,json.readTree(raw)).status()).isEqualTo(200);
+        var older=envelope(true);
+        assertThatThrownBy(()->service.result(principal,key,older,json.readTree(older))).isInstanceOf(OcrHttpException.class);
+    }
 }

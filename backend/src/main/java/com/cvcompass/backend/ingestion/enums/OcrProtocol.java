@@ -4,6 +4,7 @@ package com.cvcompass.backend.ingestion.enums;
 public final class OcrProtocol {
     public static final String LEGACY_RESULT_VERSION = "cv-compass.ocr/1.0";
     public static final String RESULT_VERSION = "cv-compass.ocr/2.0";
+    public static final String RESULT_VERSION_V21 = "cv-compass.ocr/2.1";
     public static final String JOB_VERSION = "cv-compass.ocr-job/1.0";
     public static final int MAX_ATTEMPTS = 3;
     public static final int MAX_PAGES = 50;

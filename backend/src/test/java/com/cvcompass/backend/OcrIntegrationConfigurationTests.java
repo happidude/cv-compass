@@ -29,6 +29,27 @@ class OcrIntegrationConfigurationTests {
     }
 
     @Test
+    void profileResultVersionAcceptsV1V2V21AndRejectsOthers() {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            for (String version :
+                    java.util.List.of(
+                            "cv-compass.ocr/1.0", "cv-compass.ocr/2.0", "cv-compass.ocr/2.1")) {
+                var profile = new OcrIntegrationProperties.Profile();
+                profile.setResultVersion(version);
+                assertThat(validator.validateProperty(profile, "resultVersion")).isEmpty();
+            }
+            for (String version : java.util.List.of("cv-compass.ocr/2.2", "cv-compass.ocr/3.0")) {
+                var profile = new OcrIntegrationProperties.Profile();
+                profile.setResultVersion(version);
+                assertThat(validator.validateProperty(profile, "resultVersion")).hasSize(1);
+            }
+            assertThat(new OcrIntegrationProperties.Profile().getResultVersion())
+                    .isEqualTo("cv-compass.ocr/1.0");
+        }
+    }
+
+    @Test
     void bodyCeilingAndTimingCannotBeBypassed() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             var properties = new OcrIntegrationProperties();

@@ -22,7 +22,8 @@ class OcrResultValidatorTests {
                     json,
                     new OcrJobProperties(),
                     new ClassPathResource("ocr/ocr-v2.schema.json"),
-                    new ClassPathResource("ocr/ocr-v1.schema.json"));
+                    new ClassPathResource("ocr/ocr-v1.schema.json"),
+                    new ClassPathResource("ocr/ocr-v2.1.schema.json"));
 
     OcrResultValidatorTests() throws Exception {}
 
@@ -65,6 +66,109 @@ class OcrResultValidatorTests {
         page.remove("text");
         page.remove("raw_text");
         rejected(tree.toString());
+    }
+
+    private ObjectNode v21(String linksJson) {
+        var tree = tree();
+        var result = (ObjectNode) tree.get("ocr_result");
+        result.put("schema_version", OcrProtocol.RESULT_VERSION_V21);
+        var page = (ObjectNode) result.withArray("pages").get(0);
+        page.remove("text");
+        if (linksJson != null) page.set("links", json.readTree(linksJson));
+        return tree;
+    }
+
+    private static String links(int count) {
+        return "["
+                + "{\"uri\":\"https://example.invalid/a\",\"text\":null},".repeat(count - 1)
+                + "{\"uri\":\"https://example.invalid/a\",\"text\":null}]";
+    }
+
+    @Test
+    void acceptsV21LinksAndKeepsThemInStoredResult() {
+        var tree =
+                v21(
+                        "[{\"uri\":\"https://example.invalid/u/an\",\"text\":\"Profile\"},"
+                                + "{\"uri\":\"mailto:an@example.invalid\",\"text\":null}]");
+        var payload = validator.parse(tree.toString());
+        assertThat(payload.schemaVersion()).isEqualTo(OcrProtocol.RESULT_VERSION_V21);
+        assertThat(json.readTree(payload.resultJson()).at("/pages/0/links/0/text").asString())
+                .isEqualTo("Profile");
+        assertThat(validator.parse(v21("[]").toString()).schemaVersion())
+                .isEqualTo(OcrProtocol.RESULT_VERSION_V21);
+        assertThat(validator.parse(v21(links(200)).toString()).schemaVersion())
+                .isEqualTo(OcrProtocol.RESULT_VERSION_V21);
+        var warned = v21("[]");
+        ((ObjectNode) warned.at("/ocr_result/pages/0"))
+                .withArray("warnings")
+                .add("LINKS_TRUNCATED");
+        assertThat(validator.parse(warned.toString()).schemaVersion())
+                .isEqualTo(OcrProtocol.RESULT_VERSION_V21);
+    }
+
+    @Test
+    void rejectsInvalidV21Links() {
+        rejected(v21(null).toString());
+        rejected(v21(links(201)).toString());
+        rejected(v21("[{\"uri\":\"" + "u".repeat(2049) + "\",\"text\":null}]").toString());
+        rejected(
+                v21("[{\"uri\":\"https://example.invalid\",\"text\":\"" + "t".repeat(501) + "\"}]")
+                        .toString());
+        rejected(v21("[{\"uri\":\"\",\"text\":null}]").toString());
+        rejected(v21("[{\"uri\":\"https://example.invalid\",\"text\":\"\"}]").toString());
+        rejected(v21("[{\"uri\":\"https://example.invalid\"}]").toString());
+        rejected(v21("[{\"uri\":\"https://example.invalid\",\"text\":null,\"x\":1}]").toString());
+        rejected(v21("{}").toString());
+        // Code points, not UTF-16 units: 2048 emoji pass, 2049 fail.
+        String emoji = "\uD83D\uDE00";
+        assertThat(
+                        validator
+                                .parse(
+                                        v21("[{\"uri\":\""
+                                                        + emoji.repeat(2048)
+                                                        + "\",\"text\":null}]")
+                                                .toString())
+                                .schemaVersion())
+                .isEqualTo(OcrProtocol.RESULT_VERSION_V21);
+        rejected(v21("[{\"uri\":\"" + emoji.repeat(2049) + "\",\"text\":null}]").toString());
+    }
+
+    @Test
+    void v2RejectsLinksAndLinksTruncatedWarning() {
+        var tree = v21("[]");
+        ((ObjectNode) tree.get("ocr_result")).put("schema_version", OcrProtocol.RESULT_VERSION);
+        rejected(tree.toString());
+        var warned = v21(null);
+        ((ObjectNode) warned.get("ocr_result")).put("schema_version", OcrProtocol.RESULT_VERSION);
+        ((ObjectNode) warned.at("/ocr_result/pages/0"))
+                .withArray("warnings")
+                .add("LINKS_TRUNCATED");
+        rejected(warned.toString());
+    }
+
+    @Test
+    void v1AndV2SchemaFilesAreUnchanged() throws Exception {
+        var expected =
+                java.util.Map.of(
+                        "ocr-v1.schema.json",
+                        "5acaaa8fdfced8f87ea675deadc6011b3bcafe586f56aa00498a8fb8a11cb3ff",
+                        "ocr-v1.limits.json",
+                        "8f8351a58d43084e3b1ed308f52065130969f40530140858492d2a28851f1b60",
+                        "ocr-v2.schema.json",
+                        "75dfaa54448c7caf5767e25ccb32af19f78e2e15062e46fa389df011e4fd7635",
+                        "ocr-v2.limits.json",
+                        "3e9757e72f3546d0ddb13b8326b2420a70c7152b6e5a83816b455d784add4ab7");
+        for (var entry : expected.entrySet()) {
+            try (var input = new ClassPathResource("ocr/" + entry.getKey()).getInputStream()) {
+                assertThat(
+                                java.util.HexFormat.of()
+                                        .formatHex(
+                                                java.security.MessageDigest.getInstance("SHA-256")
+                                                        .digest(input.readAllBytes())))
+                        .as(entry.getKey())
+                        .isEqualTo(entry.getValue());
+            }
+        }
     }
 
     @Test

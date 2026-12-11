@@ -177,6 +177,43 @@ class DocumentQueryServiceTests {
         assertThat(result.errors().getFirst().code()).isEqualTo("FILE_CORRUPT");
     }
 
+    private static String v21Result(String pageExtra) {
+        return """
+                {"schema_version":"cv-compass.ocr/2.1","status":"success","page_count":1,
+                 "pages":[{"page_number":1,"status":"ok","method":"native",
+                  "raw_text":"Synthetic text","links":[{"uri":"https://example.invalid/a","text":null}],
+                  "warnings":[],"error":null%s}],
+                 "warnings":[],"errors":[]}
+                """
+                .formatted(pageExtra);
+    }
+
+    @Test
+    void v21WithLinksIsDisplayedAndV21WithLegacyTextIsUnavailable() {
+        when(repository.find(1))
+                .thenReturn(
+                        Optional.of(
+                                new DocumentDetailRow(
+                                        overview(1, "PAGE_RESULT", "COMPLETED"),
+                                        10L,
+                                        v21Result(""),
+                                        null)));
+        var detail = service.find(1);
+        assertThat(detail.ocr().availability()).isEqualTo("PAGE_RESULT");
+        assertThat(detail.ocr().pages().getFirst().rawText()).isEqualTo("Synthetic text");
+        when(repository.find(1))
+                .thenReturn(
+                        Optional.of(
+                                new DocumentDetailRow(
+                                        overview(1, "PAGE_RESULT", "COMPLETED"),
+                                        10L,
+                                        v21Result(",\"text\":\"x\""),
+                                        null)));
+        assertThatThrownBy(() -> service.find(1))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("503");
+    }
+
     @Test
     void v2ProjectsOnlyRawTextAndInvalidStoredPayloadIsUnavailable() {
         String raw = "Original\r\nspacing 😀";

@@ -83,7 +83,8 @@ public class DocumentQueryService {
                 || result.path("pages").size() > OcrProtocol.MAX_PAGES) throw unavailable();
         String version = result.path("schema_version").asString();
         if (!OcrProtocol.LEGACY_RESULT_VERSION.equals(version)
-                && !OcrProtocol.RESULT_VERSION.equals(version)) throw unavailable();
+                && !OcrProtocol.RESULT_VERSION.equals(version)
+                && !OcrProtocol.RESULT_VERSION_V21.equals(version)) throw unavailable();
         var pages = new ArrayList<OcrPage>();
         for (JsonNode page : result.get("pages")) {
             if (!page.isObject()
@@ -95,7 +96,7 @@ public class DocumentQueryService {
                     || !page.has("error")
                     || OcrProtocol.LEGACY_RESULT_VERSION.equals(version)
                             && !page.path("text").isString()
-                    || OcrProtocol.RESULT_VERSION.equals(version) && page.has("text"))
+                    || !OcrProtocol.LEGACY_RESULT_VERSION.equals(version) && page.has("text"))
                 throw unavailable();
             String pageStatus = page.get("status").asString(),
                     method = page.get("method").asString();

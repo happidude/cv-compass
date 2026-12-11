@@ -31,12 +31,14 @@ public class OcrResultValidator {
     private final OcrJobProperties limits;
     private final JsonNode definitions;
     private final JsonNode legacyDefinitions;
+    private final JsonNode linkDefinitions;
 
     public OcrResultValidator(
             ObjectMapper json,
             OcrJobProperties limits,
             @Value("classpath:ocr/ocr-v2.schema.json") Resource schema,
-            @Value("classpath:ocr/ocr-v1.schema.json") Resource legacySchema)
+            @Value("classpath:ocr/ocr-v1.schema.json") Resource legacySchema,
+            @Value("classpath:ocr/ocr-v2.1.schema.json") Resource linkSchema)
             throws IOException {
         this.json = json;
         this.limits = limits;
@@ -45,6 +47,9 @@ public class OcrResultValidator {
         }
         try (var input = legacySchema.getInputStream()) {
             legacyDefinitions = json.readTree(input).get("$defs");
+        }
+        try (var input = linkSchema.getInputStream()) {
+            linkDefinitions = json.readTree(input).get("$defs");
         }
     }
 
@@ -85,10 +90,12 @@ public class OcrResultValidator {
             object(result, "result");
             String version = text(result.get("schema_version"));
             boolean legacy = OcrProtocol.LEGACY_RESULT_VERSION.equals(version);
+            boolean links = OcrProtocol.RESULT_VERSION_V21.equals(version);
             require(
-                    (legacy || OcrProtocol.RESULT_VERSION.equals(version))
+                    (legacy || links || OcrProtocol.RESULT_VERSION.equals(version))
                             && "result".equals(text(result.get("type"))));
-            object(result, "result", legacy ? legacyDefinitions : definitions);
+            JsonNode schema = legacy ? legacyDefinitions : links ? linkDefinitions : definitions;
+            object(result, "result", schema);
             String status = text(result.get("status"));
             int exit =
                     switch (status) {
@@ -118,7 +125,7 @@ public class OcrResultValidator {
                             : integer(count, 1, limits.getMaxPages())
                                     && count.intValue() == pages.size());
             for (JsonNode error : errors) error(error);
-            warnings(result.get("warnings"));
+            warnings(result.get("warnings"), schema);
             timings(result.get("timings_ms"), Set.of("preflight", "cleanup", "total"));
             JsonNode fingerprint = result.get("config_fingerprint");
             require(fingerprint.isNull() || text(fingerprint).matches("[0-9a-f]{64}"));
@@ -127,7 +134,8 @@ public class OcrResultValidator {
             long characters = 0;
             int number = 0;
             for (JsonNode page : pages) {
-                object(page, "page", legacy ? legacyDefinitions : definitions);
+                object(page, "page", schema);
+                if (links) links(page.get("links"));
                 require(
                         integer(page.get("page_number"), 1, limits.getMaxPages())
                                 && page.get("page_number").intValue() == ++number);
@@ -142,7 +150,7 @@ public class OcrResultValidator {
                             !value.contains("\r")
                                     && Normalizer.isNormalized(value, Normalizer.Form.NFC));
                 characters += (long) n + m;
-                warnings(page.get("warnings"));
+                warnings(page.get("warnings"), schema);
                 timings(
                         page.get("timings_ms"),
                         Set.of("native", "render", "preprocess", "ocr", "total"));
@@ -259,17 +267,44 @@ public class OcrResultValidator {
                             text(node.get(field))));
     }
 
-    private void warnings(JsonNode node) {
-        require(
-                node.isArray()
-                        && node.size() <= definitions.get("warnings").get("maxItems").intValue());
+    private void warnings(JsonNode node, JsonNode schema) {
+        require(node.isArray() && node.size() <= schema.get("warnings").get("maxItems").intValue());
         Set<String> seen = new HashSet<>();
         for (JsonNode warning : node)
             require(
                     seen.add(text(warning))
                             && contains(
-                                    definitions.get("warnings").get("items").get("enum"),
+                                    schema.get("warnings").get("items").get("enum"),
                                     text(warning)));
+    }
+
+    // Lengths are counted in code points; uri/text are never logged or echoed.
+    private void links(JsonNode node) {
+        JsonNode item = linkDefinitions.get("page").get("properties").get("links").get("items");
+        require(
+                node != null
+                        && node.isArray()
+                        && node.size()
+                                <= linkDefinitions
+                                        .get("page")
+                                        .get("properties")
+                                        .get("links")
+                                        .get("maxItems")
+                                        .intValue());
+        int maxUri = item.get("properties").get("uri").get("maxLength").intValue();
+        int maxText =
+                item.get("properties").get("text").get("anyOf").get(1).get("maxLength").intValue();
+        for (JsonNode link : node) {
+            exact(link, Set.of("uri", "text"));
+            String uri = text(link.get("uri"));
+            int uriLength = uri.codePointCount(0, uri.length());
+            require(uriLength >= 1 && uriLength <= maxUri);
+            if (!link.get("text").isNull()) {
+                String label = text(link.get("text"));
+                int labelLength = label.codePointCount(0, label.length());
+                require(labelLength >= 1 && labelLength <= maxText);
+            }
+        }
     }
 
     private static void timings(JsonNode node, Set<String> keys) {
