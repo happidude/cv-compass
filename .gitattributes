@@ -11,3 +11,13 @@ worker/src/cv_compass_worker/__main__.py text eol=lf
 worker/src/cv_compass_worker/docker_sandbox.py text eol=lf
 worker/src/cv_compass_worker/pipeline.py text eol=lf
 worker/src/cv_compass_worker/sandbox.py text eol=lf
+
+# OCR v2/v2.1 contract files are hashed byte-for-byte in tests; pin them to LF on every OS.
+backend/src/main/resources/ocr/ocr-v2.schema.json text eol=lf
+backend/src/main/resources/ocr/ocr-v2.limits.json text eol=lf
+backend/src/main/resources/ocr/ocr-v2.1.schema.json text eol=lf
+backend/src/main/resources/ocr/ocr-v2.1.limits.json text eol=lf
+worker/design/ocr-v2.schema.json text eol=lf
+worker/design/ocr-v2.limits.json text eol=lf
+worker/design/ocr-v2.1.schema.json text eol=lf
+worker/design/ocr-v2.1.limits.json text eol=lf
