@@ -434,6 +434,19 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         assertThat(post("{\"filters\":{\"provinces\":[\"79\"]}}").statusCode()).isEqualTo(400);
     }
 
+    @Test
+    void aliasTextIsIndexedUnderTheKeyTheOptionsAliasPointsAt() throws Exception {
+        long id = profile();
+        setPlaces(id, "Vũng Tàu", null);
+        rebuild(id);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"LOCATION_PROVINCE_KEY\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                id))
+                .isEqualTo("ba ria - vung tau");
+    }
+
     private void setPlaces(long id, String location, String hometown) {
         jdbc.update(
                 "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"LOCATION\"=?,\"BASIC\"=?::jsonb WHERE \"CANDIDATE_ID\"=?",
@@ -766,11 +779,15 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         jdbc.update(
                 "UPDATE \"CATALOG\".\"TAXONOMY_CODES\" SET \"ACTIVE\"=false WHERE \"KIND\"='DOMAIN'"
                         + " AND \"CODE\"='FMCG'");
+        jdbc.update("UPDATE \"CATALOG\".\"PROVINCES\" SET \"ACTIVE\"=false WHERE \"CODE\"='01'");
         try {
             assertThat(post("{\"position\":{\"products\":{\"domains\":[\"FMCG\"]}}}").statusCode())
                     .isEqualTo(400);
             assertThat(post("{\"filters\":{\"provinces\":[\"01\"]}}").statusCode()).isEqualTo(400);
+            assertThat(post("{\"filters\":{\"provinces\":[\"ha noi\"]}}").statusCode())
+                    .isEqualTo(400);
         } finally {
+            jdbc.update("UPDATE \"CATALOG\".\"PROVINCES\" SET \"ACTIVE\"=true WHERE \"CODE\"='01'");
             jdbc.update(
                     "UPDATE \"CATALOG\".\"TAXONOMY_CODES\" SET \"ACTIVE\"=true WHERE"
                             + " \"KIND\"='DOMAIN' AND \"CODE\"='FMCG'");

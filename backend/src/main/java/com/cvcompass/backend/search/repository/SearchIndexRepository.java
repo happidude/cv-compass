@@ -36,8 +36,7 @@ public class SearchIndexRepository {
     /** Fold of a CV province name when it is a catalog key; Thừa Thiên Huế is the former name of Huế. */
     public String provinceKey(String provinceName) {
         if (provinceName == null) return null;
-        String folded = CatalogText.fold(provinceName);
-        if ("thua thien hue".equals(folded)) folded = "hue";
+        String folded = ProvinceKeys.key(provinceName);
         return jdbc
                 .queryForList(
                         "SELECT \"NAME_FOLDED\" FROM \"CATALOG\".\"PROVINCE_NAMES\" WHERE \"NAME_FOLDED\"=?",

@@ -46,7 +46,8 @@ public class CandidateSearchV2Repository {
 
     public List<String> activeProvinces() {
         return jdbc.queryForList(
-                "SELECT \"NAME_FOLDED\" FROM \"CATALOG\".\"PROVINCE_NAMES\"",
+                "SELECT \"NAME_FOLDED\" FROM \"CATALOG\".\"PROVINCE_NAMES\" WHERE "
+                        + ProvinceKeys.VISIBLE,
                 Map.of(),
                 String.class);
     }

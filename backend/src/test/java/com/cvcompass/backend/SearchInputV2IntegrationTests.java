@@ -255,21 +255,34 @@ class SearchInputV2IntegrationTests extends CandidateSearchTestSupport {
                                                 + ":"
                                                 + a.path("code").asString()));
         assertThat(aliases)
-                .contains("TPHCM:ho chi minh", "Thừa Thiên Huế:hue")
-                .doesNotContain("Bình Dương:ho chi minh");
+                .contains(
+                        "TPHCM:ho chi minh",
+                        "Thừa Thiên Huế:hue",
+                        "Vũng Tàu:ba ria - vung tau",
+                        "BRVT:ba ria - vung tau")
+                .doesNotContain("Bình Dương:ho chi minh", "Vũng Tàu:ho chi minh");
         List<String> domains = new ArrayList<>();
         body.path("domains").forEach(d -> domains.add(d.path("code").asString()));
         assertThat(domains).contains("FMCG").doesNotContain("OTHER");
         List<String> languages = new ArrayList<>();
         body.path("languages").forEach(l -> languages.add(l.path("code").asString()));
         assertThat(languages).contains("en", "vi").doesNotHaveDuplicates();
+        jdbc.update("UPDATE \"CATALOG\".\"PROVINCES\" SET \"ACTIVE\"=false WHERE \"CODE\"='79'");
         jdbc.update(
                 "UPDATE \"CATALOG\".\"TAXONOMY_CODES\" SET \"ACTIVE\"=false WHERE \"KIND\"='DOMAIN' AND \"CODE\"='FMCG'");
         try {
             var active = json.readTree(get("/api/candidates/search/v2/options").body());
+            assertThat(active.path("provinces").size()).isEqualTo(60);
+            active.path("provinces")
+                    .forEach(
+                            p -> assertThat(p.path("code").asString()).isNotEqualTo("ho chi minh"));
+            active.path("provinceAliases")
+                    .forEach(
+                            a -> assertThat(a.path("code").asString()).isNotEqualTo("ho chi minh"));
             active.path("domains")
                     .forEach(d -> assertThat(d.path("code").asString()).isNotEqualTo("FMCG"));
         } finally {
+            jdbc.update("UPDATE \"CATALOG\".\"PROVINCES\" SET \"ACTIVE\"=true WHERE \"CODE\"='79'");
             jdbc.update(
                     "UPDATE \"CATALOG\".\"TAXONOMY_CODES\" SET \"ACTIVE\"=true WHERE \"KIND\"='DOMAIN' AND \"CODE\"='FMCG'");
         }
