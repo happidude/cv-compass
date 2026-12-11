@@ -70,3 +70,7 @@ export const periodStateLabel = (state: string) =>
       : state === "INVALID"
         ? "Ngày không hợp lệ"
         : "Chưa tìm thấy ngày";
+
+/** Who produced a value; unknown origins stay generic rather than leaking codes. */
+export const originLabel = (origin: string) =>
+  origin === "MAPPING" ? "Mapping" : origin === "USER" ? "HR nhập" : "Khác";

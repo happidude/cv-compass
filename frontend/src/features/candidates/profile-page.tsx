@@ -16,20 +16,20 @@ import {
 } from "../../shared/ui";
 import { ExperienceForm } from "./experience-form";
 import { ExperienceSummaryNotice } from "./experience-summary";
-import { ExperienceValues, type Evidence } from "./experience";
+import { ExperienceValues } from "./experience";
 import { HistorySection } from "./history";
 import { candidateTitle, firstFilename, stateLabel, stateTone } from "./labels";
 import { mappingEngineLabel } from "./mapping-engine";
 import { PersonalFields, PersonalForm } from "./personal-info";
+import { BasicExtras } from "./basic-links";
 import {
   AchievementsBlock,
-  BasicExtras,
   EducationBlock,
   ExperienceProducts,
   ReferencesBlock,
-  SalaryBlock,
   SkillsBlock,
 } from "./profile-blocks";
+import { SalaryBlock } from "./salary-block";
 import { ProposalsSection } from "./proposals";
 import { useHistory, useProfile, useProposals } from "./queries";
 import { profileRoute } from "./route";
@@ -133,11 +133,14 @@ function CandidateContent({ id }: { id: string }) {
   const run = (path: string, method: string, data: Record<string, unknown>) => {
     void act(path, method, data).catch(() => {});
   };
-  const selectEvidence = (doc: string, evidence: Evidence) => {
+  const selectEvidence = (
+    doc: string,
+    evidence: { page: number; text?: string },
+  ) => {
     if (!query.data?.documents.some((source) => source.id === doc)) return;
     setDocument(doc);
     setPage(evidence.page);
-    setQuote(evidence.text);
+    setQuote(evidence.text ?? "");
   };
   if (query.isPending) return <Loading rows={8} />;
   if (query.error)
