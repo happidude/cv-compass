@@ -52,7 +52,7 @@ it("folds old province names and aliases to the active province", () => {
     filterOptions.provinces[1],
   ]);
   expect(matchingProvinces(filterOptions, "TPHCM")).toHaveLength(1);
-  expect(matchingProvinces(filterOptions, "ha noi")[0].code).toBe("01");
+  expect(matchingProvinces(filterOptions, "ha noi")[0].code).toBe("ha noi");
 });
 it("validates birth year boundaries and ordering", () => {
   for (const from of ["1899", "2027", "2000.5", "abcd"])
@@ -80,7 +80,9 @@ it("searches immediately with multiple filters, rejects invalid years and restor
   await user.type(screen.getByLabelText("Tìm tỉnh/TP"), "binh duong");
   await user.click(screen.getByLabelText("Thành phố Hồ Chí Minh"));
   await waitFor(() =>
-    expect(requests.at(-1)).toMatchObject({ filters: { provinces: ["79"] } }),
+    expect(requests.at(-1)).toMatchObject({
+      filters: { provinces: ["ho chi minh"] },
+    }),
   );
   await user.clear(screen.getByLabelText("Tìm tỉnh/TP"));
   await user.click(screen.getByLabelText("Hà Nội"));
@@ -90,7 +92,7 @@ it("searches immediately with multiple filters, rejects invalid years and restor
   await waitFor(() =>
     expect(requests.at(-1)).toMatchObject({
       filters: {
-        provinces: ["79", "01"],
+        provinces: ["ho chi minh", "ha noi"],
         gender: "MALE",
         languages: ["en", "fr"],
       },
@@ -162,9 +164,14 @@ it("groups loaded rows, shows reasons, missing fields and AI, loads more and car
     "Chức danh: tương đương",
     "Thiếu: năm sinh, tỉnh",
     "AI đề xuất",
-    "Thành phố Hồ Chí Minh (địa chỉ hiện tại)",
+    "Hiện tại",
   ])
     expect(screen.getByText(text)).toBeVisible();
+  expect(
+    within(screen.getByRole("region", { name: "Khớp đúng" })).getByText(
+      /Thành phố Hồ Chí Minh/,
+    ),
+  ).toBeVisible();
   expect(
     within(screen.getByRole("region", { name: "Khớp đúng" })).getByText(
       /Vị trí tốt nhất:/,

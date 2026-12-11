@@ -1,4 +1,4 @@
-﻿import { z } from "zod";
+import { z } from "zod";
 import { idSchema, countSchema } from "../../shared/schema";
 
 export const searchKindSchema = z.enum([
@@ -74,7 +74,13 @@ export const v2ParseSchema = z.object({
   truncated: z.boolean(),
 });
 export const v2OptionsSchema = z.object({
-  provinces: z.array(z.object({ code: z.string(), name: z.string() })),
+  provinces: z.array(
+    z.object({
+      code: z.string(),
+      name: z.string(),
+      status: z.enum(["CURRENT", "FORMER"]),
+    }),
+  ),
   provinceAliases: z.array(z.object({ alias: z.string(), code: z.string() })),
   languages: z.array(z.object({ code: z.string(), label: z.string() })),
   domains: z.array(z.object({ code: z.string(), label: z.string() })),
@@ -116,6 +122,9 @@ export const v2SearchSchema = z.object({
             "GROUP",
             "FUZZY",
             "INDUSTRY",
+            "REFERENCE",
+            "SUMMARY",
+            "OBJECTIVE",
           ]),
           score: z.number(),
           value: z.union([
@@ -131,6 +140,10 @@ export const v2SearchSchema = z.object({
               "PRODUCT_NAME",
               "PRODUCT_DOMAIN",
               "COMPANY_INDUSTRY",
+              "SUMMARY",
+              "OBJECTIVE",
+              "ABOUT",
+              "REFERENCE_TITLE",
             ]),
             documentId: idSchema.nullable(),
           }),
@@ -147,9 +160,14 @@ export const v2SearchSchema = z.object({
         ]),
       ),
       province: z
-        .object({ code: z.string(), name: z.string(), source: z.string() })
+        .object({
+          code: z.string().nullish(),
+          name: z.string().nullable(),
+          source: z.enum(["LOCATION", "HOMETOWN"]),
+        })
         .nullable(),
       aiSuggested: z.boolean(),
+      viaReference: z.boolean(),
     }),
   ),
   nextCursor: z.string().nullable(),

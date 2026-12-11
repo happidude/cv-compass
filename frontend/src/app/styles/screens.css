@@ -1029,3 +1029,41 @@
 .search-v2__reasons {
   padding-left: var(--sp-4);
 }
+
+.search-v2__layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+@media (max-width: 899px) {
+  .search-v2__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.search-v2__layout .search-v2__filters {
+  grid-template-columns: minmax(0, 1fr);
+}
+.search-v2__province-group h4 {
+  margin: var(--sp-2) 0;
+  font-size: var(--fs-md);
+  color: var(--c-ink-2);
+}
+.search-v2__snippet {
+  margin: var(--sp-2) 0;
+  overflow-wrap: anywhere;
+}
+.search-v2__snippet mark {
+  background: var(--c-accent-soft);
+  color: var(--c-accent-ink);
+  font-weight: 600;
+  padding: 0 0.125rem;
+  border-radius: 2px;
+}
+.search-v2__reasons {
+  list-style: none;
+  padding-left: 0;
+}
+.search-v2__reasons > li {
+  margin: var(--sp-1) 0;
+}

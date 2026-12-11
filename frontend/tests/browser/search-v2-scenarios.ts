@@ -72,7 +72,7 @@ export function searchV2BrowserTests(setup: (page: Page) => Promise<unknown>) {
     }
     expect(requests.at(-1)).toMatchObject({
       position: { titles: { ids: [11] } },
-      filters: { provinces: ["79"] },
+      filters: { provinces: ["ho chi minh"] },
     });
     await page.getByRole("button", { name: "Xem thêm" }).click();
     await expect(
@@ -80,7 +80,7 @@ export function searchV2BrowserTests(setup: (page: Page) => Promise<unknown>) {
     ).toBeVisible();
     expect(requests.at(-1)).toMatchObject({
       cursor: "synthetic-cursor",
-      filters: { provinces: ["79"] },
+      filters: { provinces: ["ho chi minh"] },
     });
     await expect(page.getByRole("button", { name: "Xem thêm" })).toHaveCount(0);
     await expect(page).toHaveURL(/\/search$/);

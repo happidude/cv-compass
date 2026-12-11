@@ -1,8 +1,8 @@
-﻿import { http, HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 
 export const searchV2Options = {
-  provinces: [{ code: "01", name: "Hà Nội" }],
-  provinceAliases: [{ alias: "Hà Nội", code: "01" }],
+  provinces: [{ code: "ha noi", name: "Hà Nội", status: "CURRENT" as const }],
+  provinceAliases: [{ alias: "Hà Nội", code: "ha noi" }],
   languages: [{ code: "en", label: "en" }],
   domains: [{ code: "FMCG", label: "Hàng tiêu dùng" }],
 };
@@ -86,6 +86,7 @@ export const searchV2Page = {
       unknown: [],
       province: null,
       aiSuggested: false,
+      viaReference: false,
     },
   ],
   nextCursor: "synthetic-cursor",
