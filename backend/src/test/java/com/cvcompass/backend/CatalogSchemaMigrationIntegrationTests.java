@@ -42,7 +42,7 @@ class CatalogSchemaMigrationIntegrationTests {
                             "SELECT to_jsonb(a)::text FROM \"CATALOG\".\"ALIASES\" a ORDER BY \"ID\"",
                             String.class);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(7);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(8);
             flyway.validate();
             assertThat(
                             jdbc.queryForList(
@@ -136,9 +136,9 @@ class CatalogSchemaMigrationIntegrationTests {
                             String.class,
                             experience);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(8);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(9);
             flyway.validate();
-            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("22");
+            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("23");
             assertThat(
                             jdbc.queryForObject(
                                     "SELECT (to_jsonb(p)-ARRAY['LOCATION_PROVINCE','HOMETOWN_PROVINCE','REFERENCES_ON_REQUEST','TOTAL_EXPERIENCE_MONTHS','CURRENT_COMPANY_ID','CURRENT_TITLE_ID','CURRENT_COMPANY_KIND','CURRENT_TITLE_KIND'])::text FROM \"CANDIDATE\".\"PROFILES\" p WHERE \"CANDIDATE_ID\"=?",
@@ -243,7 +243,7 @@ class CatalogSchemaMigrationIntegrationTests {
                             jdbc.queryForObject(
                                     "SELECT count(*) FROM pg_indexes WHERE schemaname='SEARCH' AND tablename='CANDIDATE_INDEX' AND indexdef LIKE '%USING gin%'",
                                     Integer.class))
-                    .isEqualTo(10);
+                    .isEqualTo(11);
             assertThat(
                             jdbc.queryForObject(
                                     "SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='SEARCH' AND c.relname='IDX_CANDIDATE_INDEX_SEARCH_TEXT'",
