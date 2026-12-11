@@ -64,7 +64,23 @@ public class OcrRerunService {
         return new OcrBatchRerun(ids.size(), queued, active, notAdmitted);
     }
 
-    private record Attempt(Optional<OcrRerun> job, boolean active) {}
+    private static final class Attempt {
+        private final Optional<OcrRerun> job;
+        private final boolean active;
+
+        private Attempt(Optional<OcrRerun> job, boolean active) {
+            this.job = job;
+            this.active = active;
+        }
+
+        private Optional<OcrRerun> job() {
+            return job;
+        }
+
+        private boolean active() {
+            return active;
+        }
+    }
 
     /** One transaction per document so one conflict never rolls back the others. */
     private Attempt attempt(long documentId) {
