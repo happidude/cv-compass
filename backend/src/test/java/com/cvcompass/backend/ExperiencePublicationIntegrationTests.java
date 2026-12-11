@@ -907,6 +907,100 @@ class ExperiencePublicationIntegrationTests {
                 .isEqualTo("Hà Nội");
     }
 
+    private String flagOrigin(long c) {
+        return queries.detail(c)
+                .extensions()
+                .path("personalInfo")
+                .path("fields")
+                .path("referencesOnRequest")
+                .path("origin")
+                .asString("");
+    }
+
+    private void hrFlag(long c, tools.jackson.databind.JsonNode value) {
+        candidates.basic(
+                c,
+                queries.detail(c).version(),
+                new ObjectMapper().createObjectNode().set("referencesOnRequest", value),
+                false,
+                "hr");
+    }
+
+    @Test
+    void hrTurningTheFlagOffIsKeptByLaterPublications() throws Exception {
+        var first = imported();
+        publishTemplate(first, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long c = profile(first).id();
+        assertThat(flag(c)).isTrue();
+        hrFlag(c, new ObjectMapper().getNodeFactory().booleanNode(false));
+        assertThat(flag(c)).isFalse();
+        assertThat(flagOrigin(c)).isEqualTo("USER");
+        var second = imported();
+        attach(second, c);
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        assertThat(flag(c)).isFalse();
+        assertThat(flagOrigin(c)).isEqualTo("USER");
+        assertThat(
+                        queries.proposals(c, null, 100).stream()
+                                .filter(p -> p.kind().equals("PERSONAL_INFO"))
+                                .filter(p -> p.data().path("referencesOnRequest").asBoolean()))
+                .isEmpty();
+    }
+
+    @Test
+    void explicitHrChoiceNotToHaveTheFlagIsRememberedEvenWhenItWasAlreadyOff() throws Exception {
+        var first = imported();
+        withoutFlag(first);
+        long c = profile(first).id();
+        assertThat(flag(c)).isFalse();
+        hrFlag(c, new ObjectMapper().getNodeFactory().booleanNode(false));
+        assertThat(flagOrigin(c)).isEqualTo("USER");
+        var second = imported();
+        attach(second, c);
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        assertThat(flag(c)).isFalse();
+    }
+
+    @Test
+    void hrTurningTheFlagOnIsKept() throws Exception {
+        var first = imported();
+        withoutFlag(first);
+        long c = profile(first).id();
+        hrFlag(c, new ObjectMapper().getNodeFactory().booleanNode(true));
+        assertThat(flag(c)).isTrue();
+        assertThat(flagOrigin(c)).isEqualTo("USER");
+        var second = imported();
+        attach(second, c);
+        withoutFlag(second);
+        assertThat(flag(c)).isTrue();
+        assertThat(flagOrigin(c)).isEqualTo("USER");
+    }
+
+    @Test
+    void flagOfWrongTypeIsRejectedInBasicEditAndInEditedProposal() throws Exception {
+        var first = imported();
+        publishExtended(first, raw(), content("Kotlin", "Ví Mây"));
+        long c = profile(first).id();
+        assertThatThrownBy(() -> hrFlag(c, new ObjectMapper().getNodeFactory().stringNode("yes")))
+                .hasMessage("VALIDATION_ERROR");
+        var second = document();
+        attach(second, c);
+        publishTemplate(second, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        var proposal =
+                queries.proposals(c, null, 100).stream()
+                        .filter(p -> p.kind().equals("PERSONAL_INFO"))
+                        .findFirst()
+                        .orElseThrow();
+        var edited =
+                new ObjectMapper()
+                        .createObjectNode()
+                        .put("objective", "Muc tieu sua")
+                        .put("referencesOnRequest", "yes");
+        assertThatThrownBy(() -> decide(c, proposal.id(), "EDIT", edited))
+                .hasMessage("VALIDATION_ERROR");
+        assertThat(flag(c)).isFalse();
+    }
+
     @Test
     void enabledFlagIsNotNewsForALaterPublication() throws Exception {
         var first = imported();

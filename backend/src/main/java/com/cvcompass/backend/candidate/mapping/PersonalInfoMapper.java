@@ -69,6 +69,19 @@ public final class PersonalInfoMapper {
         return clean;
     }
 
+    /** True once HR has decided the references-on-request flag; a later publish must not flip it. */
+    public static boolean flagOwnedByUser(JsonNode extensions) {
+        return extensions != null
+                && "USER"
+                        .equals(
+                                extensions
+                                        .path("personalInfo")
+                                        .path("fields")
+                                        .path("referencesOnRequest")
+                                        .path("origin")
+                                        .asString(null));
+    }
+
     public static ObjectNode merge(JsonNode basic, JsonNode patch) {
         ObjectNode merged =
                 basic.isObject() ? (ObjectNode) basic.deepCopy() : JSON.createObjectNode();

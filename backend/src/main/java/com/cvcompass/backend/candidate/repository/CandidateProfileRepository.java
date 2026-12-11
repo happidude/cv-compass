@@ -219,6 +219,14 @@ public class CandidateProfileRepository {
                 > 0;
     }
 
+    /** HR decision on the "references on request" flag; unlike publication it may lower it. */
+    public void setReferencesOnRequest(long id, boolean value) {
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"REFERENCES_ON_REQUEST\"=? WHERE \"CANDIDATE_ID\"=?",
+                value,
+                id);
+    }
+
     public void confirmBasic(long id) {
         jdbc.update(
                 "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"BASIC_STATE\"='CONFIRMED' WHERE \"CANDIDATE_ID\"=?",

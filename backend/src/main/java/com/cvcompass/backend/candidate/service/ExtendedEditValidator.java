@@ -6,8 +6,13 @@ import com.cvcompass.backend.candidate.dto.ExtendedValues;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.mapping.DegreeLevels;
 import com.cvcompass.backend.candidate.mapping.LanguageCodes;
+import com.cvcompass.backend.candidate.mapping.LinkKinds;
+import com.cvcompass.backend.candidate.mapping.RelationCodes;
+import com.cvcompass.backend.candidate.mapping.SalaryParser;
+import com.cvcompass.backend.candidate.mapping.UrlNormalizer;
 import com.cvcompass.backend.mapping.api.DomainLabels;
 import com.cvcompass.backend.text.Fold;
+import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -21,6 +26,15 @@ import tools.jackson.databind.JsonNode;
 final class ExtendedEditValidator {
     private static final Pattern PERIOD = Pattern.compile("(\\d{4})(?:-(\\d{2}))?");
     private static final Pattern LINE_BREAK = Pattern.compile("\\R");
+    // Same shapes the mapping verifier accepts for reference email and phone.
+    private static final Pattern EMAIL =
+            Pattern.compile("[^\\s@<>]+@[^\\s@<>.]+(?:\\.[^\\s@<>.]+)+");
+    private static final Pattern PHONE =
+            Pattern.compile("\\+?[0-9(). /-]+(?:\\s*(?i:ext\\.?|x|máy lẻ)\\s*[0-9]{1,8})?");
+    private static final Pattern CURRENCY = Pattern.compile("[A-Z]{3}");
+    private static final BigDecimal AMOUNT_LIMIT = BigDecimal.TEN.pow(16);
+    private static final List<String> NORMALIZED_KEYS =
+            List.of("minAmount", "maxAmount", "currency", "period", "taxBasis", "negotiable");
 
     /** Data key to the columns it determines, used to decide which evidence survives an edit. */
     private static final Map<ExtendedSection, Map<String, List<String>>> FIELDS =
@@ -46,7 +60,33 @@ final class ExtendedEditValidator {
                     Map.of(
                             "name", List.of("NAME_RAW"),
                             "issuer", List.of("ISSUER_RAW"),
-                            "year", List.of("YEAR")));
+                            "year", List.of("YEAR")),
+                    ExtendedSection.REFERENCES,
+                    Map.of(
+                            "name", List.of("NAME_RAW"),
+                            "title", List.of("TITLE_RAW"),
+                            "company", List.of("COMPANY_RAW"),
+                            "relation", List.of("RELATION_RAW"),
+                            "email", List.of("EMAIL"),
+                            "phone", List.of("PHONE")),
+                    ExtendedSection.ACHIEVEMENTS,
+                    Map.of(
+                            "kind", List.of("KIND"),
+                            "name", List.of("NAME_RAW"),
+                            "organization", List.of("ORGANIZATION_RAW"),
+                            "year", List.of("YEAR")),
+                    ExtendedSection.SALARIES,
+                    Map.of(
+                            "kind", List.of("KIND"),
+                            "raw", List.of("RAW"),
+                            "minAmount", List.of("MIN_AMOUNT"),
+                            "maxAmount", List.of("MAX_AMOUNT"),
+                            "currency", List.of("CURRENCY"),
+                            "period", List.of("PERIOD"),
+                            "taxBasis", List.of("TAX_BASIS"),
+                            "negotiable", List.of("NEGOTIABLE")),
+                    ExtendedSection.LINKS,
+                    Map.of("url", List.of("URL_RAW", "URL_NORMALIZED")));
 
     private ExtendedEditValidator() {}
 
@@ -81,13 +121,67 @@ final class ExtendedEditValidator {
             }
             case CERTIFICATES -> {
                 var name = text(data, "name", true);
-                var year = data.path("year");
-                if (!year.isNull()
-                        && !year.isMissingNode()
-                        && !(year.isIntegralNumber() && year.canConvertToInt())) throw invalid();
-                Integer number = year.isIntegralNumber() ? year.asInt() : null;
-                if (number != null && (number < 1950 || number > 2100)) throw invalid();
-                values = Arrays.asList(name, Fold.fold(name), text(data, "issuer", false), number);
+                values =
+                        Arrays.asList(
+                                name, Fold.fold(name), text(data, "issuer", false), year(data));
+            }
+            case REFERENCES -> {
+                var name = text(data, "name", false);
+                var title = text(data, "title", false);
+                var company = text(data, "company", false);
+                var relation = text(data, "relation", false);
+                var email = contact(data, "email", 255);
+                var phone = contact(data, "phone", 50);
+                if (email != null && (!EMAIL.matcher(email).matches() || email.contains("..")))
+                    throw invalid();
+                if (phone != null && !validPhone(phone)) throw invalid();
+                // Same rule as the CHECK: a relation alone does not identify a reference.
+                if (name == null
+                        && title == null
+                        && company == null
+                        && email == null
+                        && phone == null) throw invalid();
+                values =
+                        Arrays.asList(
+                                name,
+                                Fold.fold(name),
+                                title,
+                                Fold.fold(title),
+                                company,
+                                Fold.fold(company),
+                                relation,
+                                RelationCodes.code(relation),
+                                email,
+                                phone);
+            }
+            case ACHIEVEMENTS -> {
+                var kind = text(data, "kind", true);
+                if (!kind.equals("ACHIEVEMENT") && !kind.equals("TRAINING")) throw invalid();
+                var name = text(data, "name", true);
+                values =
+                        Arrays.asList(
+                                kind,
+                                name,
+                                Fold.fold(name),
+                                text(data, "organization", false),
+                                year(data));
+            }
+            case SALARIES -> {
+                var kind = text(data, "kind", true);
+                if (!kind.equals("CURRENT") && !kind.equals("EXPECTED")) throw invalid();
+                var raw = text(data, "raw", true);
+                // HR-supplied normalization replaces the parser's result as a whole.
+                boolean manual = NORMALIZED_KEYS.stream().anyMatch(data::has);
+                values = manual ? manualSalary(kind, raw, data) : parsedSalary(kind, raw);
+            }
+            case LINKS -> {
+                var raw = data.path("url");
+                if (!raw.isString()) throw new CandidateFailure(400, "LINK_INVALID");
+                var url = Normalizer.normalize(raw.asString(), Normalizer.Form.NFC).strip();
+                var normalized = UrlNormalizer.normalize(url).orElse(null);
+                if (normalized == null) throw new CandidateFailure(400, "LINK_INVALID");
+                // SOURCE stays null: the CHECK ties it to ORIGIN='USER', which an edit makes it.
+                values = Arrays.asList(url, normalized, LinkKinds.kind(normalized), null);
             }
             case EDUCATION -> {
                 var school = text(data, "school", false);
@@ -123,6 +217,79 @@ final class ExtendedEditValidator {
             default -> throw invalid();
         }
         return new ExtendedValues(values, experience, null);
+    }
+
+    private static Integer year(JsonNode data) {
+        var year = data.path("year");
+        if (year.isNull() || year.isMissingNode()) return null;
+        if (!(year.isIntegralNumber() && year.canConvertToInt())) throw invalid();
+        int number = year.asInt();
+        if (number < 1950 || number > 2100) throw invalid();
+        return number;
+    }
+
+    private static String contact(JsonNode data, String field, int max) {
+        var node = data.path(field);
+        if (node.isNull() || node.isMissingNode()) return null;
+        return nfc(node, max);
+    }
+
+    private static boolean validPhone(String phone) {
+        if (!PHONE.matcher(phone).matches()) return false;
+        var number = phone.split("(?i)\\s*(?:ext\\.?|x|máy lẻ)", 2)[0];
+        long digits = number.chars().filter(Character::isDigit).count();
+        return digits >= 7 && digits <= 15;
+    }
+
+    private static List<Object> parsedSalary(String kind, String raw) {
+        var parsed = SalaryParser.parse(raw);
+        return Arrays.asList(
+                kind,
+                raw,
+                parsed.min(),
+                parsed.max(),
+                parsed.currency(),
+                parsed.period(),
+                parsed.taxBasis(),
+                parsed.negotiable());
+    }
+
+    private static List<Object> manualSalary(String kind, String raw, JsonNode data) {
+        var min = amount(data.path("minAmount"));
+        var max = amount(data.path("maxAmount"));
+        if (min != null && max != null && min.compareTo(max) > 0) throw invalid();
+        var negotiable = data.path("negotiable");
+        if (!negotiable.isNull() && !negotiable.isMissingNode() && !negotiable.isBoolean())
+            throw invalid();
+        return Arrays.asList(
+                kind,
+                raw,
+                min,
+                max,
+                choice(data.path("currency"), null),
+                choice(data.path("period"), List.of("MONTH", "YEAR", "HOUR")),
+                choice(data.path("taxBasis"), List.of("GROSS", "NET")),
+                negotiable.asBoolean(false));
+    }
+
+    private static BigDecimal amount(JsonNode node) {
+        if (node.isNull() || node.isMissingNode()) return null;
+        if (!node.isNumber()) throw invalid();
+        var value = node.decimalValue();
+        if (value.signum() < 0
+                || value.compareTo(AMOUNT_LIMIT) >= 0
+                || value.stripTrailingZeros().scale() > 2) throw invalid();
+        return value;
+    }
+
+    /** One of the allowed values; a null list means a three-letter upper-case currency code. */
+    private static String choice(JsonNode node, List<String> allowed) {
+        if (node.isNull() || node.isMissingNode()) return null;
+        if (!node.isString()) throw invalid();
+        var value = node.asString();
+        if (allowed == null ? !CURRENCY.matcher(value).matches() : !allowed.contains(value))
+            throw invalid();
+        return value;
     }
 
     private static String text(JsonNode data, String field, boolean required) {

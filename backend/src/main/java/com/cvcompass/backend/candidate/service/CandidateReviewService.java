@@ -69,12 +69,17 @@ public class CandidateReviewService {
                 boolean flag = proposal.data().path("referencesOnRequest").asBoolean();
                 if (edit && edited != null && edited.isObject()) {
                     // A missing flag in the edit keeps the proposal's value; false drops it.
+                    if (edited.has("referencesOnRequest")
+                            && !edited.path("referencesOnRequest").isBoolean())
+                        throw new CandidateFailure(400, "VALIDATION_ERROR");
                     if (edited.has("referencesOnRequest"))
                         flag &= edited.path("referencesOnRequest").asBoolean(false);
                     var copy = (ObjectNode) edited.deepCopy();
                     copy.remove("referencesOnRequest");
                     patch = copy;
                 }
+                // A flag HR already decided is not turned on by a stale proposal.
+                flag &= !PersonalInfoMapper.flagOwnedByUser(before.extensions());
                 patch = DerivedBasic.strip(patch);
                 validator.validateBasic(patch);
                 var kept = new ArrayList<String>();
