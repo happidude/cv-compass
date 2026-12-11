@@ -24,6 +24,18 @@ class IngestionExceptionHandler {
                                 List.of()));
     }
 
+    @ExceptionHandler(OcrRerunException.class)
+    public ResponseEntity<ApiError> rerun(
+            OcrRerunException exception, HttpServletResponse response) {
+        return ResponseEntity.status(exception.status())
+                .body(
+                        new ApiError(
+                                exception.getMessage(),
+                                "OCR rerun rejected",
+                                response.getHeader("X-Correlation-ID"),
+                                List.of()));
+    }
+
     @ExceptionHandler(OcrStateException.class)
     public ResponseEntity<ApiError> ocrState(
             OcrStateException exception, HttpServletResponse response) {

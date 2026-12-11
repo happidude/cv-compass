@@ -252,6 +252,53 @@ class RemapIntegrationTests {
     }
 
     @Test
+    void remapWithShippedV6ConfigQueuesTheRemoteV3EngineAndAcceptsTemplateIssues() {
+        try (var stream =
+                getClass().getResourceAsStream("/mapping/llm-extraction-config-v3.json")) {
+            var definition =
+                    (com.cvcompass.backend.mapping.dto.LlmExtractionV3Definition)
+                            com.cvcompass.backend.mapping.dto.MappingVersions.config(
+                                    new String(
+                                            stream.readAllBytes(),
+                                            java.nio.charset.StandardCharsets.UTF_8),
+                                    json);
+            mapping.activate(mapping.register(definition.revision(), definition));
+        } catch (java.io.IOException unreadable) {
+            throw new IllegalStateException(unreadable);
+        }
+        long extraction = extraction(null, "2026-11-01T00:00:00Z");
+        var run = remaps.create(scope("ALL"), "synthetic-admin");
+        remaps.advance(run.id());
+        assertThat(selected(run)).containsExactly(extraction);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"ENGINE_VERSION\" FROM \"MAPPING\".\"JOBS\" WHERE \"REMAP_RUN_ID\"=?",
+                                String.class,
+                                run.id()))
+                .isEqualTo("llm-extraction/3.0");
+        assertThat(remoteJobs.ready("llm-extraction/2.0")).isEmpty();
+        assertThat(remoteJobs.ready("llm-extraction/3.0")).isPresent();
+        for (String code :
+                List.of(
+                        "CONTACT_IN_REFERENCE",
+                        "LINK_INVALID",
+                        "TEMPLATE_EVIDENCE_INVALID",
+                        "TEMPLATE_VALUE_INVALID",
+                        "TEMPLATE_TRUNCATED",
+                        "V3_LIMIT_EXCEEDED",
+                        "DOMAIN_INVALID",
+                        "DOMAIN_NOT_IN_TABLE",
+                        "EDUCATION_EMPTY",
+                        "PRODUCT_UNLINKED"))
+            assertThat(
+                            remaps.create(
+                                            new RemapRequest("ISSUE", null, null, null, code),
+                                            "synthetic-admin")
+                                    .id())
+                    .isPositive();
+    }
+
+    @Test
     void allExtendedServerIssuesAreAcceptedForRemapBeforeAnyResultExists() {
         for (String code :
                 List.of(
