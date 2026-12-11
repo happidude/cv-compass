@@ -20,13 +20,17 @@ from .providers.base import ProviderError
 from .pull_payload import (
     ENGINE,
     ENGINE_V2,
+    ENGINE_V3,
     EXTENDED,
     PERSONAL,
     PROTOCOL,
+    TEMPLATE,
     WORKER_ISSUES,
     compact_result,
     input_document,
 )
+
+ENGINE_BY_EXTRACTION = {'v3': ENGINE_V2, 'tf': ENGINE_V3}
 
 
 def _instant(value: str) -> float:
@@ -217,11 +221,12 @@ class _Attempt:
 
 def _definition(claim: dict) -> None:
     definition = claim['definition']
-    use_v3 = claim['engineVersion'] == ENGINE_V2
-    engine = ENGINE_V2 if use_v3 else ENGINE
+    use_tf = claim['engineVersion'] == ENGINE_V3
+    use_v3 = use_tf or claim['engineVersion'] == ENGINE_V2
+    engine = ENGINE_V3 if use_tf else ENGINE_V2 if use_v3 else ENGINE
     fields = definition['fields']
     if (
-        definition['schemaVersion'] != (5 if use_v3 else 4)
+        definition['schemaVersion'] != (6 if use_tf else 5 if use_v3 else 4)
         or definition['engineCompatibility'] != engine
         or set(fields) != {*PERSONAL, 'experiences'}
         or any(type(row['enabled']) is not bool for row in fields.values())
@@ -233,7 +238,15 @@ def _definition(claim: dict) -> None:
         raise ValueError('BACKEND_BAD_RESPONSE')
     if use_v3 and (
         set(definition)
-        != {'schemaVersion', 'engineCompatibility', 'revision', 'fields', 'other', 'extended'}
+        != {
+            'schemaVersion',
+            'engineCompatibility',
+            'revision',
+            'fields',
+            'other',
+            'extended',
+            *(('template',) if use_tf else ()),
+        }
         or type(definition['schemaVersion']) is not int
         or not isinstance(definition['extended'], dict)
         or set(definition['extended']) != set(EXTENDED)
@@ -244,6 +257,20 @@ def _definition(claim: dict) -> None:
             or type(row['maxItems']) is not int
             or not 0 <= row['maxItems'] <= 300
             for row in definition['extended'].values()
+        )
+    ):
+        raise ValueError('BACKEND_BAD_RESPONSE')
+    template = definition.get('template')
+    if use_tf and (
+        not isinstance(template, dict)
+        or set(template) != set(TEMPLATE)
+        or any(
+            not isinstance(row, dict)
+            or set(row) != {'enabled', 'maxItems'}
+            or type(row['enabled']) is not bool
+            or type(row['maxItems']) is not int
+            or not 0 <= row['maxItems'] <= 300
+            for row in template.values()
         )
     ):
         raise ValueError('BACKEND_BAD_RESPONSE')
@@ -281,7 +308,7 @@ def run_attempt(client, config, provider, claim, token, provenance, counts) -> N
     kind, body, failure = 'failure', None, None
     interrupted = False
     attempt = None
-    engine = ENGINE_V2 if config.llm.extraction == 'v3' else ENGINE
+    engine = ENGINE_BY_EXTRACTION.get(config.llm.extraction, ENGINE)
     try:
         counts['claimed'] += 1
         try:
@@ -309,7 +336,7 @@ def run_attempt(client, config, provider, claim, token, provenance, counts) -> N
                 )
                 if status != 200:
                     raise ValueError('INVALID_INPUT')
-                document = input_document(data)
+                document = input_document(data, links=claim['engineVersion'] == ENGINE_V3)
                 del data
                 event(
                     'input_fetched',
@@ -424,7 +451,7 @@ def run_attempt(client, config, provider, claim, token, provenance, counts) -> N
                 elif any(issue.code == 'LLM_INVALID_JSON' for issue in result.issues):
                     failure = 'INVALID_OUTPUT'
                 else:
-                    body = compact_result(result, claim, provenance)
+                    body = compact_result(result, claim, provenance, document)
                     kind = 'result'
     except BackendError as error:
         counts[error.code] += 1
@@ -498,7 +525,7 @@ def _run_pull(config: PullConfig, provider, *, once: bool) -> int:
     claim_body = encode(
         {
             'protocol': PROTOCOL,
-            'engineVersions': [ENGINE_V2 if config.llm.extraction == 'v3' else ENGINE],
+            'engineVersions': [ENGINE_BY_EXTRACTION.get(config.llm.extraction, ENGINE)],
             'provenance': provenance,
         }
     )

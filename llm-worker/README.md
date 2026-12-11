@@ -570,8 +570,19 @@ evidence `quote`, name style `clean`) và thêm khối template: `objective`, `h
 [remote template](../docs/contracts/llm-remote-template.md)). Prompt có hậu tố `-x4`, bỏ câu
 gender "display-only". `validate_tf.validate_whole_tf` giữ giá trị nguyên văn trong quote và ghi
 kết quả vào `ExtractionResult.template`; LLM không trả email/phone của người tham chiếu.
-Giới hạn mặc định 10 reference và 50 achievement. Slice này chưa dựng body engine 3.0 trong
-`pull`: `load_pull_config` từ chối `tf` (`INVALID_EXTRACTION`) cho tới slice 09; chỉ dùng `tf` với `run`/bench.
+Giới hạn mặc định 10 reference và 50 achievement. `pull` với `tf` (TF-09) quảng bá và nhận job
+`llm-extraction/3.0` (config backend `schemaVersion: 6`, có khóa `template`); `v3` vẫn nhận `2.0`, mặc định nhận
+`1.0`. Body result = body engine 2.0 cộng khóa `template` đúng
+[remote template](../docs/contracts/llm-remote-template.md):
+
+- `references` gửi mọi mục đúng cấu trúc (backend tự cắt theo `maxItems`), mỗi mục kèm `span` và evidence từng trường.
+  Email/phone nằm trong `span` của một reference (đầu tiên mỗi loại theo thứ tự xuất hiện) được gán cho reference đó và
+  không vào `personal`/`other`; span của mọi reference định vị được đều chặn liên hệ, kể cả mục bị bỏ, bị cắt hoặc khi
+  `references` bị tắt (span dài hơn 1500 ký tự hoặc giao với tên ứng viên không dùng để chặn, như backend).
+- `links` (module `links.py`): regex trên `raw_text` từng trang (`http(s)://`, `www.`, `linkedin.com/`, `github.com/`,
+  `facebook.com/`, `behance.net/`) sau khi bỏ dấu câu cuối, cộng annotation `pages[].links` của input; chỉ http(s),
+  URL trùng giữ nguồn `TEXT`; tôn trọng `enabled`/`maxItems`. Engine 3.0 không gửi `url` trong `other`.
+- Mục `template` bị tắt không gửi dữ liệu. Không log URL, email, số điện thoại hay nội dung CV.
 Provider API xử lý `tf` như `v3` (cache prefix, 6000 output token).
 
 ## Cấu hình `run`

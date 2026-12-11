@@ -5,12 +5,16 @@ from dataclasses import asdict
 from datetime import date
 
 from .backend_client import encode
+from .contacts import inside, reference_contacts, usable_spans
+from .links import LinkedDocument, extract_links
 from .ocr_input import Document, Page
 from .schema import Evidence, ExtractionResult
 
 PROTOCOL = 'cv-compass.llm-mapping/1.0'
 ENGINE = 'llm-extraction/1.0'
 ENGINE_V2 = 'llm-extraction/2.0'
+ENGINE_V3 = 'llm-extraction/3.0'
+TEMPLATE = ('objective', 'hometown', 'references', 'achievements', 'salary', 'links')
 EXTENDED = ('products', 'skills', 'education', 'languages', 'certificates')
 PERSONAL = ('fullName', 'gender', 'dateOfBirth', 'email', 'phone', 'location', 'summary')
 V3_WORKER_ISSUES = frozenset(
@@ -80,12 +84,13 @@ def _period_valid(row: dict) -> bool:
     )
 
 
-def input_document(data: dict) -> Document:
+def input_document(data: dict, *, links: bool = False) -> Document:
     """L4 input has page/raw_text, without the offline OCR status envelope."""
     rows = data.get('pages')
     if not isinstance(rows, list) or not rows:
         raise ValueError('INVALID_INPUT')
     pages = []
+    annotations = []
     for number, row in enumerate(rows, 1):
         if (
             not isinstance(row, dict)
@@ -96,8 +101,24 @@ def input_document(data: dict) -> Document:
             raise ValueError('INVALID_INPUT')
         raw = row['raw_text']
         pages.append(Page(number, 'ok' if raw.strip() else 'blank', raw))
+        # Engine 3.0 only; absent for 1.0/2.0 input, which keeps the old path.
+        rows_links = row.get('links', []) if links else []
+        if not isinstance(rows_links, list):
+            raise ValueError('INVALID_INPUT')
+        for link in rows_links:
+            if (
+                not isinstance(link, dict)
+                or type(link.get('index')) is not int
+                or link['index'] < 0
+                or not isinstance(link.get('uri'), str)
+                or not isinstance(link.get('text'), str | None)
+            ):
+                raise ValueError('INVALID_INPUT')
+            annotations.append((number, link['index'], link['uri']))
     if not any(page.status == 'ok' for page in pages):
         raise ValueError('INVALID_INPUT')
+    if links:
+        return LinkedDocument(tuple(pages), tuple(annotations))
     return Document(tuple(pages))
 
 
@@ -154,17 +175,171 @@ def _extended_result(result: ExtractionResult, definition: dict, experiences: li
     return extended
 
 
-def compact_result(result: ExtractionResult, claim: dict, provenance: dict) -> bytes:
+def _quoted(value, evidence) -> dict | None:
+    span = _string_evidence(value, evidence)
+    return None if span is None else {'value': value, 'evidence': span}
+
+
+def _objective(parts) -> dict | None:
+    if (
+        not parts
+        or len(parts) > 8
+        or not all(
+            p.page > 0 and p.start >= 0 and p.text and p.end - p.start == len(p.text) for p in parts
+        )
+        or not all(
+            (right.page, right.start) >= (left.page, left.end)
+            for left, right in zip(parts, parts[1:])
+        )
+    ):
+        return None
+    value = ' '.join(part.text for part in parts)
+    if len(value) > 6000 or not re.sub(_SPACE + '+', ' ', value).strip(' \x1c\x1d\x1e\x1f'):
+        return None
+    return {'value': value, 'evidence': [asdict(part) for part in parts]}
+
+
+def _reference(reference, contacts: dict) -> dict | None:
+    row = {key: getattr(reference, key) for key in ('name', 'title', 'company', 'relation')}
+    row.update(email=None, phone=None, span=asdict(reference.span))
+    evidence = {}
+    for key in ('name', 'title', 'company', 'relation'):
+        if row[key] is None:
+            continue
+        source = reference.evidence.get(key)
+        span = None if source is None else _string_evidence(row[key], source)
+        if span is None:
+            row[key] = None
+        else:
+            evidence[key] = span
+    if row['name'] is None and row['title'] is None and row['company'] is None:
+        return None
+    for key, field in contacts.items():
+        row[key] = field.value
+        evidence[key] = asdict(field.evidence)
+    row['evidence'] = evidence
+    return row
+
+
+def _span_encloses(row: dict, span: Evidence) -> bool:
+    """Backend validSpan: the name evidence, or else a title/company evidence, lies inside."""
+    found = row['evidence']
+    if row['name'] is not None:
+        return inside(Evidence(**found['name']), span)
+    return any(inside(Evidence(**found[key]), span) for key in ('title', 'company') if key in found)
+
+
+def _achievement(item) -> dict | None:
+    row = {
+        'kind': item.kind,
+        'name': item.name,
+        'organization': item.organization,
+        'year': item.year,
+    }
+    evidence = {}
+    for key in ('name', 'organization', 'year'):
+        if row[key] is None:
+            continue
+        source = item.evidence.get(key)
+        span = None if source is None else _string_evidence(row[key], source)
+        if span is None:
+            row[key] = None
+        else:
+            evidence[key] = span
+    if row['name'] is None:
+        return None
+    row['evidence'] = evidence
+    return row
+
+
+def _template_result(source, config, document, references, contacts) -> dict:
+    """Engine 3.0 template: disabled sections carry no data, the backend cuts to maxItems."""
+    template = {
+        'objective': None,
+        'hometown': None,
+        'references': [],
+        'referencesOnRequest': None,
+        'achievements': [],
+        'salary': {'current': None, 'expected': None},
+        'links': [],
+    }
+    if source is not None:
+        if config['objective']['enabled'] and source.objective:
+            template['objective'] = _objective(source.objective)
+        if config['hometown']['enabled'] and source.hometown is not None:
+            template['hometown'] = _quoted(source.hometown.value, source.hometown.evidence)
+        if config['references']['enabled']:
+            rows = (
+                _reference(reference, contact) for reference, contact in zip(references, contacts)
+            )
+            template['references'] = [row for row in rows if row is not None]
+            if source.references_on_request is not None:
+                template['referencesOnRequest'] = {'evidence': asdict(source.references_on_request)}
+        if config['achievements']['enabled']:
+            rows = (_achievement(item) for item in source.achievements)
+            template['achievements'] = [row for row in rows if row is not None]
+        if config['salary']['enabled']:
+            for key, value in (
+                ('current', source.salary_current),
+                ('expected', source.salary_expected),
+            ):
+                if value is not None:
+                    template['salary'][key] = _quoted(value.value, value.evidence)
+    if document is not None:
+        template['links'] = extract_links(
+            document,
+            enabled=config['links']['enabled'],
+            max_items=config['links']['maxItems'],
+        )
+    return template
+
+
+def compact_result(
+    result: ExtractionResult, claim: dict, provenance: dict, document: Document | None = None
+) -> bytes:
     """Respect pinned switches and preserve evidence and contact ordering."""
     definition = claim['definition']
-    use_v3 = claim.get('engineVersion', ENGINE) == ENGINE_V2
+    use_tf = claim.get('engineVersion', ENGINE) == ENGINE_V3
+    use_v3 = use_tf or claim.get('engineVersion', ENGINE) == ENGINE_V2
     switches = definition['fields']
     personal = dict.fromkeys(PERSONAL)
     seen = set()
     other = []
     issues = []
-    for field in sorted(result.fields, key=lambda item: (item.evidence.page, item.evidence.start)):
+    ordered = sorted(result.fields, key=lambda item: (item.evidence.page, item.evidence.start))
+    spans = ()
+    sent = ()
+    if use_tf and result.template is not None:
+        name = next((f for f in ordered if f.key == 'fullName'), None)
+        candidate = None
+        if name is not None and switches['fullName']['enabled']:
+            # The same narrowed evidence that personal.fullName will carry.
+            narrowed = _string_evidence(name.value, name.evidence)
+            candidate = Evidence(**narrowed) if narrowed is not None else None
+        usable = usable_spans(result.template.reference_spans, candidate)
+        valid, invalid, sent = set(), set(), []
+        if definition['template']['references']['enabled']:
+            for reference in result.template.references:
+                row = _reference(reference, {})
+                if row is None:
+                    continue
+                if reference.span in usable and _span_encloses(row, reference.span):
+                    sent.append(reference)
+                    valid.add(reference.span)
+                else:
+                    invalid.add(reference.span)
+        # A sent reference whose span fails the backend rule is dropped there, so it must not
+        # swallow contacts; spans of references that are not sent keep blocking.
+        spans = tuple(span for span in usable if span not in invalid or span in valid)
+    for field in ordered:
         if field.key in personal and not switches[field.key]['enabled']:
+            continue
+        # Engine 3.0: links travel in template.links, contacts inside a reference span belong to it.
+        if use_tf and (
+            field.key == 'url'
+            or field.key in ('email', 'phone')
+            and any(inside(field.evidence, span) for span in spans)
+        ):
             continue
         primary = field.key in personal and field.key not in seen
         extra = field.key in ('email', 'phone', 'url') and definition['other']['enabled']
@@ -260,6 +435,15 @@ def compact_result(result: ExtractionResult, claim: dict, provenance: dict) -> b
     }
     if use_v3:
         payload['extended'] = _extended_result(result, definition, experiences, issues)
+        if use_tf:
+            references = tuple(sent)
+            payload['template'] = _template_result(
+                result.template,
+                definition['template'],
+                document,
+                references,
+                reference_contacts(ordered, references),
+            )
         seen_issues = set()
         compact_issues = []
         for issue in issues:
@@ -292,5 +476,15 @@ def compact_result(result: ExtractionResult, claim: dict, provenance: dict) -> b
         and any(len(rows) > 300 for rows in payload['extended'].values())
     ):
         raise ValueError('INVALID_OUTPUT')
-    bounded(payload)
+    # The objective may legitimately exceed 2000 characters (up to 6000, like the summary).
+    bounded({key: value for key, value in payload.items() if key != 'template'})
+    if use_tf:
+        # Links are capped at 2048 by http_url; the objective by its 6000 code point limit.
+        bounded(
+            {
+                key: value
+                for key, value in payload['template'].items()
+                if key not in ('objective', 'links')
+            }
+        )
     return body

@@ -558,7 +558,7 @@ class ProviderAndPullTests(unittest.TestCase):
             )
             self.assertEqual(create_provider(config).max_output_tokens, 6000)
 
-    def test_pull_config_rejects_tf(self):
+    def test_pull_config_accepts_tf(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'fictional.env'
             path.write_text('', encoding='utf-8')
@@ -569,8 +569,19 @@ class ProviderAndPullTests(unittest.TestCase):
                 'CVC_LLM_WORKER_TOKEN': 'fictional_worker_credential_' + 'x' * 32,
                 'CVC_LLM_EXTRACTION': 'tf',
             }
-            with self.assertRaisesRegex(PullConfigError, '^CVC_LLM_EXTRACTION INVALID_EXTRACTION$'):
+            with self.assertRaisesRegex(
+                PullConfigError, '^CVC_LLM_EXTRACTION EXTRACTION_V3_REQUIRES_RULES_V4$'
+            ):
                 load_pull_config(env, path, env_file_explicit=True)
+            env.update(
+                CVC_LLM_PROMPT_RULES='v4',
+                CVC_LLM_MODE='whole',
+                CVC_LLM_EVIDENCE='quote',
+                CVC_LLM_NAME_STYLE='clean',
+            )
+            self.assertEqual(
+                load_pull_config(env, path, env_file_explicit=True).llm.extraction, 'tf'
+            )
 
 
 class PipelineTests(unittest.TestCase):
