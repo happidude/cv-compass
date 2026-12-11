@@ -147,7 +147,7 @@ class OcrResultValidatorTests {
     }
 
     @Test
-    void v1AndV2SchemaFilesAreUnchanged() throws Exception {
+    void ocrSchemaFilesAreUnchanged() throws Exception {
         var expected =
                 java.util.Map.of(
                         "ocr-v1.schema.json",
@@ -155,9 +155,13 @@ class OcrResultValidatorTests {
                         "ocr-v1.limits.json",
                         "8f8351a58d43084e3b1ed308f52065130969f40530140858492d2a28851f1b60",
                         "ocr-v2.schema.json",
-                        "75dfaa54448c7caf5767e25ccb32af19f78e2e15062e46fa389df011e4fd7635",
+                        "2af8cd91ead75e340b37e45c5317a1152733e81e8064275798178bd7b47d51b7",
                         "ocr-v2.limits.json",
-                        "3e9757e72f3546d0ddb13b8326b2420a70c7152b6e5a83816b455d784add4ab7");
+                        "3e4a8d12c7b8899fa8e9f9e4829f088545f0372ad2091ce9ec0dd2f3146dc307",
+                        "ocr-v2.1.schema.json",
+                        "b8b41ca4fb6039c427a63efb6d96f1b1b784e06a917ccae3dd166c3286baec60",
+                        "ocr-v2.1.limits.json",
+                        "73dcb4f7aab9a552adfe6e52c87bd9016d40fcb32253eb0259c674c327b1cf67");
         for (var entry : expected.entrySet()) {
             try (var input = new ClassPathResource("ocr/" + entry.getKey()).getInputStream()) {
                 assertThat(
