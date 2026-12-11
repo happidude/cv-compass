@@ -3,6 +3,7 @@ package com.cvcompass.backend.candidate.service;
 import com.cvcompass.backend.candidate.dto.ExperienceGroup;
 import com.cvcompass.backend.candidate.dto.ExtendedItem;
 import com.cvcompass.backend.candidate.dto.ExtendedRow;
+import com.cvcompass.backend.candidate.mapping.ExtendedKeys;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -33,11 +34,11 @@ public final class ExtendedGroups {
                         .map(
                                 row ->
                                         row.withKey(
-                                                groupOf.getOrDefault(
+                                                ExtendedKeys.product(
+                                                        groupOf.getOrDefault(
                                                                 row.experienceId(),
-                                                                row.experienceId())
-                                                        + "|"
-                                                        + row.key()))
+                                                                row.experienceId()),
+                                                        row.key())))
                         .toList(),
                 documents);
     }
