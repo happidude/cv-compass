@@ -505,7 +505,19 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
                 .doesNotContain(wrong);
         var filterOnly = query("", filters);
         assertThat(resultIds(filterOnly)).contains(known, missing).doesNotContain(wrong);
-        for (var row : filterOnly.path("content"))
+        // Only a hometown inside the selected provinces earns the bonus; nothing else adds score.
+        for (var row : filterOnly.path("content")) {
+            // The index row of one candidate was deleted above, so it has no hometown key.
+            var keys =
+                    jdbc.queryForList(
+                            "SELECT \"HOMETOWN_PROVINCE_KEY\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                            String.class,
+                            row.path("id").asLong());
+            String hometown = keys.isEmpty() ? null : keys.getFirst();
+            assertThat(row.path("score").asDouble())
+                    .isEqualTo("binh duong".equals(hometown) ? 0.05 : 0.0);
+        }
+        for (var row : query("", "\"gender\":\"FEMALE\"").path("content"))
             assertThat(row.path("score").asDouble()).isZero();
     }
 

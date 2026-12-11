@@ -157,8 +157,19 @@ public class SearchIndexer {
                         PersonFields.email(profile.email()),
                         PersonFields.phone(profile.phone()),
                         repository.provinceKey(province),
-                        repository.provinceKey(hometownProvince)));
+                        repository.provinceKey(hometownProvince),
+                        about(profile.summary(), profile.objective())));
         repository.replaceExperiences(candidateId, candidates.experienceGroups(candidateId));
+    }
+
+    // Null when both texts are blank so the trigram index and score treat it as absent.
+    private static String about(String summary, String objective) {
+        var parts = new ArrayList<String>();
+        addText(parts, summary);
+        addText(parts, objective);
+        if (parts.isEmpty()) return null;
+        String folded = CatalogText.fold(String.join("\n", parts));
+        return folded == null || folded.isBlank() ? null : folded;
     }
 
     private static <T> void add(Set<T> values, T value) {

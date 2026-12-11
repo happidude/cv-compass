@@ -62,6 +62,7 @@ class CandidateSearchV2ServiceTests {
                         List.of(),
                         List.of(),
                         null,
+                        false,
                         false),
                 1,
                 UUID.randomUUID(),

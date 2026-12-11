@@ -32,7 +32,7 @@ class ProvinceNamesV22MigrationIntegrationTests {
                     "INSERT INTO \"SEARCH\".\"CANDIDATE_INDEX\" (\"CANDIDATE_ID\",\"SEARCH_TEXT\",\"SEARCH_TSV\",\"UPDATED_AT\") VALUES (?,'synthetic','synthetic'::tsvector,now())",
                     id);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
             assertThat(
                             jdbc.queryForObject(
                                     "SELECT count(*) FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=? AND \"LOCATION_PROVINCE_KEY\" IS NULL AND \"HOMETOWN_PROVINCE_KEY\" IS NULL",

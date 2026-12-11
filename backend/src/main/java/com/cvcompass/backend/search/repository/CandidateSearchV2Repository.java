@@ -71,7 +71,8 @@ public class CandidateSearchV2Repository {
                                     List.copyOf(matches.getOrDefault(result.id(), List.of())),
                                     result.unknown(),
                                     result.province(),
-                                    result.aiSuggested());
+                                    result.aiSuggested(),
+                                    result.viaReference());
                         })
                 .toList();
     }
@@ -137,7 +138,8 @@ public class CandidateSearchV2Repository {
                                     List.of(),
                                     List.copyOf(unknown),
                                     province(rs, filters.provinces()),
-                                    rs.getBoolean("ai_suggested"));
+                                    rs.getBoolean("ai_suggested"),
+                                    rs.getBoolean("via_reference"));
                     return new Hit(
                             result,
                             rank,
@@ -160,16 +162,18 @@ public class CandidateSearchV2Repository {
                         .addValue("groupScore", properties.getGroupScore())
                         .addValue("productThreshold", properties.getProductSimilarity())
                         .addValue("freeThreshold", properties.getFreeTextSimilarity())
+                        .addValue("hometownBonus", properties.getHometownBonus())
                         .addValue("limit", limit + 1);
         SearchV2Aliases.bindNames(jdbc, p);
         var cursor = SearchV2Cursor.decode(request);
         String after = "";
         if (cursor != null) {
             p.addValue("cursorRank", cursor.rank())
+                    .addValue("cursorVia", cursor.viaReference() ? 1 : 0)
                     .addValue("cursorScore", cursor.score())
                     .addValue("cursorId", cursor.candidateId());
             after =
-                    " WHERE (rank,-score,-best.\"CANDIDATE_ID\") > (:cursorRank,-CAST(:cursorScore AS numeric),-CAST(:cursorId AS bigint)) ";
+                    " WHERE (rank,CAST(via_reference AS integer),-score,-best.\"CANDIDATE_ID\") > (:cursorRank,:cursorVia,-CAST(:cursorScore AS numeric),-CAST(:cursorId AS bigint)) ";
         }
         String titleAlias =
                 "(e.\"TITLE_ID\" IS NULL AND ix.\"TITLE_FOLDED\"=ANY(CAST(:titleNames AS text[])))";
@@ -270,31 +274,44 @@ public class CandidateSearchV2Repository {
             }
         }
         String freeSeed = null;
+        String noExperienceSeed = null;
+        var viaReference = new ArrayList<String>();
+        p.addValue("aboutWeight", properties.getAboutWeight())
+                .addValue("referenceWeight", properties.getReferenceWeight());
         for (int n = 0; n < c.freeText().size(); n++) {
             String param = "free" + n;
             p.addValue(param, CatalogText.fold(c.freeText().get(n)));
-            aggregates.add(
-                    "max(GREATEST(word_similarity(:"
+            String own =
+                    "GREATEST(word_similarity(:"
                             + param
                             + ",ix.\"TITLE_FOLDED\"),word_similarity(:"
                             + param
                             + ",ix.\"COMPANY_FOLDED\"),(SELECT max(word_similarity(:"
                             + param
-                            + ",pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\"))) AS "
-                            + param);
+                            + ",pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\"))";
+            // About and reference text belong to the candidate, not to one experience group.
+            String about =
+                    "word_similarity(:"
+                            + param
+                            + ",ci.\"ABOUT_FOLDED\")*CAST(:aboutWeight AS double precision)";
+            String reference =
+                    "(SELECT max(word_similarity(:"
+                            + param
+                            + ",r.\"TITLE_FOLDED\")) FROM \"CANDIDATE\".\"REFERENCES\" r WHERE r.\"CANDIDATE_ID\"=profile.\"CANDIDATE_ID\" AND NOT r.\"DELETED\")*CAST(:referenceWeight AS double precision)";
+            aggregates.add(
+                    "max(GREATEST(" + own + "," + about + "," + reference + ")) AS " + param);
+            aggregates.add("max(GREATEST(" + own + "," + about + ")) AS " + param + "_direct");
+            viaReference.add("COALESCE(" + param + "_direct,0)<:freeThreshold");
             conditions.add(param + ">=:freeThreshold");
-            rowScores.add(
-                    matchingScore(
-                            "COALESCE(GREATEST(word_similarity(:"
-                                    + param
-                                    + ",ix.\"TITLE_FOLDED\"),word_similarity(:"
-                                    + param
-                                    + ",ix.\"COMPANY_FOLDED\"),(SELECT max(word_similarity(:"
-                                    + param
-                                    + ",pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\")),0)",
-                            "freeThreshold"));
+            rowScores.add(matchingScore("COALESCE(" + own + ",0)", "freeThreshold"));
             scores.add(param);
-            if (freeSeed == null)
+            if (freeSeed == null) {
+                String aboutRef =
+                        "SELECT ai.\"CANDIDATE_ID\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" ai WHERE :"
+                                + param
+                                + " <% ai.\"ABOUT_FOLDED\" UNION SELECT rf.\"CANDIDATE_ID\" FROM \"CANDIDATE\".\"REFERENCES\" rf WHERE NOT rf.\"DELETED\" AND :"
+                                + param
+                                + " <% rf.\"TITLE_FOLDED\"";
                 freeSeed =
                         "e.\"ID\" IN (SELECT fi.\"EXPERIENCE_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" fi WHERE :"
                                 + param
@@ -302,7 +319,15 @@ public class CandidateSearchV2Repository {
                                 + param
                                 + " <% fi.\"COMPANY_FOLDED\" UNION SELECT pd.\"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE NOT pd.\"DELETED\" AND :"
                                 + param
-                                + " <% pd.\"NAME_FOLDED\")";
+                                + " <% pd.\"NAME_FOLDED\" UNION SELECT x.\"ID\" FROM \"CANDIDATE\".\"EXPERIENCES\" x WHERE NOT x.\"DELETED\" AND x.\"CANDIDATE_ID\" IN ("
+                                + aboutRef
+                                + "))";
+                // Candidates without any experience can match through about/reference text only.
+                noExperienceSeed =
+                        " UNION SELECT pr.\"CANDIDATE_ID\",CAST(NULL AS uuid),true FROM \"CANDIDATE\".\"PROFILES\" pr WHERE NOT EXISTS (SELECT 1 FROM \"CANDIDATE\".\"EXPERIENCES\" nx WHERE nx.\"CANDIDATE_ID\"=pr.\"CANDIDATE_ID\" AND NOT nx.\"DELETED\") AND pr.\"CANDIDATE_ID\" IN ("
+                                + aboutRef
+                                + ")";
+            }
         }
         String seed =
                 !c.titles().ids().isEmpty()
@@ -328,9 +353,10 @@ public class CandidateSearchV2Repository {
                       WHERE NOT e."DELETED" AND
                     """
                             + seed
+                            + (seed == freeSeed && noExperienceSeed != null ? noExperienceSeed : "")
                             + "), ";
             from =
-                    "FROM selected s JOIN \"CANDIDATE\".\"PROFILES\" profile ON profile.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" JOIN \"CANDIDATE\".\"EXPERIENCES\" e ON e.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" AND NOT e.\"DELETED\" LEFT JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" ix ON ix.\"EXPERIENCE_ID\"=e.\"ID\"";
+                    "FROM selected s JOIN \"CANDIDATE\".\"PROFILES\" profile ON profile.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" LEFT JOIN \"CANDIDATE\".\"EXPERIENCES\" e ON e.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" AND NOT e.\"DELETED\" LEFT JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" ix ON ix.\"EXPERIENCE_ID\"=e.\"ID\"";
         }
         var filters = new ArrayList<String>();
         var filterUnknown = new ArrayList<String>();
@@ -365,14 +391,16 @@ public class CandidateSearchV2Repository {
         if (seed != null) {
             // A missing representative index row must not borrow the remaining indexed group.
             filters.add(
-                    "COALESCE(ix.\"GROUP_ID\",e.\"ID\")=s.group_id AND (ix.\"EXPERIENCE_ID\" IS NULL)=s.singleton");
+                    "COALESCE(ix.\"GROUP_ID\",e.\"ID\") IS NOT DISTINCT FROM s.group_id AND (ix.\"EXPERIENCE_ID\" IS NULL)=s.singleton");
         }
         if (seed == null) {
             String missing = filterUnknown.isEmpty() ? "false" : String.join(" OR ", filterUnknown);
             String sql =
                     "WITH best AS MATERIALIZED (SELECT profile.\"CANDIDATE_ID\",CASE WHEN "
                             + missing
-                            + " THEN 3 ELSE 1 END AS rank,0.000000::numeric AS score FROM \"CANDIDATE\".\"PROFILES\" profile LEFT JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci USING (\"CANDIDATE_ID\")"
+                            + " THEN 3 ELSE 1 END AS rank,false AS via_reference,"
+                            + hometownBonus(f.provinces().isEmpty())
+                            + " AS score FROM \"CANDIDATE\".\"PROFILES\" profile LEFT JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci USING (\"CANDIDATE_ID\")"
                             + (filters.isEmpty() ? "" : " WHERE " + String.join(" AND ", filters))
                             + "), page AS MATERIALIZED (SELECT * FROM best"
                             + after
@@ -380,7 +408,7 @@ public class CandidateSearchV2Repository {
                             + responseColumns()
                             + " FROM page best JOIN \"CANDIDATE\".\"PROFILES\" profile USING (\"CANDIDATE_ID\") LEFT JOIN LATERAL (SELECT * FROM \"CANDIDATE\".\"EXPERIENCES\" ex WHERE ex.\"CANDIDATE_ID\"=best.\"CANDIDATE_ID\" AND NOT ex.\"DELETED\" ORDER BY ex.\"END_DATE\" DESC NULLS FIRST,ex.\"START_DATE\" DESC NULLS LAST,ex.\"ID\" LIMIT 1) e ON true "
                             + responseJoins()
-                            + " ORDER BY rank,score DESC,best.\"CANDIDATE_ID\" DESC";
+                            + " ORDER BY rank,via_reference,score DESC,best.\"CANDIDATE_ID\" DESC";
             return new PreparedSearch(sql, p);
         }
         String hasProducts =
@@ -398,6 +426,15 @@ public class CandidateSearchV2Repository {
                                 + ")::numeric/"
                                 + scores.size()
                                 + ",6)";
+        if (!f.provinces().isEmpty()) {
+            // The bonus is part of the score so keyset cursors stay consistent with the order.
+            aggregates.add(
+                    "bool_or(COALESCE(ci.\"HOMETOWN_PROVINCE_KEY\"=ANY(CAST(:provinces AS text[])),false)) AS hometown_match");
+            score =
+                    "("
+                            + score
+                            + "+CASE WHEN hometown_match THEN round(CAST(:hometownBonus AS numeric),6) ELSE 0 END)";
+        }
         unknown.add("filter_unknown");
         String sql =
                 prefix
@@ -435,12 +472,16 @@ public class CandidateSearchV2Repository {
                         + String.join(" OR ", unknown)
                         + ") THEN CASE WHEN title_kind=2 THEN 3 ELSE 4 END ELSE CASE WHEN title_kind=2 THEN 1 ELSE 2 END END AS rank,"
                         + score
-                        + " AS score FROM grouped"
+                        + " AS score,"
+                        + (viaReference.isEmpty()
+                                ? "false"
+                                : "(" + String.join(" AND ", viaReference) + ")")
+                        + " AS via_reference FROM grouped"
                         + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
                         + """
                 ), best AS (
                   SELECT DISTINCT ON ("CANDIDATE_ID") * FROM ranked
-                  ORDER BY "CANDIDATE_ID",rank,score DESC,group_id
+                  ORDER BY "CANDIDATE_ID",rank,via_reference,score DESC,group_id
                 )
                 SELECT best.*,
                 """
@@ -452,7 +493,7 @@ public class CandidateSearchV2Repository {
                         + responseJoins()
                         + after
                         + """
-                ORDER BY rank,score DESC,best."CANDIDATE_ID" DESC LIMIT :limit
+                ORDER BY rank,via_reference,score DESC,best."CANDIDATE_ID" DESC LIMIT :limit
                 """;
         return new PreparedSearch(sql, p);
     }
@@ -475,6 +516,12 @@ public class CandidateSearchV2Repository {
                 + " WHERE NOT ae.\"DELETED\" AND ae.\""
                 + field
                 + "_ID\" IS NULL)";
+    }
+
+    private static String hometownBonus(boolean noProvinceFilter) {
+        return noProvinceFilter
+                ? "0.000000::numeric"
+                : "(0.000000::numeric+CASE WHEN ci.\"HOMETOWN_PROVINCE_KEY\"=ANY(CAST(:provinces AS text[])) THEN round(CAST(:hometownBonus AS numeric),6) ELSE 0 END)";
     }
 
     private static String matchingScore(String similarity, String threshold) {

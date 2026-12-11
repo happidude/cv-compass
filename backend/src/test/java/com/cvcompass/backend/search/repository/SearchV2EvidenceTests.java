@@ -83,6 +83,7 @@ class SearchV2EvidenceTests {
                         List.of(),
                         List.of(),
                         null,
+                        false,
                         false),
                 1,
                 UUID.randomUUID(),

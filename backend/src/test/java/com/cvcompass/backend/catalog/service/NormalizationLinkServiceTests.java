@@ -95,7 +95,7 @@ class NormalizationLinkServiceTests {
                     .thenReturn(
                             Optional.of(
                                     new CatalogLinks.IndexProfile(
-                                            null, null, null, null, null, null, null, null)));
+                                            null, null, null, null, null, null, null, null, null)));
             when(candidates.normalize(eq(id), any(), any())).thenReturn(true);
         }
         var affected =

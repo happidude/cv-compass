@@ -35,7 +35,8 @@ public interface CatalogLinks {
             String dateOfBirth,
             String email,
             String phone,
-            String hometown) {}
+            String hometown,
+            String objective) {}
 
     record ExperienceGroupLink(
             UUID experienceId, UUID groupId, String titleRaw, String companyRaw) {}
