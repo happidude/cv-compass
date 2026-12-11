@@ -1,5 +1,5 @@
-import { useId, useState } from "react";
-import { Empty } from "../../shared/ui";
+import { useId } from "react";
+import { ProvinceSelect } from "./search-v2-province-select";
 import type { SearchV2Options, SearchV2Request } from "./search-v2-schema";
 
 export type FilterDraft = {
@@ -49,25 +49,7 @@ export function requestFilters(draft: FilterDraft): SearchV2Request["filters"] {
     ...(draft.languages.length ? { languages: draft.languages } : {}),
   };
 }
-function fold(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .trim();
-}
-export function matchingProvinces(options: SearchV2Options, text: string) {
-  const query = fold(text);
-  return options.provinces.filter(
-    (province) =>
-      fold(province.name).includes(query) ||
-      options.provinceAliases.some(
-        (alias) =>
-          alias.code === province.code && fold(alias.alias).includes(query),
-      ),
-  );
-}
+export { matchingProvinces } from "./search-v2-province-select";
 function toggle(values: string[], value: string) {
   return values.includes(value)
     ? values.filter((item) => item !== value)
@@ -85,55 +67,16 @@ export function SearchV2Filters({
   onCommit: () => void;
 }) {
   const id = useId();
-  const [provinceText, setProvinceText] = useState("");
-  const provinces = matchingProvinces(options, provinceText);
   const error = birthYearError(value);
   return (
     <div className="search-v2__filters">
-      <fieldset>
-        <legend>Tỉnh/TP</legend>
-        <details className="disclosure">
-          <summary>Chọn tỉnh/TP ({value.provinces.length})</summary>
-          <label className="field">
-            Tìm tỉnh/TP
-            <input
-              className="input"
-              type="search"
-              value={provinceText}
-              onChange={(event) => setProvinceText(event.target.value)}
-            />
-          </label>
-          <div className="search-v2__province-options">
-            {provinces.map((province) => (
-              <label className="checkbox" key={province.code}>
-                <input
-                  type="checkbox"
-                  checked={value.provinces.includes(province.code)}
-                  onChange={() =>
-                    onChange({
-                      ...value,
-                      provinces: toggle(value.provinces, province.code),
-                    })
-                  }
-                />
-                {province.name}
-              </label>
-            ))}
-            {!provinces.length && (
-              <Empty inline>Không có tỉnh/TP phù hợp.</Empty>
-            )}
-          </div>
-        </details>
-        {!!value.provinces.length && (
-          <p className="muted">
-            Đã chọn:{" "}
-            {options.provinces
-              .filter((p) => value.provinces.includes(p.code))
-              .map((p) => p.name)
-              .join(", ")}
-          </p>
-        )}
-      </fieldset>
+      <ProvinceSelect
+        options={options}
+        value={value.provinces}
+        onToggle={(code) =>
+          onChange({ ...value, provinces: toggle(value.provinces, code) })
+        }
+      />
       <fieldset aria-describedby={error ? `${id}-error` : undefined}>
         <legend>Năm sinh</legend>
         <div className="search-v2__years">

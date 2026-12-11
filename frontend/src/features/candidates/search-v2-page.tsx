@@ -1,4 +1,4 @@
-﻿import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -513,6 +513,17 @@ export function SearchV2Page() {
               retry={() => void options.refetch()}
             />
           )}
+          {message && <Notice role="status">{message}</Notice>}
+          {parser.error && !state.person && (
+            <ErrorNotice error={parser.error} />
+          )}
+          {suggestions.error && open && !state.person && (
+            <ErrorNotice error={suggestions.error} />
+          )}
+        </form>
+      </Panel>
+      <div className="search-v2__layout">
+        <div className="search-v2__aside">
           {!state.person && options.data && (
             <SearchV2Filters
               options={options.data}
@@ -535,100 +546,97 @@ export function SearchV2Page() {
               }}
             />
           )}
-          {message && <Notice role="status">{message}</Notice>}
-          {parser.error && !state.person && (
-            <ErrorNotice error={parser.error} />
-          )}
-          {suggestions.error && open && !state.person && (
-            <ErrorNotice error={suggestions.error} />
-          )}
-        </form>
-      </Panel>
-      <div aria-live="polite" aria-atomic="false">
-        <Panel title="Kết quả">
-          {!state.person && state.request && dirty && (
-            <Notice>
-              <span id={previousResultsId}>
-                Kết quả của điều kiện trước. Bấm Tìm để áp dụng điều kiện hiện
-                tại.
-              </span>
-            </Notice>
-          )}
-          {state.person ? (
-            <>
-              {!state.personText ? (
-                <Empty>Nhập tên, SĐT hoặc email rồi bấm Tìm kiếm.</Empty>
-              ) : person.isPending ? (
-                <Loading />
-              ) : person.error ? (
-                <ErrorNotice error={person.error} />
-              ) : (
-                <>
-                  <ul className="search-v2__results">
-                    {person.data?.content.map((row) => (
-                      <li key={row.id}>
-                        <Link to={`/candidates/${row.id}`}>
-                          {row.fullName ?? `Ứng viên #${row.id}`}
-                        </Link>
-                        <p>
-                          {row.bestTitle ?? "Chưa rõ chức danh"} ·{" "}
-                          {row.bestCompany ?? "Chưa rõ công ty"}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                  {person.data?.content.length === 0 && (
+        </div>
+        <div aria-live="polite" aria-atomic="false">
+          <Panel title="Kết quả">
+            {!state.person && state.request && dirty && (
+              <Notice>
+                <span id={previousResultsId}>
+                  Kết quả của điều kiện trước. Bấm Tìm để áp dụng điều kiện hiện
+                  tại.
+                </span>
+              </Notice>
+            )}
+            {state.person ? (
+              <>
+                {!state.personText ? (
+                  <Empty>Nhập tên, SĐT hoặc email rồi bấm Tìm kiếm.</Empty>
+                ) : person.isPending ? (
+                  <Loading />
+                ) : person.error ? (
+                  <ErrorNotice error={person.error} />
+                ) : (
+                  <>
+                    <ul className="search-v2__results">
+                      {person.data?.content.map((row) => (
+                        <li key={row.id}>
+                          <Link to={`/candidates/${row.id}`}>
+                            {row.fullName ?? `Ứng viên #${row.id}`}
+                          </Link>
+                          <p>
+                            {row.bestTitle ?? "Chưa rõ chức danh"} ·{" "}
+                            {row.bestCompany ?? "Chưa rõ công ty"}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                    {person.data?.content.length === 0 && (
+                      <Empty>Không tìm thấy ứng viên phù hợp.</Empty>
+                    )}
+                  </>
+                )}
+              </>
+            ) : !state.request ? (
+              <Empty>Nhập từ khóa hoặc chọn bộ lọc để tìm ứng viên</Empty>
+            ) : (
+              <>
+                {pages.some((page) => page.isPending) && <Loading />}
+                {error && (
+                  <ErrorNotice
+                    error={error}
+                    retry={() => {
+                      void pages.forEach((page) => page.refetch());
+                    }}
+                  />
+                )}
+                {error instanceof RequestError &&
+                  error.status === 400 &&
+                  error.fields.map((field) => (
+                    <p key={field} className="field-row__issue">
+                      {searchFieldError(field)}
+                    </p>
+                  ))}
+                <SearchV2Results
+                  rows={results}
+                  keywords={[
+                    ...(state.request?.position.freeText ?? []),
+                    ...(state.request?.position.products.text ?? []),
+                  ]}
+                  describedBy={dirty ? previousResultsId : undefined}
+                />
+                {!error &&
+                  pages.every((page) => !page.isPending) &&
+                  results.length === 0 && (
                     <Empty>Không tìm thấy ứng viên phù hợp.</Empty>
                   )}
-                </>
-              )}
-            </>
-          ) : !state.request ? (
-            <Empty>Nhập từ khóa hoặc chọn bộ lọc để tìm ứng viên</Empty>
-          ) : (
-            <>
-              {pages.some((page) => page.isPending) && <Loading />}
-              {error && (
-                <ErrorNotice
-                  error={error}
-                  retry={() => {
-                    void pages.forEach((page) => page.refetch());
-                  }}
-                />
-              )}
-              {error instanceof RequestError &&
-                error.status === 400 &&
-                error.fields.map((field) => (
-                  <p key={field} className="field-row__issue">
-                    {searchFieldError(field)}
-                  </p>
-                ))}
-              <SearchV2Results
-                rows={results}
-                describedBy={dirty ? previousResultsId : undefined}
-              />
-              {!error &&
-                pages.every((page) => !page.isPending) &&
-                results.length === 0 && (
-                  <Empty>Không tìm thấy ứng viên phù hợp.</Empty>
+                {lastPage?.data?.hasNext && lastPage.data.nextCursor && (
+                  <Button
+                    variant="secondary"
+                    disabled={lastPage.isFetching}
+                    onClick={() =>
+                      save({
+                        ...state,
+                        cursors: [...state.cursors, lastPage.data!.nextCursor],
+                      })
+                    }
+                  >
+                    Xem thêm
+                  </Button>
                 )}
-              {lastPage?.data?.hasNext && lastPage.data.nextCursor && (
-                <Button
-                  variant="secondary"
-                  disabled={lastPage.isFetching}
-                  onClick={() =>
-                    save({
-                      ...state,
-                      cursors: [...state.cursors, lastPage.data!.nextCursor],
-                    })
-                  }
-                >
-                  Xem thêm
-                </Button>
-              )}
-            </>
-          )}
-        </Panel>
+              </>
+            )}
+          </Panel>
+        </div>
       </div>
     </>
   );

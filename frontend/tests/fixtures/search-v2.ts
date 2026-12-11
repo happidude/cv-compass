@@ -4,12 +4,22 @@ export const filterOptions = {
   ...searchV2Options,
   provinces: [
     ...searchV2Options.provinces,
-    { code: "79", name: "Thành phố Hồ Chí Minh" },
+    {
+      code: "ho chi minh",
+      name: "Thành phố Hồ Chí Minh",
+      status: "CURRENT" as const,
+    },
+    {
+      code: "ba ria - vung tau",
+      name: "Bà Rịa - Vũng Tàu",
+      status: "FORMER" as const,
+    },
   ],
   provinceAliases: [
     ...searchV2Options.provinceAliases,
-    { code: "79", alias: "Bình Dương" },
-    { code: "79", alias: "TPHCM" },
+    { code: "ho chi minh", alias: "Bình Dương" },
+    { code: "ba ria - vung tau", alias: "BRVT" },
+    { code: "ho chi minh", alias: "TPHCM" },
   ],
   languages: [
     { code: "en", label: "en" },
@@ -30,14 +40,15 @@ export const groupedPage = {
       id: 1,
       fullName: "Ứng viên tổng hợp A",
       aiSuggested: true,
+      viaReference: false,
       bestExperience: {
         ...searchV2Page.content[0].bestExperience,
         parentCompanyName: "Tập đoàn tổng hợp",
       },
       province: {
-        code: "79",
+        code: "ho chi minh",
         name: "Thành phố Hồ Chí Minh",
-        source: "CURRENT_ADDRESS",
+        source: "LOCATION",
       },
       matches: [
         {
