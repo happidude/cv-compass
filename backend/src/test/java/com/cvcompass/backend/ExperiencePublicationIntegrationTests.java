@@ -637,6 +637,17 @@ class ExperiencePublicationIntegrationTests {
     }
 
     @Test
+    void profileReadExposesPublishedTemplate() throws Exception {
+        var doc = imported();
+        publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        var template = queries.detail(profile(doc).id()).template();
+        assertThat(template.links()).hasSize(1);
+        assertThat(template.references()).hasSize(1);
+        assertThat(template.salaries().current().values()).containsEntry("normalized", true);
+        assertThat(template.salaries().expected()).isNull();
+    }
+
+    @Test
     void templateRepublishSupersedesProtectsHrRowsAndKeepsTombstones() throws Exception {
         var doc = imported();
         publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
@@ -793,6 +804,23 @@ class ExperiencePublicationIntegrationTests {
     }
 
     @Test
+    void basicEditIgnoresDerivedProvinceKeysAndNeverStoresThem() throws Exception {
+        var doc = imported();
+        publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
+        long c = profile(doc).id();
+        var edit = new ObjectMapper().createObjectNode().put("hometown", "Hà Nội");
+        edit.put("hometownProvince", "Forged").put("locationProvince", "Forged");
+        var after = candidates.basic(c, profile(doc).version(), edit, false, "hr");
+        assertThat(after.basic().path("hometownProvince").asString()).isEqualTo("Hà Nội");
+        var stored =
+                jdbc.queryForObject(
+                        "SELECT \"BASIC\"::text FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                        String.class,
+                        c);
+        assertThat(stored).doesNotContain("hometownProvince").doesNotContain("locationProvince");
+    }
+
+    @Test
     void hrBasicEditRecomputesHometownProvinceAndEditsObjective() throws Exception {
         var doc = imported();
         publishTemplate(doc, "github.com/abc", "15 triệu/tháng", "Nguyen Thu");
@@ -858,11 +886,25 @@ class ExperiencePublicationIntegrationTests {
                 new ObjectMapper()
                         .createObjectNode()
                         .put("objective", "Muc tieu sua")
+                        .put("hometown", "Hà Nội")
+                        .put("hometownProvince", "Forged")
                         .put("referencesOnRequest", false);
         decide(c, proposal.id(), "EDIT", edited);
         assertThat(flag(c)).isFalse();
         assertThat(queries.detail(c).basic().path("objective").asString())
                 .isEqualTo("Muc tieu sua");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"BASIC\"::text FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                c))
+                .doesNotContain("hometownProvince");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"HOMETOWN_PROVINCE\" FROM \"CANDIDATE\".\"PROFILES\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                c))
+                .isEqualTo("Hà Nội");
     }
 
     @Test

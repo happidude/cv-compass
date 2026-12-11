@@ -4,6 +4,7 @@ import com.cvcompass.backend.candidate.dto.Profile;
 import com.cvcompass.backend.candidate.events.CandidateChanged;
 import com.cvcompass.backend.candidate.exception.CandidateFailure;
 import com.cvcompass.backend.candidate.mapper.CandidateValueMapper;
+import com.cvcompass.backend.candidate.mapping.DerivedBasic;
 import com.cvcompass.backend.candidate.mapping.PersonalInfoMapper;
 import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
@@ -58,6 +59,7 @@ public class CandidateService {
 
     @Transactional
     public Profile basic(long id, long version, JsonNode value, boolean confirm, String actor) {
+        value = DerivedBasic.strip(value);
         revisions.expected(id, version);
         Profile before = queries.detail(id);
         if (!confirm) {

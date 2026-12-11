@@ -15,4 +15,5 @@ public record Profile(
         List<ExperienceGroup> experienceGroups,
         List<CandidateDocuments.Document> documents,
         ExperienceSummary experienceSummary,
-        Extended extended) {}
+        Extended extended,
+        Template template) {}

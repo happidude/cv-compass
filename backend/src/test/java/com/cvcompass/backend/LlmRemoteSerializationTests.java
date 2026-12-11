@@ -61,7 +61,9 @@ class LlmRemoteSerializationTests {
                                                 basic.deepCopy(),
                                                 basicState,
                                                 "MAPPING",
-                                                extensions.deepCopy())));
+                                                extensions.deepCopy(),
+                                                null,
+                                                null)));
         when(profiles.experienceCount(1)).thenAnswer(call -> rows.size());
         when(profiles.experiences(1)).thenAnswer(call -> List.copyOf(rows));
         when(publications.experienceRows(1))

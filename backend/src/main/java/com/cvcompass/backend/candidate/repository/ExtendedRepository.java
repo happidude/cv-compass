@@ -115,6 +115,77 @@ public class ExtendedRepository {
                 null);
     }
 
+    public List<ExtendedRow> references(long candidateId) {
+        return read(
+                select(
+                        "\"NAME_RAW\",\"NAME_FOLDED\",\"TITLE_RAW\",\"TITLE_FOLDED\",\"COMPANY_RAW\","
+                                + "\"COMPANY_FOLDED\",\"RELATION_RAW\",\"RELATION_CODE\",\"EMAIL\",\"PHONE\"",
+                        "REFERENCES"),
+                candidateId,
+                rs ->
+                        values(
+                                "nameRaw", rs.getString(7),
+                                "titleRaw", rs.getString(9),
+                                "companyRaw", rs.getString(11),
+                                "relationRaw", rs.getString(13),
+                                "relationCode", rs.getString(14),
+                                "email", rs.getString(15),
+                                "phone", rs.getString(16)),
+                rs -> ExtendedKeys.reference(rs.getString(8), rs.getString(10), rs.getString(12)),
+                null);
+    }
+
+    public List<ExtendedRow> achievements(long candidateId) {
+        return read(
+                select(
+                        "\"KIND\",\"NAME_RAW\",\"NAME_FOLDED\",\"ORGANIZATION_RAW\",\"YEAR\"",
+                        "ACHIEVEMENTS"),
+                candidateId,
+                rs ->
+                        values(
+                                "kind", rs.getString(7),
+                                "nameRaw", rs.getString(8),
+                                "organizationRaw", rs.getString(10),
+                                "year", rs.getObject(11, Integer.class)),
+                rs -> ExtendedKeys.achievement(rs.getString(7), rs.getString(9)),
+                null);
+    }
+
+    public List<ExtendedRow> salaries(long candidateId) {
+        return read(
+                select(
+                        "\"KIND\",\"RAW\",\"MIN_AMOUNT\",\"MAX_AMOUNT\",\"CURRENCY\",\"PERIOD\","
+                                + "\"TAX_BASIS\",\"NEGOTIABLE\"",
+                        "SALARIES"),
+                candidateId,
+                rs ->
+                        values(
+                                "kind", rs.getString(7),
+                                "raw", rs.getString(8),
+                                "minAmount", rs.getBigDecimal(9),
+                                "maxAmount", rs.getBigDecimal(10),
+                                "currency", rs.getString(11),
+                                "period", rs.getString(12),
+                                "taxBasis", rs.getString(13),
+                                "negotiable", rs.getBoolean(14)),
+                rs -> ExtendedKeys.single(rs.getString(7)),
+                null);
+    }
+
+    public List<ExtendedRow> links(long candidateId) {
+        return read(
+                select("\"URL_RAW\",\"URL_NORMALIZED\",\"KIND\",\"SOURCE\"", "LINKS"),
+                candidateId,
+                rs ->
+                        values(
+                                "urlRaw", rs.getString(7),
+                                "urlNormalized", rs.getString(8),
+                                "kind", rs.getString(9),
+                                "source", rs.getString(10)),
+                rs -> ExtendedKeys.single(rs.getString(8)),
+                null);
+    }
+
     private static String select(String columns, String table) {
         return "SELECT "
                 + COMMON
