@@ -16,11 +16,20 @@ import {
 } from "../../shared/ui";
 import { ExperienceForm } from "./experience-form";
 import { ExperienceSummaryNotice } from "./experience-summary";
-import { ExperienceValues, type Evidence } from "./experience";
+import { ExperienceValues } from "./experience";
 import { HistorySection } from "./history";
 import { candidateTitle, firstFilename, stateLabel, stateTone } from "./labels";
 import { mappingEngineLabel } from "./mapping-engine";
 import { PersonalFields, PersonalForm } from "./personal-info";
+import { BasicExtras } from "./basic-links";
+import {
+  AchievementsBlock,
+  EducationBlock,
+  ExperienceProducts,
+  ReferencesBlock,
+  SkillsBlock,
+} from "./profile-blocks";
+import { SalaryBlock } from "./salary-block";
 import { ProposalsSection } from "./proposals";
 import { useHistory, useProfile, useProposals } from "./queries";
 import { profileRoute } from "./route";
@@ -124,11 +133,14 @@ function CandidateContent({ id }: { id: string }) {
   const run = (path: string, method: string, data: Record<string, unknown>) => {
     void act(path, method, data).catch(() => {});
   };
-  const selectEvidence = (doc: string, evidence: Evidence) => {
+  const selectEvidence = (
+    doc: string,
+    evidence: { page: number; text?: string },
+  ) => {
     if (!query.data?.documents.some((source) => source.id === doc)) return;
     setDocument(doc);
     setPage(evidence.page);
-    setQuote(evidence.text);
+    setQuote(evidence.text ?? "");
   };
   if (query.isPending) return <Loading rows={8} />;
   if (query.error)
@@ -140,6 +152,7 @@ function CandidateContent({ id }: { id: string }) {
   const selected =
     p.documents.find((d) => d.id === (document ?? requestedDocument)) ??
     p.documents[0];
+  const source = { documents: p.documents, onEvidence: selectEvidence };
   const sourceSpan =
     selected?.id === requestedDocument ? requestedSpan : undefined;
   return (
@@ -193,9 +206,14 @@ function CandidateContent({ id }: { id: string }) {
         <div className="profile__main">
           <nav className="section-nav" aria-label="Các phần của hồ sơ">
             <a href="#basic">Thông tin cơ bản</a>
+            <a href="#skills">Skills</a>
             <a href="#experience">
               Kinh nghiệm <span className="nums">{p.experiences.length}</span>
             </a>
+            <a href="#education">Giáo dục</a>
+            <a href="#achievements">Achievements & Training</a>
+            <a href="#references">References</a>
+            <a href="#salary">Lương</a>
             <a href="#proposals">
               Đề xuất{" "}
               {proposals.data && (
@@ -245,8 +263,15 @@ function CandidateContent({ id }: { id: string }) {
                 documents={p.documents}
                 onEvidence={selectEvidence}
               />
+              <BasicExtras
+                basic={p.basic}
+                metadata={p.extensions.personalInfo}
+                links={p.template.links}
+                {...source}
+              />
             </div>
           </section>
+          <SkillsBlock items={p.extended.skills} {...source} />
           <section
             className="profile-section"
             id="experience"
@@ -292,6 +317,11 @@ function CandidateContent({ id }: { id: string }) {
                     data={exp.data}
                     documentId={exp.documentId}
                     onEvidence={selectEvidence}
+                  />
+                  <ExperienceProducts
+                    items={p.extended.products}
+                    experienceId={exp.id}
+                    {...source}
                   />
                   <div className="btn-row">
                     <Button
@@ -355,6 +385,14 @@ function CandidateContent({ id }: { id: string }) {
               ))}
             </div>
           </section>
+          <EducationBlock extended={p.extended} {...source} />
+          <AchievementsBlock items={p.template.achievements} {...source} />
+          <ReferencesBlock
+            items={p.template.references}
+            onRequest={p.template.referencesOnRequest}
+            {...source}
+          />
+          <SalaryBlock salaries={p.template.salaries} {...source} />
           <ProposalsSection
             profile={p}
             proposals={proposals}

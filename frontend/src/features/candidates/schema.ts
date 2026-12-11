@@ -57,6 +57,10 @@ export const basicSchema = z.object({
   summary: z.string().nullable().optional(),
   gender: z.string().nullable().optional(),
   dateOfBirth: z.string().nullable().optional(),
+  objective: z.string().nullable().optional(),
+  hometown: z.string().nullable().optional(),
+  hometownProvince: z.string().nullable().optional(),
+  locationProvince: z.string().nullable().optional(),
 });
 export const personalFieldSchema = z
   .object({
@@ -100,10 +104,55 @@ export const personalInfoSchema = z.object({
     summary: personalFieldSchema.optional(),
     gender: personalFieldSchema.optional(),
     dateOfBirth: personalFieldSchema.optional(),
+    objective: personalFieldSchema.optional(),
+    hometown: personalFieldSchema.optional(),
   }),
 });
 export type PersonalInfo = z.infer<typeof personalInfoSchema>;
 export type Basic = z.infer<typeof basicSchema>;
+// Evidence of one extended value: a text span, or a link annotation (no offsets).
+const itemSpanSchema = z.object({
+  extractionId: idSchema,
+  page: z.number().int().positive(),
+  start: z.number().int().nonnegative().optional(),
+  end: z.number().int().positive().optional(),
+  text: z.string().nullish(),
+  source: z.string().optional(),
+});
+// Merged read view: column values are flattened beside these fields.
+export const extendedItemSchema = z
+  .object({
+    id: idSchema,
+    state: z.string(),
+    origin: z.string(),
+    documentId: idSchema.nullable().optional(),
+    resultId: idSchema.nullable().optional(),
+    evidence: z
+      // A malformed span drops only itself, never the whole profile.
+      .record(z.string(), itemSpanSchema.nullable().catch(null))
+      .nullable()
+      .optional(),
+  })
+  .catchall(z.unknown());
+export type ExtendedItem = z.infer<typeof extendedItemSchema>;
+const items = z.array(extendedItemSchema);
+const extendedSchema = z.object({
+  products: items,
+  skills: items,
+  educations: items,
+  languages: items,
+  certificates: items,
+});
+const templateSchema = z.object({
+  references: items,
+  referencesOnRequest: z.boolean(),
+  achievements: items,
+  salaries: z.object({
+    current: extendedItemSchema.nullable().optional(),
+    expected: extendedItemSchema.nullable().optional(),
+  }),
+  links: items,
+});
 const experienceSummarySchema = z.object({
   totalMonths: countSchema,
   countedIds: z.array(z.uuid()),
@@ -135,6 +184,21 @@ export const profileSchema = z.object({
     z.object({ id: idSchema, filename: z.string(), importedAt: z.string() }),
   ),
   experienceSummary: experienceSummarySchema.optional(),
+  // Defaults only cover payloads from before these blocks existed.
+  extended: extendedSchema.default(() => ({
+    products: [],
+    skills: [],
+    educations: [],
+    languages: [],
+    certificates: [],
+  })),
+  template: templateSchema.default(() => ({
+    references: [],
+    referencesOnRequest: false,
+    achievements: [],
+    salaries: { current: null, expected: null },
+    links: [],
+  })),
 });
 export const pageSchema = z.object({
   content: z.array(
