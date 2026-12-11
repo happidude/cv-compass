@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 const searchPath = "/api/candidates/search";
 // Search v2 is registered in the mock worker; these two tests cover the
 // legacy page, which only renders when the v2 options endpoint answers 404.
+// The flag name is defined by legacySearchFlag in src/mocks/browser.ts.
 const legacySearch = (page: Page) =>
   page.addInitScript(() =>
     localStorage.setItem("cv-compass.mock.legacy-search", "1"),

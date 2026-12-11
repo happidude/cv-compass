@@ -969,13 +969,6 @@
   justify-self: start;
   min-height: 32px;
 }
-.search-v2__hints {
-  display: grid;
-  gap: var(--sp-1);
-}
-.search-v2__hints p {
-  font-size: var(--fs-sm);
-}
 .search-v2__input {
   display: flex;
   align-items: end;

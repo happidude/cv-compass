@@ -296,6 +296,9 @@ it("shows Vietnamese language names and falls back to the code", () => {
   expect(languageName("EN ")).toBe("Tiếng Anh");
   expect(languageName("vi")).toBe("Tiếng Việt");
   expect(languageName("xx")).toBe("xx");
+  expect(languageName("en", "en")).toBe("Tiếng Anh");
+  expect(languageName("en", "")).toBe("Tiếng Anh");
+  expect(languageName("en", "English")).toBe("English");
   expect(languageName("xx", "Xx lang")).toBe("Xx lang");
 });
 it("groups filters under a heading with titled fieldsets", async () => {

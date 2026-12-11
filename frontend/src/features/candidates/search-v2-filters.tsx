@@ -63,9 +63,11 @@ const languageNames: Record<string, string> = {
   it: "Tiếng Ý",
   th: "Tiếng Thái",
 };
-/** Vietnamese display name for a language code; an unknown code is shown as is. */
-export function languageName(code: string, label = code) {
-  return languageNames[code.trim().toLowerCase()] ?? label;
+/** Backend label wins; the map only names codes the backend left bare. */
+export function languageName(code: string, label = "") {
+  const text = label.trim();
+  if (text && text.toLowerCase() !== code.trim().toLowerCase()) return text;
+  return languageNames[code.trim().toLowerCase()] ?? (text || code);
 }
 function toggle(values: string[], value: string) {
   return values.includes(value)

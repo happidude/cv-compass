@@ -403,15 +403,6 @@ export function SearchV2Page() {
               {dirty && (
                 <Notice>Điều kiện thay đổi — bấm Tìm để áp dụng</Notice>
               )}
-              {unresolved.length > 0 && (
-                <div className="search-v2__hints">
-                  {unresolved.map((chip) => (
-                    <p key={chipKey(chip)} className="muted">
-                      Chọn loại cho {"text" in chip ? chip.text : ""}
-                    </p>
-                  ))}
-                </div>
-              )}
               {state.chips.some(
                 (chip) => chip.type === "TITLE" || chip.type === "COMPANY",
               ) && (

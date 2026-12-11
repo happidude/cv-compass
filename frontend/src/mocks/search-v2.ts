@@ -92,10 +92,7 @@ export const searchV2Page = {
   nextCursor: "synthetic-cursor",
   hasNext: true,
 };
-export const searchV2Handlers = [
-  http.get("/api/auth/csrf", () =>
-    HttpResponse.json({ token: "synthetic", headerName: "X-CSRF-TOKEN" }),
-  ),
+export const searchV2ApiHandlers = [
   http.get("/api/candidates/search/v2/options", () =>
     HttpResponse.json(searchV2Options),
   ),
@@ -137,4 +134,10 @@ export const searchV2Handlers = [
       ],
     }),
   ),
+];
+export const searchV2Handlers = [
+  http.get("/api/auth/csrf", () =>
+    HttpResponse.json({ token: "synthetic", headerName: "X-CSRF-TOKEN" }),
+  ),
+  ...searchV2ApiHandlers,
 ];
