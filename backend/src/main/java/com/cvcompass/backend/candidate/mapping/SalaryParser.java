@@ -131,6 +131,7 @@ public final class SalaryParser {
             }
             if (!explicitOrImplied || period == null) complete = false;
         }
+        if (tokens.contains("tu") && !startsRange(tokens)) complete = false;
         // A "+" inside the text adds something unknown (bonus, allowance, phone prefix).
         if (taxConflict || tokens.contains("plusmark")) complete = false;
         // Only the part before an inner "+" is certain; the upper bound is unknown.
@@ -316,7 +317,8 @@ public final class SalaryParser {
                         || has(tokens, "upto")
                         || has(tokens, "den");
         if (atLeast && atMost) return null;
-        if (atLeast) return new BigDecimal[] {values[0], null};
+        // A detached "tu" ("tu muc 15tr") still says "from", so no ceiling is invented.
+        if (atLeast || tokens.contains("tu")) return new BigDecimal[] {values[0], null};
         if (atMost) return new BigDecimal[] {null, values[0]};
         return new BigDecimal[] {values[0], values[0]};
     }

@@ -47,6 +47,8 @@ class SalaryParserTests {
                 "20 triệu/tháng (làm việc tại Việt Nam)|20000000|20000000|VND|MONTH|-|false|true",
                 "Hà Nam 15 triệu/tháng|15000000|15000000|VND|MONTH|-|false|true",
                 "từ 15 triệu|15000000|-|VND|-|-|false|false",
+                "từ mức 15 triệu/tháng|15000000|-|VND|MONTH|-|false|false",
+                "từ khoảng 15tr/tháng|15000000|-|VND|MONTH|-|false|false",
                 "15tr/năm|15000000|15000000|VND|YEAR|-|false|true",
                 "mỗi năm 200 triệu|200000000|200000000|VND|YEAR|-|false|true",
                 "15 – 18 triệu /tháng|15000000|18000000|VND|MONTH|-|false|true",

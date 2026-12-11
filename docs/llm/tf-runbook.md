@@ -83,6 +83,8 @@ Khởi động lại backend để kích hoạt config; remap chốt `CONFIG_ID`
         AND regexp_replace(p."PHONE", '[^0-9]', '', 'g') = regexp_replace(r."PHONE", '[^0-9]', '', 'g');
   ```
 
+  Giới hạn: phone so theo chuỗi chữ số, chưa quy đổi +84/0 nên số thực tế có thể cao hơn.
+
 ## 6. Rollback
 
 Không xóa dữ liệu. Để quay lại: đặt lại `cv.mapping.definition-file`/`revision` về config trước

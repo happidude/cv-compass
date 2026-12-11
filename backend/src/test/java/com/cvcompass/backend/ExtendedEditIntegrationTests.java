@@ -478,6 +478,24 @@ class ExtendedEditIntegrationTests {
     }
 
     @Test
+    void contactOnlyReferencesAreDistinctByEmail() throws Exception {
+        var login = login();
+        long candidate = candidate();
+        send(login, candidate, "references", "SAVE", null, "{\"email\":\"a@example.test\"}", 200);
+        send(login, candidate, "references", "SAVE", null, "{\"email\":\"b@example.test\"}", 200);
+        var error =
+                send(
+                        login,
+                        candidate,
+                        "references",
+                        "SAVE",
+                        null,
+                        "{\"email\":\"A@example.test\"}",
+                        409);
+        assertThat(error.path("code").asString()).isEqualTo("DUPLICATE_VALUE");
+    }
+
+    @Test
     void duplicateLanguageByCodeIsRejectedWithoutSideEffects() throws Exception {
         var login = login();
         long candidate = candidate();
