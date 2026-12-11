@@ -21,4 +21,6 @@ public record IndexSnapshot(
         List<String> languageCodes,
         String nameFolded,
         String emailNormalized,
-        String phoneNormalized) {}
+        String phoneNormalized,
+        String locationProvinceKey,
+        String hometownProvinceKey) {}

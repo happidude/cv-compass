@@ -230,10 +230,22 @@ class SearchInputV2IntegrationTests extends CandidateSearchTestSupport {
         var response = get("/api/candidates/search/v2/options");
         assertThat(response.statusCode()).isEqualTo(200);
         var body = json.readTree(response.body());
-        assertThat(body.path("provinces").size()).isEqualTo(34);
-        List<String> names = new ArrayList<>();
-        body.path("provinces").forEach(p -> names.add(p.path("name").asString()));
-        assertThat(names).isSortedAccordingTo(Collator.getInstance(Locale.forLanguageTag("vi")));
+        assertThat(body.path("provinces").size()).isEqualTo(63);
+        var collator = Collator.getInstance(Locale.forLanguageTag("vi"));
+        List<String> current = new ArrayList<>();
+        List<String> former = new ArrayList<>();
+        boolean seenFormer = false;
+        for (var p : body.path("provinces")) {
+            boolean isFormer = "FORMER".equals(p.path("status").asString());
+            seenFormer |= isFormer;
+            // CURRENT entries come first; the code is the folded-name key.
+            assertThat(isFormer || !seenFormer).isTrue();
+            assertThat(p.path("code").asString())
+                    .isEqualTo(CatalogText.fold(p.path("name").asString()));
+            (isFormer ? former : current).add(p.path("name").asString());
+        }
+        assertThat(current).hasSize(34).isSortedAccordingTo(collator);
+        assertThat(former).hasSize(29).isSortedAccordingTo(collator).contains("Bình Dương");
         List<String> aliases = new ArrayList<>();
         body.path("provinceAliases")
                 .forEach(
@@ -242,7 +254,13 @@ class SearchInputV2IntegrationTests extends CandidateSearchTestSupport {
                                         a.path("alias").asString()
                                                 + ":"
                                                 + a.path("code").asString()));
-        assertThat(aliases).contains("Bình Dương:79", "TPHCM:79");
+        assertThat(aliases)
+                .contains(
+                        "TPHCM:ho chi minh",
+                        "Thừa Thiên Huế:hue",
+                        "Vũng Tàu:ba ria - vung tau",
+                        "BRVT:ba ria - vung tau")
+                .doesNotContain("Bình Dương:ho chi minh", "Vũng Tàu:ho chi minh");
         List<String> domains = new ArrayList<>();
         body.path("domains").forEach(d -> domains.add(d.path("code").asString()));
         assertThat(domains).contains("FMCG").doesNotContain("OTHER");
@@ -254,9 +272,13 @@ class SearchInputV2IntegrationTests extends CandidateSearchTestSupport {
                 "UPDATE \"CATALOG\".\"TAXONOMY_CODES\" SET \"ACTIVE\"=false WHERE \"KIND\"='DOMAIN' AND \"CODE\"='FMCG'");
         try {
             var active = json.readTree(get("/api/candidates/search/v2/options").body());
-            assertThat(active.path("provinces").size()).isEqualTo(33);
+            assertThat(active.path("provinces").size()).isEqualTo(60);
+            active.path("provinces")
+                    .forEach(
+                            p -> assertThat(p.path("code").asString()).isNotEqualTo("ho chi minh"));
             active.path("provinceAliases")
-                    .forEach(a -> assertThat(a.path("code").asString()).isNotEqualTo("79"));
+                    .forEach(
+                            a -> assertThat(a.path("code").asString()).isNotEqualTo("ho chi minh"));
             active.path("domains")
                     .forEach(d -> assertThat(d.path("code").asString()).isNotEqualTo("FMCG"));
         } finally {

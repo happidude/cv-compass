@@ -33,6 +33,20 @@ public class SearchIndexRepository {
                 .orElse(null);
     }
 
+    /** Fold of a CV province name when it is a catalog key; Thừa Thiên Huế is the former name of Huế. */
+    public String provinceKey(String provinceName) {
+        if (provinceName == null) return null;
+        String folded = ProvinceKeys.key(provinceName);
+        return jdbc
+                .queryForList(
+                        "SELECT \"NAME_FOLDED\" FROM \"CATALOG\".\"PROVINCE_NAMES\" WHERE \"NAME_FOLDED\"=?",
+                        String.class,
+                        folded)
+                .stream()
+                .findFirst()
+                .orElse(null);
+    }
+
     private void deleteExperiences(long candidateId) {
         jdbc.update(
                 "DELETE FROM \"SEARCH\".\"EXPERIENCE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
@@ -71,9 +85,10 @@ public class SearchIndexRepository {
                   "COMPANY_IDS","PARENT_COMPANY_IDS","TITLE_IDS","FUNCTION_CODES","SENIORITY_CODES",
                   "INDUSTRY_CODES","SCOPE_CODES","LOCATION_PROVINCE","TOTAL_EXPERIENCE_MONTHS",
                   "HAS_AI_NORMALIZATION","PROVINCE_CODE","BIRTH_YEAR","GENDER","LANGUAGE_CODES",
-                  "NAME_FOLDED","EMAIL_NORMALIZED","PHONE_NORMALIZED","UPDATED_AT")
+                  "NAME_FOLDED","EMAIL_NORMALIZED","PHONE_NORMALIZED","LOCATION_PROVINCE_KEY",
+                  "HOMETOWN_PROVINCE_KEY","UPDATED_AT")
                 VALUES (?,?,to_tsvector('simple',?),?::bigint[],?::bigint[],?::bigint[],?::text[],
-                  ?::text[],?::text[],?::text[],?,?,?,?,?,?,?::text[],?,?,?,clock_timestamp())
+                  ?::text[],?::text[],?::text[],?,?,?,?,?,?,?::text[],?,?,?,?,?,clock_timestamp())
                 ON CONFLICT ("CANDIDATE_ID") DO UPDATE SET
                   "SEARCH_TEXT"=EXCLUDED."SEARCH_TEXT","SEARCH_TSV"=EXCLUDED."SEARCH_TSV",
                   "COMPANY_IDS"=EXCLUDED."COMPANY_IDS","PARENT_COMPANY_IDS"=EXCLUDED."PARENT_COMPANY_IDS",
@@ -85,7 +100,9 @@ public class SearchIndexRepository {
                   "PROVINCE_CODE"=EXCLUDED."PROVINCE_CODE","BIRTH_YEAR"=EXCLUDED."BIRTH_YEAR",
                   "GENDER"=EXCLUDED."GENDER","LANGUAGE_CODES"=EXCLUDED."LANGUAGE_CODES",
                   "NAME_FOLDED"=EXCLUDED."NAME_FOLDED","EMAIL_NORMALIZED"=EXCLUDED."EMAIL_NORMALIZED",
-                  "PHONE_NORMALIZED"=EXCLUDED."PHONE_NORMALIZED"
+                  "PHONE_NORMALIZED"=EXCLUDED."PHONE_NORMALIZED",
+                  "LOCATION_PROVINCE_KEY"=EXCLUDED."LOCATION_PROVINCE_KEY",
+                  "HOMETOWN_PROVINCE_KEY"=EXCLUDED."HOMETOWN_PROVINCE_KEY"
                 """,
                 value.candidateId(),
                 value.text(),
@@ -106,6 +123,8 @@ public class SearchIndexRepository {
                 value.languageCodes() == null ? null : value.languageCodes().toArray(String[]::new),
                 value.nameFolded(),
                 value.emailNormalized(),
-                value.phoneNormalized());
+                value.phoneNormalized(),
+                value.locationProvinceKey(),
+                value.hometownProvinceKey());
     }
 }

@@ -150,9 +150,9 @@ class ProvinceSeedIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT current_database()", String.class))
                 .isEqualTo(database.databaseName());
         var flyway = Flyway.configure().dataSource(source).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
         flyway.validate();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("21");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("22");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
 
@@ -204,6 +204,40 @@ class ProvinceSeedIntegrationTests {
             assertThat(aliases)
                     .as("canonical lookup for %s", name)
                     .contains(Fold.fold(Provinces.canonical(name)));
+        }
+    }
+
+    @Test
+    void provinceNamesCoverEveryGrammarNameAndKeepCurrentFormerStatus() {
+        var rows =
+                jdbc.queryForList(
+                        "SELECT \"NAME_FOLDED\",\"NAME\",\"STATUS\",\"CURRENT_CODE\" FROM \"CATALOG\".\"PROVINCE_NAMES\"");
+        assertThat(rows).hasSize(63);
+        assertThat(rows).filteredOn(r -> "CURRENT".equals(r.get("STATUS"))).hasSize(34);
+        assertThat(rows).filteredOn(r -> "FORMER".equals(r.get("STATUS"))).hasSize(29);
+        var keys = rows.stream().map(r -> (String) r.get("NAME_FOLDED")).toList();
+        for (var row : rows) {
+            assertThat(row.get("NAME_FOLDED")).isEqualTo(Fold.fold((String) row.get("NAME")));
+            assertThat(row.get("CURRENT_CODE")).as((String) row.get("NAME")).isNotNull();
+        }
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM \"CATALOG\".\"PROVINCE_NAMES\" n JOIN \"CATALOG\".\"PROVINCES\" p ON p.\"CODE\"=n.\"CURRENT_CODE\" WHERE n.\"STATUS\"='CURRENT' AND p.\"NAME_FOLDED\"<>n.\"NAME_FOLDED\"",
+                                Integer.class))
+                .isZero();
+        assertThat(rows)
+                .filteredOn(r -> "bình dương".equals(((String) r.get("NAME")).toLowerCase()))
+                .singleElement()
+                .satisfies(
+                        r -> {
+                            assertThat(r.get("STATUS")).isEqualTo("FORMER");
+                            assertThat(r.get("CURRENT_CODE")).isEqualTo("79");
+                        });
+        // Every name the grammar can return resolves to a key row; Thừa Thiên Huế shares Huế's key.
+        for (String name : Stream.concat(OLD_PROVINCES.stream(), Stream.of("Huế")).toList()) {
+            String folded = Fold.fold(Provinces.canonical(name));
+            if (folded.equals("thua thien hue")) folded = "hue";
+            assertThat(keys).as(name).contains(folded);
         }
     }
 

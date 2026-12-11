@@ -211,7 +211,7 @@ class SearchQualityIntegrationTests extends CandidateSearchTestSupport {
 
         var provinceCodes = new HashMap<String, String>();
         jdbc.query(
-                "SELECT \"ALIAS_FOLDED\",\"PROVINCE_CODE\" FROM \"CATALOG\".\"PROVINCE_ALIASES\"",
+                "SELECT \"NAME_FOLDED\",\"NAME_FOLDED\" FROM \"CATALOG\".\"PROVINCE_NAMES\"",
                 (org.springframework.jdbc.core.RowCallbackHandler)
                         rs -> provinceCodes.put(rs.getString(1), rs.getString(2)));
         return question -> {

@@ -315,6 +315,147 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
     }
 
     @Test
+    void provinceFilterUsesTheCvNameForFormerProvincesAndHometownWithSource() throws Exception {
+        long role = title(unique("S12 province"));
+        long oldName = profile();
+        long merged = profile();
+        long hometownOnly = profile();
+        long both = profile();
+        long none = profile();
+        for (long id : List.of(oldName, merged, hometownOnly, both, none))
+            experience(id, null, role);
+        setPlaces(oldName, "Bình Dương", null);
+        setPlaces(merged, "Hồ Chí Minh", null);
+        setPlaces(hometownOnly, "Hà Nội", "Bình Dương");
+        setPlaces(both, "Bình Dương", "Bình Dương");
+        rebuild(oldName, merged, hometownOnly, both, none);
+
+        var former = query(titles(role), "\"provinces\":[\"binh duong\"]").path("content");
+        assertThat(resultIds(query(titles(role), "\"provinces\":[\"binh duong\"]")))
+                .contains(oldName, hometownOnly, both, none)
+                .doesNotContain(merged);
+        for (var row : former) {
+            long id = row.path("id").asLong();
+            if (id == oldName || id == both) {
+                assertThat(row.path("province").path("source").asString()).isEqualTo("LOCATION");
+                assertThat(row.path("province").path("code").asString()).isEqualTo("binh duong");
+                assertThat(row.path("province").path("name").asString()).isEqualTo("Bình Dương");
+            }
+            if (id == hometownOnly)
+                assertThat(row.path("province").path("source").asString()).isEqualTo("HOMETOWN");
+            if (id == none) {
+                assertThat(strings(row.path("unknown"))).containsExactly("PROVINCE");
+                assertThat(row.path("province").isNull()).isTrue();
+            }
+        }
+        // The current unit does not pull in the provinces merged into it.
+        assertThat(resultIds(query(titles(role), "\"provinces\":[\"ho chi minh\"]")))
+                .contains(merged, none)
+                .doesNotContain(oldName, hometownOnly, both);
+        // Without a province filter the address is shown first, then the hometown.
+        for (var row : query(titles(role), "").path("content")) {
+            long id = row.path("id").asLong();
+            if (id == hometownOnly)
+                assertThat(row.path("province").path("name").asString()).isEqualTo("Hà Nội");
+        }
+    }
+
+    @Test
+    void hueAndThuaThienHueShareTheSameFilterKey() throws Exception {
+        long role = title(unique("S12 hue"));
+        long modern = profile();
+        long old = profile();
+        for (long id : List.of(modern, old)) experience(id, null, role);
+        setPlaces(modern, "Huế", null);
+        setPlaces(old, "Thừa Thiên Huế", null);
+        rebuild(modern, old);
+        assertThat(resultIds(query(titles(role), "\"provinces\":[\"hue\"]"))).contains(modern, old);
+    }
+
+    @Test
+    void multiProvinceFilterIsAnOrAcrossCurrentAndFormerAndDoesNotDuplicateCandidates()
+            throws Exception {
+        long role = title(unique("S12 multi"));
+        long current = profile();
+        long former = profile();
+        long both = profile();
+        long other = profile();
+        for (long id : List.of(current, former, both, other)) experience(id, null, role);
+        setPlaces(current, "Hà Nội", null);
+        setPlaces(former, "Hà Tây", null);
+        setPlaces(both, "Hà Nội", "Bình Dương");
+        setPlaces(other, "Đà Nẵng", null);
+        rebuild(current, former, both, other);
+        var page = query(titles(role), "\"provinces\":[\"ha noi\",\"binh duong\"]");
+        var ids = resultIds(page);
+        assertThat(ids).contains(current, both).doesNotContain(other);
+        assertThat(ids).doesNotHaveDuplicates();
+        for (var row : page.path("content"))
+            if (row.path("id").asLong() == both)
+                assertThat(row.path("province").path("source").asString()).isEqualTo("LOCATION");
+    }
+
+    @Test
+    void unlistedLocationWithMatchingHometownIsReturnedAsHometown() throws Exception {
+        long role = title(unique("S12 unlisted"));
+        long candidate = profile();
+        experience(candidate, null, role);
+        setPlaces(candidate, "Synthetic Nowhere", "Bình Dương");
+        rebuild(candidate);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"LOCATION_PROVINCE_KEY\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                candidate))
+                .isNull();
+        var rows = query(titles(role), "\"provinces\":[\"binh duong\"]").path("content");
+        assertThat(rows.size()).isEqualTo(1);
+        assertThat(rows.get(0).path("province").path("source").asString()).isEqualTo("HOMETOWN");
+    }
+
+    @Test
+    void provinceCodeIsStillWrittenButUnknownProvinceKeysAreRejected() throws Exception {
+        long role = title(unique("S12 code"));
+        long candidate = profile();
+        experience(candidate, null, role);
+        setPlaces(candidate, "Hồ Chí Minh", null);
+        rebuild(candidate);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"PROVINCE_CODE\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                candidate))
+                .isEqualTo("79");
+        // Current behaviour: a key that is not in PROVINCE_NAMES (including old numeric codes) is a
+        // 400.
+        var response = post("{\"filters\":{\"provinces\":[\"no such key\"]}}");
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("VALIDATION_ERROR", "filters.provinces[0]");
+        assertThat(post("{\"filters\":{\"provinces\":[\"79\"]}}").statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void aliasTextIsIndexedUnderTheKeyTheOptionsAliasPointsAt() throws Exception {
+        long id = profile();
+        setPlaces(id, "Vũng Tàu", null);
+        rebuild(id);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT \"LOCATION_PROVINCE_KEY\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" WHERE \"CANDIDATE_ID\"=?",
+                                String.class,
+                                id))
+                .isEqualTo("ba ria - vung tau");
+    }
+
+    private void setPlaces(long id, String location, String hometown) {
+        jdbc.update(
+                "UPDATE \"CANDIDATE\".\"PROFILES\" SET \"LOCATION\"=?,\"BASIC\"=?::jsonb WHERE \"CANDIDATE_ID\"=?",
+                location,
+                hometown == null ? "{}" : "{\"hometown\":\"" + hometown + "\"}",
+                id);
+    }
+
+    @Test
     void filtersKeepNullUnknownRejectKnownMismatchAndDoNotAffectScore() throws Exception {
         long role = title(unique("S3 filters"));
         long known = profile();
@@ -334,11 +475,11 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         rebuild(known, missing, wrong);
         jdbc.update(
                 "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET"
-                        + " \"PROVINCE_CODE\"='01',\"BIRTH_YEAR\"=1970,\"GENDER\"='MALE',\"LANGUAGE_CODES\"='{fr}'"
+                        + " \"LOCATION_PROVINCE_KEY\"='ha noi',\"BIRTH_YEAR\"=1970,\"GENDER\"='MALE',\"LANGUAGE_CODES\"='{fr}'"
                         + " WHERE \"CANDIDATE_ID\"=?",
                 wrong);
         String filters =
-                "\"provinces\":[\"79\"],\"birthYear\":{\"from\":1980,\"to\":1990},\"gender\":\"FEMALE\",\"languages\":[\"en\"]";
+                "\"provinces\":[\"binh duong\"],\"birthYear\":{\"from\":1980,\"to\":1990},\"gender\":\"FEMALE\",\"languages\":[\"en\"]";
         var rows = query(titles(role), filters).path("content");
         assertThat(rows.size()).isEqualTo(2);
         assertThat(rows.get(0).path("id").asLong()).isEqualTo(known);
@@ -350,7 +491,7 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
                 .isEqualTo(1.0);
         for (String filter :
                 List.of(
-                        "\"provinces\":[\"79\"]",
+                        "\"provinces\":[\"binh duong\"]",
                         "\"birthYear\":{\"from\":1980}",
                         "\"gender\":\"FEMALE\"",
                         "\"languages\":[\"en\"]")) {
@@ -643,11 +784,13 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
             assertThat(post("{\"position\":{\"products\":{\"domains\":[\"FMCG\"]}}}").statusCode())
                     .isEqualTo(400);
             assertThat(post("{\"filters\":{\"provinces\":[\"01\"]}}").statusCode()).isEqualTo(400);
+            assertThat(post("{\"filters\":{\"provinces\":[\"ha noi\"]}}").statusCode())
+                    .isEqualTo(400);
         } finally {
+            jdbc.update("UPDATE \"CATALOG\".\"PROVINCES\" SET \"ACTIVE\"=true WHERE \"CODE\"='01'");
             jdbc.update(
                     "UPDATE \"CATALOG\".\"TAXONOMY_CODES\" SET \"ACTIVE\"=true WHERE"
                             + " \"KIND\"='DOMAIN' AND \"CODE\"='FMCG'");
-            jdbc.update("UPDATE \"CATALOG\".\"PROVINCES\" SET \"ACTIVE\"=true WHERE \"CODE\"='01'");
         }
     }
 
@@ -877,7 +1020,7 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         experience(candidate, null, role);
         indexer.rebuild(candidate);
         String filters =
-                "\"provinces\":[\"01\"],\"birthYear\":{\"to\":2000},\"gender\":\"MALE\",\"languages\":[\"en\"]";
+                "\"provinces\":[\"ha noi\"],\"birthYear\":{\"to\":2000},\"gender\":\"MALE\",\"languages\":[\"en\"]";
         var row =
                 query(
                                 titles(role)
@@ -898,7 +1041,7 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
             switch (criterion) {
                 case "PRODUCT" -> position += ",\"products\":{\"text\":[\"missing\"]}";
                 case "DOMAIN" -> position += ",\"products\":{\"domains\":[\"FMCG\"]}";
-                case "PROVINCE" -> filter = "\"provinces\":[\"01\"]";
+                case "PROVINCE" -> filter = "\"provinces\":[\"ha noi\"]";
                 case "BIRTH_YEAR" -> filter = "\"birthYear\":{\"to\":2000}";
                 case "GENDER" -> filter = "\"gender\":\"MALE\"";
                 case "LANGUAGES" -> filter = "\"languages\":[\"en\"]";
@@ -927,7 +1070,7 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
                 experience);
         indexer.rebuild(candidate);
         jdbc.update(
-                "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"PROVINCE_CODE\"='01' WHERE \"CANDIDATE_ID\"=?",
+                "UPDATE \"SEARCH\".\"CANDIDATE_INDEX\" SET \"LOCATION_PROVINCE_KEY\"='ha noi' WHERE \"CANDIDATE_ID\"=?",
                 candidate);
         String position =
                 titles(role)
@@ -937,7 +1080,7 @@ class CandidateSearchV2IntegrationTests extends CandidateSearchTestSupport {
         var page = query(position, "");
         var row = page.path("content").get(0);
         assertThat(row.path("aiSuggested").asBoolean()).isTrue();
-        assertThat(row.path("province").path("source").asString()).isEqualTo("CURRENT_ADDRESS");
+        assertThat(row.path("province").path("source").asString()).isEqualTo("LOCATION");
         assertThat(row.path("province").path("name").asString()).isEqualTo("Hà Nội");
         assertThat(row.path("bestExperience").path("companyName").asString())
                 .isEqualTo(

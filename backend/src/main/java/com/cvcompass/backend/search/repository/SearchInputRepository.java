@@ -1,5 +1,7 @@
 package com.cvcompass.backend.search.repository;
 
+import com.cvcompass.backend.catalog.api.CatalogText;
+import com.cvcompass.backend.mapping.api.Provinces;
 import com.cvcompass.backend.search.dto.SearchOptionsResponse;
 import com.cvcompass.backend.search.dto.SearchOptionsResponse.Label;
 import com.cvcompass.backend.search.dto.SearchOptionsResponse.Province;
@@ -78,24 +80,33 @@ public class SearchInputRepository {
         var provinces =
                 new ArrayList<>(
                         jdbc.query(
-                                "SELECT \"CODE\",\"NAME\" FROM \"CATALOG\".\"PROVINCES\" WHERE \"ACTIVE\"",
+                                "SELECT \"NAME_FOLDED\",\"NAME\",\"STATUS\" FROM \"CATALOG\".\"PROVINCE_NAMES\" WHERE "
+                                        + ProvinceKeys.VISIBLE,
                                 Map.of(),
                                 (rs, row) ->
-                                        new Province(rs.getString("CODE"), rs.getString("NAME"))));
+                                        new Province(
+                                                rs.getString("NAME_FOLDED"),
+                                                rs.getString("NAME"),
+                                                rs.getString("STATUS"))));
         var vietnamese = Collator.getInstance(Locale.forLanguageTag("vi"));
         provinces.sort(
-                Comparator.comparing(Province::name, vietnamese).thenComparing(Province::code));
-        var aliases =
-                jdbc.query(
-                        """
-                SELECT a."ALIAS_NAME",a."PROVINCE_CODE" FROM "CATALOG"."PROVINCE_ALIASES" a
-                JOIN "CATALOG"."PROVINCES" p ON p."CODE"=a."PROVINCE_CODE" AND p."ACTIVE"
-                WHERE a."KIND" IN ('NAME','OLD_NAME','ALIAS') ORDER BY a."ALIAS_FOLDED"
-                """,
+                Comparator.comparing((Province p) -> !"CURRENT".equals(p.status()))
+                        .thenComparing(Province::name, vietnamese)
+                        .thenComparing(Province::code));
+        var visible = new java.util.HashSet<String>();
+        provinces.forEach(p -> visible.add(p.code()));
+        var aliases = new ArrayList<ProvinceAlias>();
+        for (var alias :
+                jdbc.queryForList(
+                        "SELECT \"ALIAS_NAME\" FROM \"CATALOG\".\"PROVINCE_ALIASES\" ORDER BY \"ALIAS_FOLDED\"",
                         Map.of(),
-                        (rs, row) ->
-                                new ProvinceAlias(
-                                        rs.getString("ALIAS_NAME"), rs.getString("PROVINCE_CODE")));
+                        String.class)) {
+            // Same rule as the index, so the alias selects exactly what a CV with that text is
+            // stored under.
+            String key = ProvinceKeys.key(Provinces.canonical(alias));
+            if (key != null && visible.contains(key) && !key.equals(CatalogText.fold(alias)))
+                aliases.add(new ProvinceAlias(alias, key));
+        }
         var languages =
                 jdbc.query(
                         """
@@ -113,6 +124,7 @@ public class SearchInputRepository {
                 """,
                         Map.of(),
                         (rs, row) -> new Label(rs.getString("CODE"), rs.getString("LABEL_VI")));
-        return new SearchOptionsResponse(List.copyOf(provinces), languages, domains, aliases);
+        return new SearchOptionsResponse(
+                List.copyOf(provinces), languages, domains, List.copyOf(aliases));
     }
 }

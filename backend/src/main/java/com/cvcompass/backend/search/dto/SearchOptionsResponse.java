@@ -7,7 +7,8 @@ public record SearchOptionsResponse(
         List<Label> languages,
         List<Label> domains,
         List<ProvinceAlias> provinceAliases) {
-    public record Province(String code, String name) {}
+    /** `code` is the PROVINCE_NAMES key; status is CURRENT or FORMER. */
+    public record Province(String code, String name, String status) {}
 
     public record Label(String code, String label) {}
 

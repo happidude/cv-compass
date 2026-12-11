@@ -68,12 +68,14 @@ public class SearchIndexer {
                         .toList();
         int months = Math.toIntExact(experienceMetrics.totalMonths(candidateId));
         String province = Provinces.canonical(profile.location());
+        String hometownProvince = Provinces.canonical(profile.hometown());
         var current = ExperienceMonths.current(periods).orElse(null);
         candidates.metrics(
                 candidateId,
                 new CatalogLinks.ProfileLink(
                         candidateId,
                         province,
+                        hometownProvince,
                         months,
                         current == null ? null : current.companyId(),
                         current == null ? null : current.titleId()));
@@ -153,7 +155,9 @@ public class SearchIndexer {
                         candidates.languageCodes(candidateId).orElse(null),
                         PersonFields.nonEmpty(PersonFields.name(profile.fullName())),
                         PersonFields.email(profile.email()),
-                        PersonFields.phone(profile.phone())));
+                        PersonFields.phone(profile.phone()),
+                        repository.provinceKey(province),
+                        repository.provinceKey(hometownProvince)));
         repository.replaceExperiences(candidateId, candidates.experienceGroups(candidateId));
     }
 

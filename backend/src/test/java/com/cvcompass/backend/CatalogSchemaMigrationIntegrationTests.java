@@ -42,7 +42,7 @@ class CatalogSchemaMigrationIntegrationTests {
                             "SELECT to_jsonb(a)::text FROM \"CATALOG\".\"ALIASES\" a ORDER BY \"ID\"",
                             String.class);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(6);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(7);
             flyway.validate();
             assertThat(
                             jdbc.queryForList(
@@ -136,9 +136,9 @@ class CatalogSchemaMigrationIntegrationTests {
                             String.class,
                             experience);
             var flyway = Flyway.configure().dataSource(source).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(7);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(8);
             flyway.validate();
-            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("21");
+            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("22");
             assertThat(
                             jdbc.queryForObject(
                                     "SELECT (to_jsonb(p)-ARRAY['LOCATION_PROVINCE','HOMETOWN_PROVINCE','REFERENCES_ON_REQUEST','TOTAL_EXPERIENCE_MONTHS','CURRENT_COMPANY_ID','CURRENT_TITLE_ID','CURRENT_COMPANY_KIND','CURRENT_TITLE_KIND'])::text FROM \"CANDIDATE\".\"PROFILES\" p WHERE \"CANDIDATE_ID\"=?",
@@ -185,6 +185,7 @@ class CatalogSchemaMigrationIntegrationTests {
                             "ENTRIES",
                             "PROVINCES",
                             "PROVINCE_ALIASES",
+                            "PROVINCE_NAMES",
                             "TAXONOMY_CODES");
             for (String table : List.of("TAXONOMY_CODES", "ENTRIES", "ALIASES"))
                 comments(jdbc, "CATALOG", table);
@@ -400,7 +401,8 @@ class CatalogSchemaMigrationIntegrationTests {
             assertThat(row.startDate()).isEqualTo(java.time.LocalDate.of(2020, 1, 1));
             assertThat(links.profile(candidate).orElseThrow())
                     .isEqualTo(
-                            new CatalogLinks.ProfileLink(candidate, "Hà Nội", 24, company, title));
+                            new CatalogLinks.ProfileLink(
+                                    candidate, "Hà Nội", null, 24, company, title));
             assertThat(links.profile(Long.MAX_VALUE)).isEmpty();
             tx.executeWithoutResult(
                     status -> {
