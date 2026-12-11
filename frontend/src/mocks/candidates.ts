@@ -65,6 +65,121 @@ const experience = {
   issues: [],
 };
 const experienceId = "11111111-1111-4111-8111-111111111111";
+const item = (
+  id: number,
+  values: Record<string, unknown>,
+  evidence: Record<string, unknown> | null = null,
+) => ({
+  id,
+  state: "UNVERIFIED",
+  origin: "MAPPING",
+  documentId: 7,
+  resultId: 10,
+  evidence,
+  ...values,
+});
+const extended = {
+  products: [
+    item(
+      1,
+      {
+        experienceId,
+        nameRaw: "Synthetic Booking Platform",
+        clientRaw: "Synthetic Client",
+        domainCode: "LOGISTICS",
+        domainLabel: "Logistics",
+      },
+      { name: span(2, "Synthetic Booking Platform") },
+    ),
+  ],
+  skills: [
+    item(2, { nameRaw: "Java" }, { name: span(1, "Java") }),
+    item(3, { nameRaw: "PostgreSQL" }),
+  ],
+  educations: [
+    item(4, {
+      schoolRaw: "Synthetic University",
+      degreeRaw: "Kỹ sư",
+      majorRaw: "Công nghệ thông tin",
+      startDate: "2014-09-01",
+      startPrecision: "MONTH",
+      endDate: "2019-01-01",
+      endPrecision: "YEAR",
+    }),
+  ],
+  languages: [item(5, { languageRaw: "Tiếng Anh", levelRaw: "IELTS 7.0" })],
+  certificates: [
+    item(6, {
+      nameRaw: "Synthetic Cloud Associate",
+      issuerRaw: "SynthCert",
+      year: 2022,
+    }),
+  ],
+};
+const template = {
+  references: [
+    item(7, {
+      nameRaw: "Synthetic Referee",
+      titleRaw: "Giám đốc",
+      companyRaw: "Synthetic Logistics JSC",
+      relationRaw: "Quản lý trực tiếp",
+      email: "referee.synthetic@example.invalid",
+      phone: null,
+    }),
+  ],
+  referencesOnRequest: true,
+  achievements: [
+    item(8, {
+      kind: "ACHIEVEMENT",
+      nameRaw: "Nhân viên xuất sắc",
+      organizationRaw: "Synthetic Logistics JSC",
+      year: 2023,
+    }),
+  ],
+  salaries: {
+    current: item(9, {
+      kind: "CURRENT",
+      raw: "35 - 45 triệu gross",
+      minAmount: 35000000,
+      maxAmount: 45000000,
+      currency: "VND",
+      period: "MONTH",
+      taxBasis: "GROSS",
+      negotiable: false,
+      normalized: true,
+    }),
+    expected: item(10, {
+      kind: "EXPECTED",
+      raw: "Thỏa thuận tùy cơ hội",
+      minAmount: null,
+      maxAmount: null,
+      currency: null,
+      period: null,
+      taxBasis: null,
+      negotiable: false,
+      normalized: false,
+    }),
+  },
+  links: [
+    item(
+      11,
+      {
+        urlRaw: "linkedin.com/in/synthetic-an",
+        urlNormalized: "https://linkedin.com/in/synthetic-an",
+        kind: "LINKEDIN",
+        source: "ANNOTATION",
+      },
+      {
+        url: {
+          extractionId: 31,
+          page: 1,
+          source: "ANNOTATION",
+          text: "linkedin",
+        },
+      },
+    ),
+  ],
+};
 let profile = {
   id: 1,
   version: 3,
@@ -72,6 +187,10 @@ let profile = {
     fullName: "Synthetic An Nguyen",
     email: "an.synthetic@example.invalid",
     location: "Hà Nội / TP.HCM",
+    locationProvince: "Hà Nội",
+    hometown: "Synthetic Huyện, Nam Định",
+    hometownProvince: "Nam Định",
+    objective: "Synthetic: phát triển hệ thống đặt chỗ quy mô lớn.",
   },
   basicState: "UNVERIFIED",
   basicOrigin: "MAPPING",
@@ -87,6 +206,8 @@ let profile = {
     },
   ],
   documents: [{ id: 7, filename: "Synthetic_scan.pdf", importedAt: timestamp }],
+  extended,
+  template,
   experienceSummary: {
     totalMonths: 67,
     countedIds: [experienceId],
