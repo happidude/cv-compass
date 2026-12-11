@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
-import { RequestError, errorMessage } from "../../shared/http";
+import { RequestError } from "../../shared/http";
 import { change } from "../../shared/session";
 import { validRouteId } from "../../shared/schema";
 import {
@@ -14,6 +14,7 @@ import {
   PageHeader,
   RouteLine,
 } from "../../shared/ui";
+import { editErrorMessage, makeExtendedEdit } from "./extended-edit";
 import { ExperienceForm } from "./experience-form";
 import { ExperienceSummaryNotice } from "./experience-summary";
 import { ExperienceValues } from "./experience";
@@ -152,7 +153,11 @@ function CandidateContent({ id }: { id: string }) {
   const selected =
     p.documents.find((d) => d.id === (document ?? requestedDocument)) ??
     p.documents[0];
-  const source = { documents: p.documents, onEvidence: selectEvidence };
+  const source = {
+    documents: p.documents,
+    onEvidence: selectEvidence,
+    edit: makeExtendedEdit(act, run, saving),
+  };
   const sourceSpan =
     selected?.id === requestedDocument ? requestedSpan : undefined;
   return (
@@ -183,7 +188,7 @@ function CandidateContent({ id }: { id: string }) {
           <p>
             {error instanceof RequestError && error.code === "VERSION_CONFLICT"
               ? "Xung đột phiên bản. Dữ liệu trên máy chủ đã thay đổi. Tải lại trước khi chỉnh tiếp."
-              : errorMessage(error)}
+              : editErrorMessage(error)}
           </p>
           <Button
             variant="secondary"
@@ -251,6 +256,7 @@ function CandidateContent({ id }: { id: string }) {
                 <PersonalForm
                   key={p.version}
                   initial={p.basic}
+                  referencesOnRequest={p.template.referencesOnRequest}
                   onSave={(data) =>
                     act("/basic", "PUT", { data, confirm: false })
                   }

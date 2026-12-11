@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Badge, Empty } from "../../shared/ui";
 import { EvidenceButton } from "./evidence";
 import { originLabel, stateLabel, stateTone } from "./labels";
+import { ItemActions, type ExtendedEditApi } from "./extended-edit";
+import type { SectionKey } from "./extended-specs";
 import type { ExtendedItem } from "./schema";
 
 /** What the source pane needs; annotation spans carry no offsets. */
@@ -15,6 +17,8 @@ export type SpanRef = {
 export type Source = {
   documents: readonly { id: string }[];
   onEvidence: (doc: string, span: SpanRef) => void;
+  /** Present when the profile is editable; blocks then show their actions. */
+  edit?: ExtendedEditApi;
 };
 
 export const text = (item: ExtendedItem, key: string) => {
@@ -45,7 +49,12 @@ function Line({
   documents,
   onEvidence,
   children,
-}: Source & { item: ExtendedItem; children: ReactNode }) {
+  actions,
+}: Pick<Source, "documents" | "onEvidence"> & {
+  item: ExtendedItem;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
   const doc = item.documentId;
   const canView = !!doc && documents.some((d) => d.id === doc);
   return (
@@ -78,6 +87,7 @@ function Line({
             />
           ))}
       </div>
+      {actions}
     </li>
   );
 }
@@ -85,16 +95,37 @@ function Line({
 export function List({
   items,
   children,
+  section,
+  fixed,
+  edit,
   ...source
 }: Source & {
   items: readonly ExtendedItem[];
   children: (item: ExtendedItem) => ReactNode;
+  /** With `edit`, every row gets confirm/edit/delete for this section. */
+  section?: SectionKey;
+  fixed?: Record<string, unknown>;
 }) {
   if (items.length === 0) return <Empty inline>Chưa có</Empty>;
   return (
     <ul className="field-list">
       {items.map((item) => (
-        <Line key={item.id} item={item} {...source}>
+        <Line
+          key={item.id}
+          item={item}
+          {...source}
+          actions={
+            edit &&
+            section && (
+              <ItemActions
+                section={section}
+                item={item}
+                edit={edit}
+                fixed={fixed}
+              />
+            )
+          }
+        >
           {children(item)}
         </Line>
       ))}

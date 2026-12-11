@@ -227,7 +227,19 @@ export const proposalsSchema = z.array(
     }),
     proposalBase.extend({
       kind: z.literal("PERSONAL_INFO"),
-      data: z.object({ patch: basicSchema, metadata: personalInfoSchema }),
+      data: z.object({
+        patch: basicSchema,
+        metadata: personalInfoSchema,
+        referencesOnRequest: z.boolean().optional(),
+      }),
+    }),
+    proposalBase.extend({
+      kind: z.literal("EXTENDED"),
+      // Items keep the raw parser shape; they are only shown, never written back.
+      data: z.object({
+        section: z.string(),
+        items: z.array(z.record(z.string(), z.unknown())),
+      }),
     }),
   ]),
 );

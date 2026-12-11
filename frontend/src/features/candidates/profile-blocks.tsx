@@ -1,4 +1,5 @@
 import { Badge } from "../../shared/ui";
+import { AddItem } from "./extended-edit";
 import { Block, join, List, text, type Source } from "./profile-parts";
 import type { ExtendedItem, Profile } from "./schema";
 
@@ -13,9 +14,10 @@ export function SkillsBlock({
 }: Source & { items: readonly ExtendedItem[] }) {
   return (
     <Block id="skills" title="Skills">
-      <List items={items} {...source}>
+      <List items={items} section="skills" {...source}>
         {(item) => <strong>{text(item, "nameRaw")}</strong>}
       </List>
+      <AddItem section="skills" edit={source.edit} />
     </Block>
   );
 }
@@ -30,7 +32,7 @@ export function ExperienceProducts({
   return (
     <div>
       <h4>Sản phẩm / domain</h4>
-      <List items={own} {...source}>
+      <List items={own} section="products" fixed={{ experienceId }} {...source}>
         {(item) => {
           const domain =
             text(item, "domainCode") === "OTHER" &&
@@ -50,6 +52,7 @@ export function ExperienceProducts({
           );
         }}
       </List>
+      <AddItem section="products" edit={source.edit} fixed={{ experienceId }} />
     </div>
   );
 }
@@ -67,7 +70,7 @@ export function EducationBlock({
   return (
     <Block id="education" title="Giáo dục">
       <h3>Trường / chuyên ngành</h3>
-      <List items={extended.educations} {...source}>
+      <List items={extended.educations} section="educations" {...source}>
         {(item) => (
           <>
             <strong>{text(item, "schoolRaw")}</strong>
@@ -89,8 +92,9 @@ export function EducationBlock({
           </>
         )}
       </List>
+      <AddItem section="educations" edit={source.edit} />
       <h3>Chứng chỉ</h3>
-      <List items={extended.certificates} {...source}>
+      <List items={extended.certificates} section="certificates" {...source}>
         {(item) =>
           join([
             text(item, "nameRaw"),
@@ -99,12 +103,14 @@ export function EducationBlock({
           ])
         }
       </List>
+      <AddItem section="certificates" edit={source.edit} />
       <h3>Ngoại ngữ</h3>
-      <List items={extended.languages} {...source}>
+      <List items={extended.languages} section="languages" {...source}>
         {(item) =>
           join([text(item, "languageRaw"), text(item, "levelRaw")], " — ")
         }
       </List>
+      <AddItem section="languages" edit={source.edit} />
     </Block>
   );
 }
@@ -115,7 +121,7 @@ export function AchievementsBlock({
 }: Source & { items: readonly ExtendedItem[] }) {
   return (
     <Block id="achievements" title="Achievements & Training">
-      <List items={items} {...source}>
+      <List items={items} section="achievements" {...source}>
         {(item) => {
           const kind = text(item, "kind");
           return (
@@ -127,6 +133,7 @@ export function AchievementsBlock({
           );
         }}
       </List>
+      <AddItem section="achievements" edit={source.edit} />
     </Block>
   );
 }
@@ -139,7 +146,7 @@ export function ReferencesBlock({
   return (
     <Block id="references" title="References">
       {onRequest && <Badge tone="info">Cung cấp khi được yêu cầu</Badge>}
-      <List items={items} {...source}>
+      <List items={items} section="references" {...source}>
         {(item) => (
           <>
             <strong>{text(item, "nameRaw")}</strong>
@@ -154,6 +161,7 @@ export function ReferencesBlock({
           </>
         )}
       </List>
+      <AddItem section="references" edit={source.edit} />
     </Block>
   );
 }
