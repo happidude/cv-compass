@@ -3,6 +3,12 @@
   display: grid;
   grid-template-columns: var(--rail-w) minmax(0, 1fr);
   min-height: 100vh;
+  /* The rail is sticky (100vh); this paints its column to the page bottom on long pages. */
+  background: linear-gradient(
+    90deg,
+    var(--c-rail) var(--rail-w),
+    transparent var(--rail-w)
+  );
 }
 
 /* ---- Rail ------------------------------------------------------------- */
@@ -290,6 +296,11 @@ a.nav-item.active::after {
 @media (max-width: 1099px) {
   .shell {
     grid-template-columns: var(--rail-w-compact) minmax(0, 1fr);
+    background: linear-gradient(
+      90deg,
+      var(--c-rail) var(--rail-w-compact),
+      transparent var(--rail-w-compact)
+    );
   }
   .rail {
     padding: var(--sp-4) var(--sp-2);
@@ -339,6 +350,7 @@ a.nav-item.active::after {
 @media (max-width: 767px) {
   .shell {
     display: block;
+    background: none;
   }
   .rail {
     position: static;
