@@ -150,9 +150,9 @@ class ProvinceSeedIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT current_database()", String.class))
                 .isEqualTo(database.databaseName());
         var flyway = Flyway.configure().dataSource(source).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
         flyway.validate();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("20");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("21");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
 

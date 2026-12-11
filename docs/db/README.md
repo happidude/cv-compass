@@ -18,7 +18,7 @@
 | [MAPPING.SETTINGS](MAPPING.SETTINGS.md) | 4 | Cấu hình ánh xạ đang hoạt động và con trỏ quét bền vững. | BASE TABLE |
 | [MAPPING.JOBS](MAPPING.JOBS.md) | 17 | Công việc ánh xạ kết quả trích xuất theo cấu hình và phiên bản bộ máy. | BASE TABLE |
 | [MAPPING.RESULTS](MAPPING.RESULTS.md) | 7 | Kết quả ánh xạ bất biến cùng phiên bản cấu trúc và chất lượng. | BASE TABLE |
-| [CANDIDATE.PROFILES](CANDIDATE.PROFILES.md) | 19 | Hồ sơ ứng viên có phiên bản và trạng thái xác nhận thông tin. | BASE TABLE |
+| [CANDIDATE.PROFILES](CANDIDATE.PROFILES.md) | 21 | Hồ sơ ứng viên có phiên bản và trạng thái xác nhận thông tin. | BASE TABLE |
 | [CANDIDATE.EXPERIENCES](CANDIDATE.EXPERIENCES.md) | 27 | Kinh nghiệm ứng viên cùng nguồn bằng chứng và trạng thái xác nhận. | BASE TABLE |
 | [CANDIDATE.PUBLICATIONS](CANDIDATE.PUBLICATIONS.md) | 8 | Sổ công bố kết quả ánh xạ vào hồ sơ ứng viên. | BASE TABLE |
 | [CANDIDATE.PROPOSALS](CANDIDATE.PROPOSALS.md) | 9 | Đề xuất cập nhật hồ sơ từ kết quả ánh xạ và quyết định xử lý. | BASE TABLE |
@@ -40,6 +40,10 @@
 | [CATALOG.PROVINCE_ALIASES](CATALOG.PROVINCE_ALIASES.md) | 4 | Tên chuẩn, tên cũ và bí danh quy đổi về tỉnh thành hiệu lực. | BASE TABLE |
 | [SEARCH.EXPERIENCE_INDEX](SEARCH.EXPERIENCE_INDEX.md) | 6 | Chỉ mục chữ và nhóm kinh nghiệm được dựng lại theo ứng viên. | BASE TABLE |
 | [SEARCH.SUGGESTIONS](SEARCH.SUGGESTIONS.md) | 9 | Gợi ý tìm kiếm tính sẵn theo chức danh, công ty, sản phẩm hoặc lĩnh vực. | BASE TABLE |
+| [CANDIDATE.REFERENCES](CANDIDATE.REFERENCES.md) | 20 | Người tham chiếu ghi trong CV của ứng viên, theo từng tài liệu nguồn. | BASE TABLE |
+| [CANDIDATE.ACHIEVEMENTS](CANDIDATE.ACHIEVEMENTS.md) | 15 | Thành tích và khóa đào tạo ghi trong CV của ứng viên, theo từng tài liệu nguồn. | BASE TABLE |
+| [CANDIDATE.SALARIES](CANDIDATE.SALARIES.md) | 18 | Mức lương hiện tại hoặc mong muốn ghi trong CV của ứng viên, theo từng tài liệu nguồn. | BASE TABLE |
+| [CANDIDATE.LINKS](CANDIDATE.LINKS.md) | 14 | Liên kết ghi trong CV của ứng viên (chữ hoặc annotation), theo từng tài liệu nguồn. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -146,6 +150,18 @@ erDiagram
 "CATALOG.PROVINCE_ALIASES" }o--|| "CATALOG.PROVINCES" : "FOREIGN KEY (#quot;PROVINCE_CODE#quot;) REFERENCES #quot;CATALOG#quot;.#quot;PROVINCES#quot;(#quot;CODE#quot;)"
 "SEARCH.EXPERIENCE_INDEX" }o--|| "CANDIDATE.CANDIDATES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;CANDIDATES#quot;(#quot;ID#quot;) ON DELETE CASCADE"
 "SEARCH.SUGGESTIONS" }o--|| "CATALOG.ENTRIES" : "FOREIGN KEY (#quot;ENTRY_ID#quot;, #quot;KIND#quot;) REFERENCES #quot;CATALOG#quot;.#quot;ENTRIES#quot;(#quot;ID#quot;, #quot;KIND#quot;) ON DELETE CASCADE"
+"CANDIDATE.REFERENCES" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.REFERENCES" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.REFERENCES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.ACHIEVEMENTS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.ACHIEVEMENTS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.ACHIEVEMENTS" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.SALARIES" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.SALARIES" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.SALARIES" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
+"CANDIDATE.LINKS" }o--o| "INGESTION.DOCUMENTS" : "FOREIGN KEY (#quot;DOCUMENT_ID#quot;) REFERENCES #quot;INGESTION#quot;.#quot;DOCUMENTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.LINKS" }o--o| "MAPPING.RESULTS" : "FOREIGN KEY (#quot;RESULT_ID#quot;) REFERENCES #quot;MAPPING#quot;.#quot;RESULTS#quot;(#quot;ID#quot;)"
+"CANDIDATE.LINKS" }o--|| "CANDIDATE.PROFILES" : "FOREIGN KEY (#quot;CANDIDATE_ID#quot;) REFERENCES #quot;CANDIDATE#quot;.#quot;PROFILES#quot;(#quot;CANDIDATE_ID#quot;)"
 
 "public.event_publication" {
   uuid id
@@ -349,6 +365,8 @@ erDiagram
   varchar_8_ CURRENT_COMPANY_KIND FK
   bigint CURRENT_TITLE_ID FK
   varchar_8_ CURRENT_TITLE_KIND FK
+  varchar_64_ HOMETOWN_PROVINCE
+  boolean REFERENCES_ON_REQUEST
 }
 "CANDIDATE.EXPERIENCES" {
   uuid ID
@@ -640,6 +658,81 @@ erDiagram
   text PARENT_NAME
   integer CANDIDATE_COUNT
   timestamp_with_time_zone UPDATED_AT
+}
+"CANDIDATE.REFERENCES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text NAME_RAW
+  text NAME_FOLDED
+  text TITLE_RAW
+  text TITLE_FOLDED
+  text COMPANY_RAW
+  text COMPANY_FOLDED
+  text RELATION_RAW
+  varchar_16_ RELATION_CODE
+  varchar_255_ EMAIL
+  varchar_50_ PHONE
+}
+"CANDIDATE.ACHIEVEMENTS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  varchar_16_ KIND
+  text NAME_RAW
+  text NAME_FOLDED
+  text ORGANIZATION_RAW
+  smallint YEAR
+}
+"CANDIDATE.SALARIES" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  varchar_16_ KIND
+  text RAW
+  numeric_18_2_ MIN_AMOUNT
+  numeric_18_2_ MAX_AMOUNT
+  character_3_ CURRENCY
+  varchar_8_ PERIOD
+  varchar_8_ TAX_BASIS
+  boolean NEGOTIABLE
+}
+"CANDIDATE.LINKS" {
+  bigint ID
+  bigint CANDIDATE_ID FK
+  jsonb EVIDENCE
+  varchar_16_ STATE
+  varchar_8_ ORIGIN
+  bigint DOCUMENT_ID FK
+  bigint RESULT_ID FK
+  boolean DELETED
+  timestamp_with_time_zone CREATED_AT
+  timestamp_with_time_zone UPDATED_AT
+  text URL_RAW
+  text URL_NORMALIZED
+  varchar_16_ KIND
+  varchar_12_ SOURCE
 }
 ```
 

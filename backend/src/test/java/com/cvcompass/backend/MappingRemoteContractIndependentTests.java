@@ -101,7 +101,7 @@ class MappingRemoteContractIndependentTests {
     @BeforeEach
     void reset() {
         jdbc.execute(
-                "TRUNCATE \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\",\"CANDIDATE\".\"SKILLS\",\"CANDIDATE\".\"EDUCATIONS\",\"CANDIDATE\".\"LANGUAGES\",\"CANDIDATE\".\"CERTIFICATES\",\"CANDIDATE\".\"PROPOSALS\",\"CANDIDATE\".\"PUBLICATIONS\",\"CANDIDATE\".\"EXPERIENCES\",\"MAPPING\".\"RESULTS\",\"MAPPING\".\"ATTEMPTS\",\"MAPPING\".\"JOBS\"");
+                "TRUNCATE \"CANDIDATE\".\"REFERENCES\",\"CANDIDATE\".\"ACHIEVEMENTS\",\"CANDIDATE\".\"SALARIES\",\"CANDIDATE\".\"LINKS\",\"CANDIDATE\".\"EXPERIENCE_PRODUCTS\",\"CANDIDATE\".\"SKILLS\",\"CANDIDATE\".\"EDUCATIONS\",\"CANDIDATE\".\"LANGUAGES\",\"CANDIDATE\".\"CERTIFICATES\",\"CANDIDATE\".\"PROPOSALS\",\"CANDIDATE\".\"PUBLICATIONS\",\"CANDIDATE\".\"EXPERIENCES\",\"MAPPING\".\"RESULTS\",\"MAPPING\".\"ATTEMPTS\",\"MAPPING\".\"JOBS\"");
         var first = new MappingRemoteProperties.Worker();
         first.setCredentialSha256(Set.of(MappingWorkerAuthenticationFilter.hash(WORKER_TOKEN)));
         var second = new MappingRemoteProperties.Worker();
