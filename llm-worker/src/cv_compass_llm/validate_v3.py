@@ -76,8 +76,83 @@ def _education_date(item: dict, key: str, block, dates: str, issues: list[Issue]
     return None, None
 
 
+# Generic phrases (compared after folding) that are never a product name.
+GENERIC_PRODUCTS = frozenset(
+    (
+        'central products',
+        'local products',
+        'local product',
+        'new products',
+        'new product',
+        'main products',
+        'main product',
+        'products',
+        'product',
+        'san pham moi',
+        'san pham chinh',
+        'san pham',
+        'cac san pham',
+    )
+)
+
+
+def _fold_name(text: str) -> str:
+    decomposed = unicodedata.normalize('NFD', text.replace('đ', 'd').replace('Đ', 'D'))
+    plain = ''.join(char for char in decomposed if not unicodedata.combining(char))
+    return ' '.join(plain.lower().split())
+
+
+def _canon(text: str) -> str:
+    """NFC, unified dashes, collapsed whitespace and casefold, to match how locate() matches."""
+    text = unicodedata.normalize('NFC', text)
+    text = re.sub(r'[\u2010-\u2015\u2212]', '-', text)
+    return ' '.join(text.split()).casefold()
+
+
+def _anchors(experiences: tuple, block) -> tuple[list[tuple[tuple[int, int], int]], tuple]:
+    """Start of each position's block, taken only from its own title heading.
+
+    Any doubt (missing or repeated title, non-monotonic order) disables relinking for the whole CV, so
+    claimed positions are kept rather than guessed. Also returns the farthest point covered by
+    the last anchored position's own evidence: the last block has no next heading, so quotes
+    beyond that point (other sections) are not assumed to belong to it.
+    """
+    texts = [_canon(span.text) for span in block.spans]
+    anchors = []
+    for position, experience in enumerate(experiences):
+        found = experience.evidence.get('title') or None
+        if found is None:
+            # An unanchored position hides its block's start; its quotes would be misowned.
+            return [], ()
+        needle = _canon(found.text)
+        if not needle or sum(text.count(needle) for text in texts) != 1:
+            return [], ()
+        anchors.append(((found.page, found.start), position))
+    if any(left[0] >= right[0] for left, right in zip(anchors, anchors[1:])):
+        return [], ()
+    limit = ()
+    if anchors:
+        last = experiences[anchors[-1][1]].evidence
+        limit = max((item.page, item.end) for item in last.values())
+    return anchors, limit
+
+
+def _owner(anchors: list, limit: tuple, evidence) -> int | None:
+    """Position whose block (up to the next anchor, or its own evidence if last) holds evidence."""
+    where = (evidence.page, evidence.start)
+    owner = None
+    for start, position in anchors:
+        if start <= where:
+            owner = position
+    if owner is not None and owner == anchors[-1][1] and where > limit:
+        return None
+    return owner
+
+
 def _products(raw: list, parents: tuple, source_indices: dict, block, issues: list[Issue]) -> tuple:
     products = []
+    anchors, limit = _anchors(parents, block)
+    starts = dict((position, start) for start, position in anchors)
     for index, item in enumerate(raw):
         items = _limited(item['products'], 30, 'products', issues)
         if not items:
@@ -85,14 +160,34 @@ def _products(raw: list, parents: tuple, source_indices: dict, block, issues: li
         if index not in source_indices:
             issues.append(Issue('PRODUCT_UNLINKED', 'products'))
             continue
-        position = source_indices[index]
-        parent = parents[position]
+        claimed = source_indices[index]
         for product in items:
             if not product['name'].strip():
                 continue
             name, source = _value(product, 'name', block, 'products.name', issues)
             if source is None:
                 continue
+            if _fold_name(name) in GENERIC_PRODUCTS:
+                issues.append(Issue('PRODUCT_GENERIC', 'products'))
+                continue
+            position = claimed
+            owner = _owner(anchors, limit, source)
+            own = starts.get(claimed)
+            later = [start for start, _ in anchors if own is not None and start > own]
+            if owner is None and later and (source.page, source.start) >= later[0]:
+                # Certainly outside the claimed block but no safe owner: drop, do not guess.
+                issues.append(Issue('PRODUCT_UNLINKED', 'products'))
+                continue
+            if (
+                owner is not None
+                and own is not None
+                and own <= (source.page, source.start)
+                and starts[owner] != own
+            ):
+                # The quote lies past the claimed block's start but inside another position's
+                # block. Quotes before the claimed heading stay ambiguous and keep the claim.
+                position = owner
+            parent = parents[position]
             client, client_source = _value(product, 'client', block, 'products.client', issues)
             evidence = {'name': source}
             if client_source is not None:

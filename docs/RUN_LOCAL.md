@@ -309,3 +309,5 @@ OUT
 
 Thử 1 việc: upload 1 PDF tổng hợp trên UI rồi `"$PY" worker/run_pull_worker.py --config ~/cv-ocr-private/pull.toml --once`.
 Tham số timeout/giới hạn khác của `pull.toml` để mặc định (xem `worker/src/cv_compass_worker/pull_config.py`).
+
+Chạy OCR worker, llm-worker (pull) và normalize trên WSL: xem [RUN_OCR_LLM_NORMALIZE.md](RUN_OCR_LLM_NORMALIZE.md).
