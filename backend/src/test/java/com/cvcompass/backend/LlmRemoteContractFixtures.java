@@ -62,6 +62,10 @@ final class LlmRemoteContractFixtures {
                                 .contains(key)) out.put(key, 1);
                 else if (value.isString() && List.of("at", "importedAt").contains(key))
                     out.put(key, AT);
+                else if (value.isString()
+                        && List.of("before", "after").contains(key)
+                        && value.asString().matches("(?s)^[\\[{].*[\\]}]$"))
+                    out.put(key, normalize(JSON.readTree(value.asString())).toString());
                 else if (key.equals("inputSha256") && value.isString())
                     out.put(key, "a".repeat(64));
                 else if (key.equals("profileRevision") && value.isString())
@@ -85,6 +89,20 @@ final class LlmRemoteContractFixtures {
                                         value.path("kind").asString("")
                                                 + value.path("data").path("localId").asString("")
                                                 + value.path("reason").asString("")));
+            // History changes inherit the random database row order of experiences.
+            if (!values.isEmpty()
+                    && values.stream()
+                            .allMatch(value -> value.has("section") && value.has("field")))
+                values.sort(
+                        Comparator.comparing(
+                                value ->
+                                        value.path("section").asString("")
+                                                + "\u0000"
+                                                + value.path("field").asString("")
+                                                + "\u0000"
+                                                + value.path("after").asString("")
+                                                + "\u0000"
+                                                + value.path("before").asString("")));
             var out = JSON.createArrayNode();
             values.forEach(out::add);
             return out;

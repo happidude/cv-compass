@@ -130,4 +130,43 @@ class HistoryDiffTests {
                         node("{\"basic\":{\"summary\":\"" + longValue + "\"}}"));
         assertThat(change.getFirst().after()).hasSize(HistoryDiff.MAX_VALUE + 1);
     }
+
+    @Test
+    void changeOrderIgnoresJsonKeyOrderAndFollowsAfterItemOrder() {
+        var before =
+                node(
+                        "{\"basic\":{\"dateOfBirth\":\"1\",\"fullName\":\"A\"},"
+                                + "\"experiences\":[{\"id\":1,\"data\":{\"title\":\"x\",\"company\":\"y\"}},"
+                                + "{\"id\":2,\"data\":{\"title\":\"x\"}}]}");
+        var after =
+                node(
+                        "{\"basic\":{\"fullName\":\"B\",\"dateOfBirth\":\"2\"},"
+                                + "\"experiences\":[{\"id\":2,\"data\":{\"title\":\"z\"}},"
+                                + "{\"id\":1,\"data\":{\"title\":\"w\",\"company\":\"v\"}}]}");
+        var swappedAfter =
+                node(
+                        "{\"experiences\":[{\"id\":2,\"data\":{\"title\":\"z\"}},"
+                                + "{\"id\":1,\"data\":{\"company\":\"v\",\"title\":\"w\"}}],"
+                                + "\"basic\":{\"dateOfBirth\":\"2\",\"fullName\":\"B\"}}");
+        var changes = HistoryDiff.changes(before, after);
+        assertThat(HistoryDiff.changes(before, swappedAfter)).isEqualTo(changes);
+        assertThat(changes)
+                .extracting(c -> c.section() + "." + c.field() + "=" + c.after())
+                .containsExactly(
+                        "basic.fullName=B",
+                        "basic.dateOfBirth=2",
+                        "experiences.title=z",
+                        "experiences.company=v",
+                        "experiences.title=w");
+    }
+
+    @Test
+    void objectValuesRenderTheSameTextRegardlessOfKeyOrder() {
+        var empty = node("{\"basic\":{}}");
+        var one = node("{\"basic\":{\"x\":{\"b\":1,\"a\":[{\"d\":2,\"c\":3}]}}}");
+        var two = node("{\"basic\":{\"x\":{\"a\":[{\"c\":3,\"d\":2}],\"b\":1}}}");
+        assertThat(HistoryDiff.changes(empty, one).getFirst().after())
+                .isEqualTo(HistoryDiff.changes(empty, two).getFirst().after())
+                .isEqualTo("{\"a\":[{\"c\":3,\"d\":2}],\"b\":1}");
+    }
 }
