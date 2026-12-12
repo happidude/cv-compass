@@ -14,6 +14,7 @@ import {
   PageHeader,
   RouteLine,
 } from "../../shared/ui";
+import { ActionMenu } from "./action-menu";
 import { editErrorMessage, makeExtendedEdit } from "./extended-edit";
 import { ExperienceForm } from "./experience-form";
 import { ExperienceSummaryNotice } from "./experience-summary";
@@ -75,6 +76,17 @@ const itemKeyOf = (data: Record<string, unknown>) =>
 const actionKey = (path: string, data: Record<string, unknown>) =>
   `${path}|${itemKeyOf(data)}|${String(data.operation ?? data.decision ?? "")}`;
 
+/** Serial write queue plus synchronous in-flight keys (kept off render state). */
+class WriteQueue {
+  readonly inFlight = new Set<string>();
+  private tail: Promise<unknown> = Promise.resolve();
+  enqueue(task: () => Promise<void>): Promise<void> {
+    const result = this.tail.then(task, task);
+    this.tail = result.catch(() => {});
+    return result;
+  }
+}
+
 function CandidateContent({ id }: { id: string }) {
   const location = useLocation();
   const searchEvidence: SearchV2Row["matches"][number]["evidence"] | undefined =
@@ -98,7 +110,7 @@ function CandidateContent({ id }: { id: string }) {
   ) => [...keys].some((key) => key.startsWith(`${path}|${id ?? ""}|`));
   const isBusy = (path: string, id?: string | number | null) =>
     hasLock(locked, path, id);
-  const [sourcePct, setSourcePct] = useSourceRatio();
+  const [sourcePct, setSourcePct, commitSourcePct] = useSourceRatio();
   const query = useProfile(id);
   const proposals = useProposals(id);
   const history = useHistory(id, historyBefore);
@@ -124,38 +136,59 @@ function CandidateContent({ id }: { id: string }) {
     target.focus();
     target?.scrollIntoView?.({ block: "center" });
   }, [requestedExperience]);
-  async function act(
+  // Writes run one at a time; each reads the newest version from the cache so a
+  // second request never carries the stale version of the first one.
+  const [writes] = useState(() => new WriteQueue());
+  const closeForm = (path: string, data: Record<string, unknown>) => {
+    if (path === "/basic") setBasicEdit(false);
+    else if (path === "/experiences") {
+      const target = data.experienceId ?? "new";
+      setEditing((open) => (open === target ? undefined : open));
+    } else if (path.startsWith("/proposals/")) {
+      const target = path.slice("/proposals/".length);
+      setProposalEditing((open) => (open === target ? undefined : open));
+    }
+  };
+  function act(
     path: string,
     method: string,
     data: Record<string, unknown>,
-  ) {
-    if (!query.data) return;
+  ): Promise<void> {
+    if (!query.data) return Promise.resolve();
     const key = actionKey(path, data);
-    if (hasLock(locked, path, itemKeyOf(data))) return;
+    const prefix = `${path}|${itemKeyOf(data)}|`;
+    if ([...writes.inFlight].some((k) => k.startsWith(prefix)))
+      return Promise.resolve();
+    writes.inFlight.add(key);
     setError(undefined);
     setLocked((keys) => [...keys, key]);
-    try {
-      const result = await change(
-        "/candidates/" + id + path,
-        method,
-        { ...data, version: query.data.version },
-        profileSchema,
-      );
-      client.setQueryData(["candidate", id], result);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["proposals", id] }),
-        client.invalidateQueries({ queryKey: ["history", id] }),
-        client.invalidateQueries({ queryKey: ["candidates"] }),
-      ]);
-      setBasicEdit(false);
-      setEditing(undefined);
-      setProposalEditing(undefined);
-    } catch (error) {
-      setError(error);
-      throw error;
-    } finally {
-      setLocked((keys) => keys.filter((k) => k !== key));
-    }
+    const task = async () => {
+      try {
+        const version =
+          client.getQueryData<{ version: number }>(["candidate", id])
+            ?.version ?? query.data.version;
+        const result = await change(
+          "/candidates/" + id + path,
+          method,
+          { ...data, version },
+          profileSchema,
+        );
+        client.setQueryData(["candidate", id], result);
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ["proposals", id] }),
+          client.invalidateQueries({ queryKey: ["history", id] }),
+          client.invalidateQueries({ queryKey: ["candidates"] }),
+        ]);
+        closeForm(path, data);
+      } catch (error) {
+        setError(error);
+        throw error;
+      } finally {
+        writes.inFlight.delete(key);
+        setLocked((keys) => keys.filter((k) => k !== key));
+      }
+    };
+    return writes.enqueue(task);
   }
   const run = (path: string, method: string, data: Record<string, unknown>) => {
     void act(path, method, data).catch(() => {});
@@ -265,8 +298,11 @@ function CandidateContent({ id }: { id: string }) {
               <div>
                 <h2 id="basic-title">Thông tin cơ bản</h2>
                 <div className="state-line">
-                  <ReviewState state={p.basicState} origin={p.basicOrigin} />
-                  {p.basicAutoApproved === true && <AutoApproved />}
+                  {p.basicAutoApproved === true ? (
+                    <AutoApproved />
+                  ) : (
+                    <ReviewState state={p.basicState} origin={p.basicOrigin} />
+                  )}
                 </div>
               </div>
               <div className="item-actions">
@@ -351,8 +387,11 @@ function CandidateContent({ id }: { id: string }) {
                   tabIndex={-1}
                 >
                   <div className="xp-card__state state-line">
-                    <ReviewState state={exp.state} origin={exp.origin} />
-                    {exp.autoApproved === true && <AutoApproved />}
+                    {exp.autoApproved === true ? (
+                      <AutoApproved />
+                    ) : (
+                      <ReviewState state={exp.state} origin={exp.origin} />
+                    )}
                   </div>
                   <ExperienceValues
                     data={exp.data}
@@ -380,33 +419,33 @@ function CandidateContent({ id }: { id: string }) {
                         Xác nhận kinh nghiệm
                       </Button>
                     )}
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setEditing(exp.id)}
-                    >
-                      <Pencil size={14} aria-hidden="true" />
-                      Sửa kinh nghiệm
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={isBusy("/experiences", exp.id)}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "Xóa kinh nghiệm? Lịch sử và dấu xóa vẫn được giữ.",
-                          )
-                        )
-                          run("/experiences", "POST", {
-                            experienceId: exp.id,
-                            operation: "DELETE",
-                          });
-                      }}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                      Xóa kinh nghiệm
-                    </Button>
+                    <ActionMenu
+                      label="Thao tác kinh nghiệm"
+                      items={[
+                        {
+                          label: "Sửa kinh nghiệm",
+                          icon: <Pencil size={14} aria-hidden="true" />,
+                          onSelect: () => setEditing(exp.id),
+                        },
+                        {
+                          label: "Xóa kinh nghiệm",
+                          icon: <Trash2 size={14} aria-hidden="true" />,
+                          danger: true,
+                          disabled: isBusy("/experiences", exp.id),
+                          onSelect: () => {
+                            if (
+                              window.confirm(
+                                "Xóa kinh nghiệm? Lịch sử và dấu xóa vẫn được giữ.",
+                              )
+                            )
+                              run("/experiences", "POST", {
+                                experienceId: exp.id,
+                                operation: "DELETE",
+                              });
+                          },
+                        },
+                      ]}
+                    />
                   </div>
                   {editing === exp.id && (
                     <ExperienceForm
@@ -456,7 +495,11 @@ function CandidateContent({ id }: { id: string }) {
             onBefore={setHistoryBefore}
           />
         </div>
-        <SplitHandle pct={sourcePct} onChange={setSourcePct} />
+        <SplitHandle
+          pct={sourcePct}
+          onChange={setSourcePct}
+          onCommit={commitSourcePct}
+        />
         <SourcePane
           documents={p.documents}
           selectedId={selected?.id}

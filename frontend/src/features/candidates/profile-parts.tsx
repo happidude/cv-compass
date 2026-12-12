@@ -61,9 +61,15 @@ function Line({
     <li className="field-row__body">
       <div>{children}</div>
       <div className="field-row__meta">
-        <Badge tone={stateTone(item.state)}>
-          {stateLabel(item.state)} · Nguồn {originLabel(item.origin)}
-        </Badge>
+        {item.autoApproved === true ? (
+          <Badge tone="good" title="Mục nhập từ hệ thống được tự động duyệt">
+            Tự động duyệt
+          </Badge>
+        ) : (
+          <Badge tone={stateTone(item.state)}>
+            {stateLabel(item.state)} · Nguồn {originLabel(item.origin)}
+          </Badge>
+        )}
         {canView &&
           spans(item).map((span, index) => (
             <EvidenceButton

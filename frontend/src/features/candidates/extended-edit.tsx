@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
-import { Badge, Button } from "../../shared/ui";
+import { Button } from "../../shared/ui";
 export { editErrorMessage } from "./edit-error";
+import { ActionMenu } from "./action-menu";
 import { ExtendedForm } from "./extended-form";
 import { sectionMeta, type SectionKey } from "./extended-specs";
 import type { ExtendedItem } from "./schema";
@@ -73,11 +74,6 @@ export function ItemActions({
   return (
     <>
       <div className="item-actions">
-        {item.autoApproved === true && (
-          <Badge tone="good" title="Mục nhập từ hệ thống được tự động duyệt">
-            Tự động duyệt
-          </Badge>
-        )}
         {item.state === "UNVERIFIED" && item.autoApproved !== true && (
           <Button
             size="sm"
@@ -89,29 +85,31 @@ export function ItemActions({
             Xác nhận
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={edit.busy(section, item.id)}
-          aria-label={`Sửa ${noun}`}
-          onClick={() => setOpen(true)}
-        >
-          <Pencil size={14} aria-hidden="true" />
-          Sửa
-        </Button>
-        <Button
-          size="sm"
-          variant="danger"
-          disabled={edit.busy(section, item.id)}
-          aria-label={`Xóa ${noun}`}
-          onClick={() => {
-            if (window.confirm(`Xóa ${noun}? Lịch sử và dấu xóa vẫn được giữ.`))
-              edit.remove(section, item.id);
-          }}
-        >
-          <Trash2 size={14} aria-hidden="true" />
-          Xóa
-        </Button>
+        <ActionMenu
+          label={`Thao tác ${noun}`}
+          items={[
+            {
+              label: `Sửa ${noun}`,
+              icon: <Pencil size={14} aria-hidden="true" />,
+              disabled: edit.busy(section, item.id),
+              onSelect: () => setOpen(true),
+            },
+            {
+              label: `Xóa ${noun}`,
+              icon: <Trash2 size={14} aria-hidden="true" />,
+              danger: true,
+              disabled: edit.busy(section, item.id),
+              onSelect: () => {
+                if (
+                  window.confirm(
+                    `Xóa ${noun}? Lịch sử và dấu xóa vẫn được giữ.`,
+                  )
+                )
+                  edit.remove(section, item.id);
+              },
+            },
+          ]}
+        />
       </div>
       {open && (
         <ExtendedForm

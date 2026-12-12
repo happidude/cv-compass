@@ -46,7 +46,10 @@ it("displays a persisted null description as empty and submits a string from the
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  const edit = await screen.findByRole("button", { name: "Sửa kinh nghiệm" });
+  const menu = await screen.findByRole("button", {
+    name: "Thao tác kinh nghiệm",
+  });
+  const edit = menu;
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   const experience = edit.closest("article")!;
   expect(within(experience).queryByText(/^null$/)).not.toBeInTheDocument();
@@ -57,6 +60,7 @@ it("displays a persisted null description as empty and submits a string from the
   ).not.toBeVisible();
   const user = userEvent.setup();
   await user.click(edit);
+  await user.click(screen.getByRole("menuitem", { name: "Sửa kinh nghiệm" }));
   expect(screen.getByLabelText("Mô tả")).toHaveValue("");
   await user.click(screen.getByRole("button", { name: "Lưu kinh nghiệm" }));
   await waitFor(() => expect(writes).toHaveLength(1));

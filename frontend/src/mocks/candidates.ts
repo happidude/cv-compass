@@ -94,7 +94,7 @@ const extended = {
   ],
   skills: [
     item(2, { nameRaw: "Java" }, { name: span(1, "Java") }),
-    item(3, { nameRaw: "PostgreSQL" }),
+    item(3, { nameRaw: "PostgreSQL", autoApproved: true }),
   ],
   educations: [
     item(4, {
@@ -200,6 +200,7 @@ let profile = {
       id: experienceId,
       state: "UNVERIFIED",
       origin: "MAPPING",
+      autoApproved: true,
       documentId: 7,
       resultId: 10,
       data: experience,

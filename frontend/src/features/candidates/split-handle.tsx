@@ -6,7 +6,7 @@ const MIN = 30;
 const MAX = 65;
 const clamp = (n: number) => Math.min(MAX, Math.max(MIN, Math.round(n)));
 const initial = () => {
-  const fallback = window.innerWidth >= 1440 ? 45 : 40;
+  const fallback = window.innerWidth >= 1440 ? 46 : 40;
   try {
     const stored = Number(window.localStorage.getItem(KEY));
     return Number.isFinite(stored) && stored > 0 ? clamp(stored) : fallback;
@@ -19,25 +19,31 @@ const initial = () => {
 /** Width share (percent) of the source column, remembered across visits. */
 export function useSourceRatio() {
   const [pct, setPct] = useState(initial);
+  const latest = useRef(pct);
   const set = useCallback((next: number) => {
-    const value = clamp(next);
-    setPct(value);
+    latest.current = clamp(next);
+    setPct(latest.current);
+  }, []);
+  // Persist once a drag or key press is finished, not on every pointer move.
+  const commit = useCallback(() => {
     try {
-      window.localStorage.setItem(KEY, String(value));
+      window.localStorage.setItem(KEY, String(latest.current));
     } catch {
       // Not persisting is acceptable; the ratio still applies for this visit.
     }
   }, []);
-  return [pct, set] as const;
+  return [pct, set, commit] as const;
 }
 
 /** Draggable and keyboard-operable divider between profile and source column. */
 export function SplitHandle({
   pct,
   onChange,
+  onCommit,
 }: {
   pct: number;
   onChange: (pct: number) => void;
+  onCommit?: () => void;
 }) {
   const dragging = useRef(false);
   const [active, setActive] = useState(false);
@@ -46,10 +52,15 @@ export function SplitHandle({
     const stop = () => {
       dragging.current = false;
       setActive(false);
+      onCommit?.();
     };
     window.addEventListener("pointerup", stop);
-    return () => window.removeEventListener("pointerup", stop);
-  }, [active]);
+    window.addEventListener("pointercancel", stop);
+    return () => {
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+    };
+  }, [active, onCommit]);
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
     const box = event.currentTarget.parentElement?.getBoundingClientRect();
@@ -60,8 +71,11 @@ export function SplitHandle({
     const step = event.shiftKey ? 10 : 2;
     if (event.key === "ArrowLeft") onChange(pct + step);
     else if (event.key === "ArrowRight") onChange(pct - step);
+    else if (event.key === "Home") onChange(MIN);
+    else if (event.key === "End") onChange(MAX);
     else return;
     event.preventDefault();
+    onCommit?.();
   };
   return (
     <div
@@ -71,6 +85,7 @@ export function SplitHandle({
       aria-valuemin={MIN}
       aria-valuemax={MAX}
       aria-valuenow={pct}
+      aria-valuetext={`PDF ${pct}%`}
       tabIndex={0}
       className={"split-handle" + (active ? " split-handle--active" : "")}
       onPointerDown={(event) => {
@@ -79,6 +94,14 @@ export function SplitHandle({
         event.currentTarget.setPointerCapture?.(event.pointerId);
       }}
       onPointerMove={move}
+      onPointerCancel={() => {
+        dragging.current = false;
+        setActive(false);
+      }}
+      onLostPointerCapture={() => {
+        dragging.current = false;
+        setActive(false);
+      }}
       onKeyDown={key}
     />
   );

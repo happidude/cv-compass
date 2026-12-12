@@ -47,6 +47,7 @@ export function ProvinceSelect({
   const panelRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const labelId = `${id}-label`;
   const close = () => {
     setOpen(false);
     toggleRef.current?.focus();
@@ -82,8 +83,16 @@ export function ProvinceSelect({
     stops[Math.max(0, Math.min(stops.length - 1, next))]?.focus();
   }
   return (
-    <fieldset className="search-v2__provinces" ref={rootRef}>
-      <legend>Tỉnh/TP</legend>
+    <fieldset
+      className="search-v2__provinces"
+      ref={rootRef}
+      onBlur={(event) => {
+        // Focus left the whole control (keyboard or programmatic): close.
+        const next = event.relatedTarget as Node | null;
+        if (open && next && !rootRef.current?.contains(next)) setOpen(false);
+      }}
+    >
+      <legend id={labelId}>Tỉnh/TP</legend>
       <Button
         type="button"
         variant="secondary"
@@ -101,6 +110,8 @@ export function ProvinceSelect({
       <div
         id={`${id}-panel`}
         ref={panelRef}
+        role="dialog"
+        aria-labelledby={labelId}
         className="province-popover"
         hidden={!open}
         onKeyDown={moveFocus}

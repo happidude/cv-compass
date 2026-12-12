@@ -51,7 +51,8 @@ function Value({ value }: { value: unknown }) {
 }
 
 function Changes({ changes }: { changes: Change[] }) {
-  if (changes.length === 0) return null;
+  if (changes.length === 0)
+    return <p className="muted">Không có chi tiết theo trường</p>;
   return (
     <div className="timeline__table-wrap">
       <table className="timeline__table">
