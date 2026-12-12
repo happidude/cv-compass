@@ -85,6 +85,20 @@ final class LlmRemoteContractFixtures {
                                         value.path("kind").asString("")
                                                 + value.path("data").path("localId").asString("")
                                                 + value.path("reason").asString("")));
+            // History changes inherit the database row order of experiences, which is random.
+            if (!values.isEmpty()
+                    && values.stream()
+                            .allMatch(value -> value.has("section") && value.has("field")))
+                values.sort(
+                        Comparator.comparing(
+                                value ->
+                                        value.path("section").asString("")
+                                                + "\u0000"
+                                                + value.path("field").asString("")
+                                                + "\u0000"
+                                                + value.path("after").asString("")
+                                                + "\u0000"
+                                                + value.path("before").asString("")));
             var out = JSON.createArrayNode();
             values.forEach(out::add);
             return out;

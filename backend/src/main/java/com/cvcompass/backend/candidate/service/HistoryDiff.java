@@ -58,51 +58,68 @@ public final class HistoryDiff {
                     Map.entry("ACHIEVEMENT", "thành tích"),
                     Map.entry("SALARY", "mức lương"),
                     Map.entry("LINK", "liên kết"));
+
+    /** Insertion order is the display order of fields inside an item. */
     private static final Map<String, String> FIELD_LABELS =
-            Map.ofEntries(
-                    Map.entry("state", "Trạng thái"),
-                    Map.entry("fullName", "Họ tên"),
-                    Map.entry("email", "Email"),
-                    Map.entry("phone", "Điện thoại"),
-                    Map.entry("location", "Nơi ở"),
-                    Map.entry("summary", "Giới thiệu"),
-                    Map.entry("hometown", "Quê quán"),
-                    Map.entry("hometownProvince", "Tỉnh quê quán"),
-                    Map.entry("locationProvince", "Tỉnh nơi ở"),
-                    Map.entry("companyRaw", "Công ty"),
-                    Map.entry("company", "Công ty"),
-                    Map.entry("titleRaw", "Chức danh"),
-                    Map.entry("title", "Chức danh"),
-                    Map.entry("startDate", "Bắt đầu"),
-                    Map.entry("endDate", "Kết thúc"),
-                    Map.entry("descriptionRaw", "Mô tả"),
-                    Map.entry("nameRaw", "Tên"),
-                    Map.entry("clientRaw", "Khách hàng"),
-                    Map.entry("domainCode", "Lĩnh vực"),
-                    Map.entry("schoolRaw", "Trường"),
-                    Map.entry("degreeRaw", "Bằng cấp"),
-                    Map.entry("degreeLevel", "Trình độ"),
-                    Map.entry("majorRaw", "Chuyên ngành"),
-                    Map.entry("languageRaw", "Ngoại ngữ"),
-                    Map.entry("levelRaw", "Mức độ"),
-                    Map.entry("issuerRaw", "Nơi cấp"),
-                    Map.entry("year", "Năm"),
-                    Map.entry("relationRaw", "Quan hệ"),
-                    Map.entry("kind", "Loại"),
-                    Map.entry("organizationRaw", "Tổ chức"),
-                    Map.entry("raw", "Nguyên văn"),
-                    Map.entry("minAmount", "Mức thấp nhất"),
-                    Map.entry("maxAmount", "Mức cao nhất"),
-                    Map.entry("currency", "Tiền tệ"),
-                    Map.entry("period", "Kỳ lương"),
-                    Map.entry("taxBasis", "Gross/Net"),
-                    Map.entry("negotiable", "Thương lượng"),
-                    Map.entry("urlRaw", "Đường dẫn"),
-                    Map.entry("urlNormalized", "Đường dẫn chuẩn hóa"),
-                    Map.entry("experienceId", "Kinh nghiệm liên quan"),
-                    Map.entry("referencesOnRequest", "Cung cấp người tham chiếu khi được yêu cầu"));
+            labels(
+                    "state", "Trạng thái",
+                    "fullName", "Họ tên",
+                    "email", "Email",
+                    "phone", "Điện thoại",
+                    "location", "Nơi ở",
+                    "summary", "Giới thiệu",
+                    "hometown", "Quê quán",
+                    "hometownProvince", "Tỉnh quê quán",
+                    "locationProvince", "Tỉnh nơi ở",
+                    "companyRaw", "Công ty",
+                    "company", "Công ty",
+                    "titleRaw", "Chức danh",
+                    "title", "Chức danh",
+                    "startDate", "Bắt đầu",
+                    "endDate", "Kết thúc",
+                    "descriptionRaw", "Mô tả",
+                    "nameRaw", "Tên",
+                    "clientRaw", "Khách hàng",
+                    "domainCode", "Lĩnh vực",
+                    "schoolRaw", "Trường",
+                    "degreeRaw", "Bằng cấp",
+                    "degreeLevel", "Trình độ",
+                    "majorRaw", "Chuyên ngành",
+                    "languageRaw", "Ngoại ngữ",
+                    "levelRaw", "Mức độ",
+                    "issuerRaw", "Nơi cấp",
+                    "year", "Năm",
+                    "relationRaw", "Quan hệ",
+                    "kind", "Loại",
+                    "organizationRaw", "Tổ chức",
+                    "raw", "Nguyên văn",
+                    "minAmount", "Mức thấp nhất",
+                    "maxAmount", "Mức cao nhất",
+                    "currency", "Tiền tệ",
+                    "period", "Kỳ lương",
+                    "taxBasis", "Gross/Net",
+                    "negotiable", "Thương lượng",
+                    "urlRaw", "Đường dẫn",
+                    "urlNormalized", "Đường dẫn chuẩn hóa",
+                    "experienceId", "Kinh nghiệm liên quan",
+                    "referencesOnRequest", "Cung cấp người tham chiếu khi được yêu cầu");
 
     private HistoryDiff() {}
+
+    private static Map<String, String> labels(String... keyAndLabel) {
+        var map = new LinkedHashMap<String, String>();
+        for (int i = 0; i < keyAndLabel.length; i += 2) map.put(keyAndLabel[i], keyAndLabel[i + 1]);
+        return java.util.Collections.unmodifiableMap(map);
+    }
+
+    private static int fieldRank(String name) {
+        int rank = 0;
+        for (var key : FIELD_LABELS.keySet()) {
+            if (key.equals(name)) return rank;
+            rank++;
+        }
+        return rank;
+    }
 
     /** Vietnamese label from the action code and, for per-section actions, the section noun. */
     public static String actionLabel(String action) {
@@ -165,8 +182,9 @@ public final class HistoryDiff {
             List<FieldChange> out, String section, JsonNode before, JsonNode after) {
         var oldItems = byId(before);
         var newItems = byId(after);
-        var ids = new LinkedHashSet<String>(oldItems.keySet());
-        ids.addAll(newItems.keySet());
+        // Items follow the order of the after array, then items that only exist before.
+        var ids = new LinkedHashSet<String>(newItems.keySet());
+        ids.addAll(oldItems.keySet());
         var found = new ArrayList<FieldChange>();
         for (var id : ids)
             compare(found, section, flatten(oldItems.get(id)), flatten(newItems.get(id)));
@@ -208,7 +226,11 @@ public final class HistoryDiff {
         var names = new LinkedHashSet<String>();
         if (before != null && before.isObject()) before.propertyNames().forEach(names::add);
         if (after != null && after.isObject()) after.propertyNames().forEach(names::add);
-        for (var name : names) {
+        var ordered = new ArrayList<String>(names);
+        ordered.sort(
+                java.util.Comparator.comparingInt(HistoryDiff::fieldRank)
+                        .thenComparing(java.util.Comparator.naturalOrder()));
+        for (var name : ordered) {
             if (SKIP.contains(name) && !"state".equals(name)) continue;
             var b = before == null ? missing() : before.path(name);
             var a = after == null ? missing() : after.path(name);
