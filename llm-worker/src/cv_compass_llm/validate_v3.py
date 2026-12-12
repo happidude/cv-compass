@@ -112,7 +112,7 @@ def _canon(text: str) -> str:
 def _anchors(experiences: tuple, block) -> tuple[list[tuple[tuple[int, int], int]], tuple]:
     """Start of each position's block, taken only from its own title heading.
 
-    Any doubt (repeated title, non-monotonic order) disables relinking for the whole CV, so
+    Any doubt (missing or repeated title, non-monotonic order) disables relinking for the whole CV, so
     claimed positions are kept rather than guessed. Also returns the farthest point covered by
     the last anchored position's own evidence: the last block has no next heading, so quotes
     beyond that point (other sections) are not assumed to belong to it.
@@ -122,7 +122,8 @@ def _anchors(experiences: tuple, block) -> tuple[list[tuple[tuple[int, int], int
     for position, experience in enumerate(experiences):
         found = experience.evidence.get('title') or None
         if found is None:
-            continue
+            # An unanchored position hides its block's start; its quotes would be misowned.
+            return [], ()
         needle = _canon(found.text)
         if not needle or sum(text.count(needle) for text in texts) != 1:
             return [], ()
@@ -184,8 +185,7 @@ def _products(raw: list, parents: tuple, source_indices: dict, block, issues: li
                 and starts[owner] != own
             ):
                 # The quote lies past the claimed block's start but inside another position's
-                # block. Quotes before the claimed heading stay ambiguous and keep the claim;
-                # duplicate parents sharing one anchor keep the row the validator chose.
+                # block. Quotes before the claimed heading stay ambiguous and keep the claim.
                 position = owner
             parent = parents[position]
             client, client_source = _value(product, 'client', block, 'products.client', issues)

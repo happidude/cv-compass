@@ -384,6 +384,30 @@ class RelinkSafetyTests(unittest.TestCase):
         )
         self.assertEqual(owners_of(result), {'Nebula Loom': 1})
 
+    def test_one_untitled_position_disables_relinking_for_whole_cv(self):
+        page = (
+            'Luma Orin\nPlatform Engineer\nOrivex Labs\n2017 - 2018\n'
+            'Senior Analyst\nKestrel Works\n2018 - 2019\n'
+            'Marlow Group\n2019 - 2020\nSold Nebula Loom\n'
+            'Lead Designer\nHarlow Inc\n2020 - 2021'
+        )
+        result = run_custom(
+            [page],
+            [
+                (
+                    'Platform Engineer',
+                    'Orivex Labs',
+                    '2017 - 2018',
+                    [('Nebula Loom', 'Sold Nebula Loom')],
+                ),
+                ('Senior Analyst', 'Kestrel Works', '2018 - 2019', []),
+                ('', 'Marlow Group', '2019 - 2020', []),
+                ('Lead Designer', 'Harlow Inc', '2020 - 2021', []),
+            ],
+        )
+        self.assertEqual(owners_of(result), {'Nebula Loom': 0})
+        self.assertNotIn(Issue('PRODUCT_UNLINKED', 'products'), result[3])
+
 
 if __name__ == '__main__':
     unittest.main()
