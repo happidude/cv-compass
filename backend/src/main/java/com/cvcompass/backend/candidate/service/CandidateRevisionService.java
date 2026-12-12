@@ -55,6 +55,7 @@ public class CandidateRevisionService {
         if (value == null) return null;
         JsonNode snapshot = json.valueToTree(value);
         // Derived summaries belong to profile responses, not persisted history snapshots.
+        stripDocumentSource(snapshot);
         if (snapshot instanceof ObjectNode object) {
             object.remove("experienceSummary");
             object.remove("experienceGroups");
@@ -66,9 +67,24 @@ public class CandidateRevisionService {
         return snapshot;
     }
 
+    /** Document origin is a read-time overlay; storing it would make old/new snapshots differ. */
+    private static void stripDocumentSource(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            object.remove("documentSource");
+            object.remove("basicSource");
+        }
+        if (node != null) node.forEach(CandidateRevisionService::stripDocumentSource);
+    }
+
     public List<History> history(long id, Long before, int size) {
         queries.requireExists(id);
         if (size < 1 || size > 100) throw new CandidateFailure(400, "VALIDATION_ERROR");
-        return repository.history(id, before, size);
+        return repository.history(id, before, size).stream()
+                .map(
+                        h ->
+                                h.withDetail(
+                                        HistoryDiff.actionLabel(h.action()),
+                                        HistoryDiff.changes(h.before(), h.after())))
+                .toList();
     }
 }

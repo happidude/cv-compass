@@ -42,6 +42,10 @@ public class CandidateDocumentBridge implements CandidateDocuments {
         return repository.source(documentId);
     }
 
+    public Map<Long, DocumentSource> sources(Collection<Long> documentIds) {
+        return documentIds.isEmpty() ? Map.of() : repository.sources(documentIds);
+    }
+
     public List<Document> list(long candidateId) {
         return repository.list(candidateId);
     }

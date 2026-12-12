@@ -68,6 +68,23 @@ public class CandidateDocumentRepository {
                         documentId));
     }
 
+    public Map<Long, DocumentSource> sources(Collection<Long> documentIds) {
+        var result = new HashMap<Long, DocumentSource>();
+        String placeholders =
+                String.join(",", java.util.Collections.nCopies(documentIds.size(), "?"));
+        jdbc.query(
+                "SELECT d.\"ID\", CASE WHEN d.\"BATCH_ID\" IS NOT NULL OR EXISTS("
+                        + "SELECT 1 FROM \"INGESTION\".\"DISK_IMPORT_FILES\" f WHERE f.\"DOCUMENT_ID\"=d.\"ID\") "
+                        + "THEN 'IMPORT' ELSE 'UPLOAD' END FROM \"INGESTION\".\"DOCUMENTS\" d WHERE d.\"ID\" IN ("
+                        + placeholders
+                        + ")",
+                rs -> {
+                    result.put(rs.getLong(1), DocumentSource.valueOf(rs.getString(2)));
+                },
+                documentIds.toArray());
+        return result;
+    }
+
     public List<CandidateDocuments.Document> list(long candidateId) {
         return jdbc.query(
                 "SELECT \"ID\",\"ORIGINAL_FILENAME\",\"CREATED_AT\" FROM \"INGESTION\".\"DOCUMENTS\" WHERE \"CANDIDATE_ID\"=? ORDER BY \"ID\" DESC",

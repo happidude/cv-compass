@@ -16,6 +16,9 @@ public interface CandidateDocuments {
 
     DocumentSource source(long documentId);
 
+    /** Source per document id in one query; ids without a document are absent. */
+    Map<Long, DocumentSource> sources(Collection<Long> documentIds);
+
     List<Document> list(long candidateId);
 
     /** First linked filename per candidate; a display fallback while no name is known. */
