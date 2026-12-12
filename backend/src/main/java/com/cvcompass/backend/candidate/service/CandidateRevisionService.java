@@ -72,6 +72,8 @@ public class CandidateRevisionService {
         if (node instanceof ObjectNode object) {
             object.remove("documentSource");
             object.remove("basicSource");
+            object.remove("autoApproved");
+            object.remove("basicAutoApproved");
         }
         if (node != null) node.forEach(CandidateRevisionService::stripDocumentSource);
     }

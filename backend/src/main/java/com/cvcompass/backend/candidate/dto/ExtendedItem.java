@@ -29,6 +29,16 @@ public record ExtendedItem(
         this(id, state, origin, documentId, resultId, evidence, values, sources, null);
     }
 
+    /** Imported without a human decision: every linked document is IMPORT, still UNVERIFIED. */
+    @com.fasterxml.jackson.annotation.JsonProperty("autoApproved")
+    public boolean autoApproved() {
+        if (!"UNVERIFIED".equals(state) || "USER".equals(origin)) return false;
+        var linked = sources.stream().filter(s -> s.documentId() != null).toList();
+        return linked.isEmpty()
+                ? "IMPORT".equals(documentSource)
+                : linked.stream().allMatch(s -> "IMPORT".equals(s.documentSource()));
+    }
+
     public ExtendedItem withDocumentSources(Map<Long, String> byDocument) {
         return new ExtendedItem(
                 id,

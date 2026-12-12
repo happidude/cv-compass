@@ -17,6 +17,14 @@ public record Experience(
         this(id, state, origin, documentId, resultId, data, null);
     }
 
+    /** Imported without a human decision: IMPORT document, still UNVERIFIED and not a user edit. */
+    @com.fasterxml.jackson.annotation.JsonProperty("autoApproved")
+    public boolean autoApproved() {
+        return "IMPORT".equals(documentSource)
+                && "UNVERIFIED".equals(state)
+                && !"USER".equals(origin);
+    }
+
     public Experience withDocumentSource(String source) {
         return new Experience(id, state, origin, documentId, resultId, data, source);
     }

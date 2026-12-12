@@ -17,4 +17,5 @@ public record Profile(
         ExperienceSummary experienceSummary,
         Extended extended,
         Template template,
-        String basicSource) {}
+        String basicSource,
+        boolean basicAutoApproved) {}

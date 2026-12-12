@@ -55,27 +55,30 @@ public class CandidateDocumentRepository {
                         documentId));
     }
 
+    private static final String SOURCE_CASE =
+            "CASE WHEN d.\"BATCH_ID\" IS NOT NULL OR EXISTS("
+                    + "SELECT 1 FROM \"INGESTION\".\"DISK_IMPORT_FILES\" f WHERE f.\"DOCUMENT_ID\"=d.\"ID\") "
+                    + "THEN 'IMPORT' ELSE 'UPLOAD' END";
+
     public DocumentSource source(long documentId) {
         return DocumentSource.valueOf(
                 jdbc.queryForObject(
-                        """
-                SELECT CASE WHEN d."BATCH_ID" IS NOT NULL OR EXISTS(
-                  SELECT 1 FROM "INGESTION"."DISK_IMPORT_FILES" f WHERE f."DOCUMENT_ID"=d."ID")
-                  THEN 'IMPORT' ELSE 'UPLOAD' END
-                FROM "INGESTION"."DOCUMENTS" d WHERE d."ID"=?
-                """,
+                        "SELECT "
+                                + SOURCE_CASE
+                                + " FROM \"INGESTION\".\"DOCUMENTS\" d WHERE d.\"ID\"=?",
                         String.class,
                         documentId));
     }
 
     public Map<Long, DocumentSource> sources(Collection<Long> documentIds) {
         var result = new HashMap<Long, DocumentSource>();
+        if (documentIds.isEmpty()) return result;
         String placeholders =
                 String.join(",", java.util.Collections.nCopies(documentIds.size(), "?"));
         jdbc.query(
-                "SELECT d.\"ID\", CASE WHEN d.\"BATCH_ID\" IS NOT NULL OR EXISTS("
-                        + "SELECT 1 FROM \"INGESTION\".\"DISK_IMPORT_FILES\" f WHERE f.\"DOCUMENT_ID\"=d.\"ID\") "
-                        + "THEN 'IMPORT' ELSE 'UPLOAD' END FROM \"INGESTION\".\"DOCUMENTS\" d WHERE d.\"ID\" IN ("
+                "SELECT d.\"ID\", "
+                        + SOURCE_CASE
+                        + " FROM \"INGESTION\".\"DOCUMENTS\" d WHERE d.\"ID\" IN ("
                         + placeholders
                         + ")",
                 rs -> {

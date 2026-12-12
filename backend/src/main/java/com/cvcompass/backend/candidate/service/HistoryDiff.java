@@ -24,6 +24,7 @@ public final class HistoryDiff {
                     "sources",
                     "origin",
                     "documentSource",
+                    "autoApproved",
                     "data");
     private static final List<String> EXTENDED =
             List.of("products", "skills", "educations", "languages", "certificates");
@@ -39,7 +40,8 @@ public final class HistoryDiff {
                     Map.entry("DELETE_EXPERIENCE", "Xóa kinh nghiệm"),
                     Map.entry("CONFIRM_EXPERIENCE", "Xác nhận kinh nghiệm"),
                     Map.entry("ACCEPT_PROPOSAL", "Chấp nhận đề xuất"),
-                    Map.entry("REJECT_PROPOSAL", "Từ chối đề xuất"));
+                    Map.entry("REJECT_PROPOSAL", "Từ chối đề xuất"),
+                    Map.entry("EDIT_PROPOSAL", "Sửa đề xuất"));
     private static final Map<String, String> VERBS =
             Map.of(
                     "SAVE", "Sửa",
@@ -236,6 +238,8 @@ public final class HistoryDiff {
     private static String display(JsonNode node) {
         if (node == null || node.isMissingNode() || node.isNull()) return null;
         var shown = node.isString() ? node.asString() : node.toString();
-        return shown.length() > MAX_VALUE ? shown.substring(0, MAX_VALUE) + "…" : shown;
+        return shown.codePointCount(0, shown.length()) > MAX_VALUE
+                ? shown.substring(0, shown.offsetByCodePoints(0, MAX_VALUE)) + "…"
+                : shown;
     }
 }

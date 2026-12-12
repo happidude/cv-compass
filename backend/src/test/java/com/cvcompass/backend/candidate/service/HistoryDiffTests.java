@@ -23,6 +23,41 @@ class HistoryDiffTests {
     }
 
     @Test
+    void everyWrittenActionCodeHasALabel() {
+        for (var code :
+                java.util.List.of(
+                        "PUBLISH_MAPPING",
+                        "LINK_DOCUMENT",
+                        "EDIT_BASIC",
+                        "CONFIRM_BASIC",
+                        "SAVE_EXPERIENCE",
+                        "DELETE_EXPERIENCE",
+                        "CONFIRM_EXPERIENCE",
+                        "ACCEPT_PROPOSAL",
+                        "REJECT_PROPOSAL",
+                        "EDIT_PROPOSAL",
+                        "SAVE_SALARY",
+                        "DELETE_LINK",
+                        "CONFIRM_PRODUCT"))
+            assertThat(HistoryDiff.actionLabel(code)).isNotEqualTo(code);
+        assertThat(HistoryDiff.actionLabel("EDIT_PROPOSAL")).isEqualTo("Sửa đề xuất");
+    }
+
+    @Test
+    void longValuesAreCutOnCodePointsWithoutSplittingSurrogates() {
+        var emoji = "\uD83D\uDE00".repeat(HistoryDiff.MAX_VALUE + 5);
+        var changes =
+                HistoryDiff.changes(
+                        node("{\"basic\":{\"fullName\":\"A\"}}"),
+                        node("{\"basic\":{\"fullName\":\"" + emoji + "\"}}"));
+        var shown = changes.getFirst().after();
+        assertThat(shown).endsWith("…");
+        assertThat(shown.codePointCount(0, shown.length())).isEqualTo(HistoryDiff.MAX_VALUE + 1);
+        assertThat(shown.chars().filter(c -> Character.isHighSurrogate((char) c)).count())
+                .isEqualTo(shown.chars().filter(c -> Character.isLowSurrogate((char) c)).count());
+    }
+
+    @Test
     void basicFieldAndStateChangesAreListedByField() {
         var before =
                 node(

@@ -75,11 +75,11 @@ public class CandidateQueryService {
                         ExtendedGroups.merge(extended.certificates(id), linkedDocuments));
         var templateView = template(id, linkedDocuments);
         var byDocument = documentSources(experiences, extendedView, templateView, linkedDocuments);
-        // Basic has no document column: a mapped basic is attributed to the newest linked document.
-        String basicSource =
-                "MAPPING".equals(row.basicOrigin()) && !linkedDocuments.isEmpty()
-                        ? byDocument.get(linkedDocuments.getFirst().id())
-                        : null;
+        // Basic has no document column: a mapped basic is IMPORT only when every linked document
+        // is IMPORT, so a later UPLOAD (which may have supplied a value) is never hidden.
+        String basicSource = basicSource(row.basicOrigin(), linkedDocuments, byDocument);
+        boolean basicAutoApproved =
+                "IMPORT".equals(basicSource) && "UNVERIFIED".equals(row.basicState());
         return new Profile(
                 id,
                 row.version(),
@@ -107,7 +107,20 @@ public class CandidateQueryService {
                                 withSources(templateView.salaries().current(), byDocument),
                                 withSources(templateView.salaries().expected(), byDocument)),
                         withSources(templateView.links(), byDocument)),
-                basicSource);
+                basicSource,
+                basicAutoApproved);
+    }
+
+    private static String basicSource(
+            String origin, List<CandidateDocuments.Document> linked, Map<Long, String> byDocument) {
+        if (!"MAPPING".equals(origin)) return null;
+        var kinds =
+                linked.stream()
+                        .map(d -> byDocument.get(d.id()))
+                        .filter(java.util.Objects::nonNull)
+                        .toList();
+        if (kinds.isEmpty()) return null;
+        return kinds.contains("UPLOAD") ? "UPLOAD" : "IMPORT";
     }
 
     private static String source(Map<Long, String> byDocument, Long documentId) {
