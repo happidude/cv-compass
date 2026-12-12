@@ -172,6 +172,11 @@ def _products(raw: list, parents: tuple, source_indices: dict, block, issues: li
             position = claimed
             owner = _owner(anchors, limit, source)
             own = starts.get(claimed)
+            later = [start for start, _ in anchors if own is not None and start > own]
+            if owner is None and later and (source.page, source.start) >= later[0]:
+                # Certainly outside the claimed block but no safe owner: drop, do not guess.
+                issues.append(Issue('PRODUCT_UNLINKED', 'products'))
+                continue
             if (
                 owner is not None
                 and own is not None

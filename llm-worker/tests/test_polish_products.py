@@ -84,7 +84,7 @@ class ProductQualityTests(unittest.TestCase):
         self.assertIn(_fold_name('Central Products'), GENERIC_PRODUCTS)
         self.assertNotIn(_fold_name('Nebula Loom'), GENERIC_PRODUCTS)
 
-    def test_product_in_last_block_without_own_evidence_keeps_claim(self):
+    def test_product_in_last_block_without_own_evidence_is_dropped(self):
         wrong = [('Harbor Lantern', 'Built Harbor Lantern')]
         data = response([])
         data['experiences'][0]['products'] += [
@@ -96,11 +96,12 @@ class ProductQualityTests(unittest.TestCase):
             }
         ]
         block = Block((Span(1, 0, len(PAGE1), PAGE1), Span(2, 0, len(PAGE2), PAGE2)))
-        _, _, extended, _ = validate_whole_v3(json.dumps(data), block, **OPTIONS)
+        _, _, extended, issues = validate_whole_v3(json.dumps(data), block, **OPTIONS)
         owners = {row.name: (row.experience, row.company) for row in extended.products}
         self.assertEqual(owners['Nebula Loom'], (0, 'Orivex Labs'))
-        # The last block has no end marker, so the claim is kept rather than guessed.
-        self.assertEqual(owners['Harbor Lantern'], (0, 'Orivex Labs'))
+        # Outside the claimed block with no safe owner: dropped, not guessed.
+        self.assertNotIn('Harbor Lantern', owners)
+        self.assertIn(Issue('PRODUCT_UNLINKED', 'products'), issues)
 
     def test_correctly_linked_product_is_unchanged(self):
         _, _, extended, issues = run([('Harbor Lantern', 'Built Harbor Lantern')])
@@ -264,7 +265,7 @@ class RelinkSafetyTests(unittest.TestCase):
         )
         self.assertEqual(owners_of(result), {'Nebula Loom': 1})
 
-    def test_page_break_after_last_position_keeps_claim(self):
+    def test_page_break_after_last_position_is_dropped(self):
         data = response([])
         data['experiences'][0]['products'].append(
             {
@@ -276,13 +277,14 @@ class RelinkSafetyTests(unittest.TestCase):
         )
         block = Block((Span(1, 0, len(PAGE1), PAGE1), Span(2, 0, len(PAGE2), PAGE2)))
         result = validate_whole_v3(json.dumps(data), block, **OPTIONS)
-        self.assertEqual(owners_of(result), {'Nebula Loom': 0, 'Harbor Lantern': 0})
+        self.assertEqual(owners_of(result), {'Nebula Loom': 0})
+        self.assertIn(Issue('PRODUCT_UNLINKED', 'products'), result[3])
 
     def test_end_to_end_generic_product_issue(self):
         _, _, _, issues = run([])
         self.assertIn(Issue('PRODUCT_GENERIC', 'products'), issues)
 
-    def test_projects_section_after_last_position_keeps_claim(self):
+    def test_projects_section_after_last_position_is_dropped(self):
         page = (
             'Luma Orin\nPlatform Engineer\nOrivex Labs\n2018 - 2019\n'
             'Lead Designer\nKestrel Works\n2019 - 2020\n'
@@ -300,7 +302,8 @@ class RelinkSafetyTests(unittest.TestCase):
                 ('Lead Designer', 'Kestrel Works', '2019 - 2020', []),
             ],
         )
-        self.assertEqual(owners_of(result), {'Nebula Loom': 0})
+        self.assertEqual(owners_of(result), {})
+        self.assertIn(Issue('PRODUCT_UNLINKED', 'products'), result[3])
 
     def test_non_increasing_anchors_disable_relinking(self):
         page = (
