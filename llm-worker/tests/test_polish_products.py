@@ -84,7 +84,7 @@ class ProductQualityTests(unittest.TestCase):
         self.assertIn(_fold_name('Central Products'), GENERIC_PRODUCTS)
         self.assertNotIn(_fold_name('Nebula Loom'), GENERIC_PRODUCTS)
 
-    def test_product_in_other_position_block_is_relinked(self):
+    def test_product_in_last_block_without_own_evidence_keeps_claim(self):
         wrong = [('Harbor Lantern', 'Built Harbor Lantern')]
         data = response([])
         data['experiences'][0]['products'] += [
@@ -99,7 +99,8 @@ class ProductQualityTests(unittest.TestCase):
         _, _, extended, _ = validate_whole_v3(json.dumps(data), block, **OPTIONS)
         owners = {row.name: (row.experience, row.company) for row in extended.products}
         self.assertEqual(owners['Nebula Loom'], (0, 'Orivex Labs'))
-        self.assertEqual(owners['Harbor Lantern'], (2, 'Marlow Group'))
+        # The last block has no end marker, so the claim is kept rather than guessed.
+        self.assertEqual(owners['Harbor Lantern'], (0, 'Orivex Labs'))
 
     def test_correctly_linked_product_is_unchanged(self):
         _, _, extended, issues = run([('Harbor Lantern', 'Built Harbor Lantern')])
@@ -137,10 +138,6 @@ class PromptTests(unittest.TestCase):
         self.assertIn('central products', TEMPLATE_INSTRUCTIONS_TF)
         self.assertIn('proper name', TEMPLATE_INSTRUCTIONS_TF)
         self.assertIn('never to a neighbouring position', TEMPLATE_INSTRUCTIONS_TF)
-
-
-if __name__ == '__main__':
-    unittest.main()
 
 
 def run_custom(pages, positions):
@@ -267,7 +264,7 @@ class RelinkSafetyTests(unittest.TestCase):
         )
         self.assertEqual(owners_of(result), {'Nebula Loom': 1})
 
-    def test_correct_case_with_page_break_is_relinked(self):
+    def test_page_break_after_last_position_keeps_claim(self):
         data = response([])
         data['experiences'][0]['products'].append(
             {
@@ -279,8 +276,111 @@ class RelinkSafetyTests(unittest.TestCase):
         )
         block = Block((Span(1, 0, len(PAGE1), PAGE1), Span(2, 0, len(PAGE2), PAGE2)))
         result = validate_whole_v3(json.dumps(data), block, **OPTIONS)
-        self.assertEqual(owners_of(result), {'Nebula Loom': 0, 'Harbor Lantern': 2})
+        self.assertEqual(owners_of(result), {'Nebula Loom': 0, 'Harbor Lantern': 0})
 
     def test_end_to_end_generic_product_issue(self):
         _, _, _, issues = run([])
         self.assertIn(Issue('PRODUCT_GENERIC', 'products'), issues)
+
+    def test_projects_section_after_last_position_keeps_claim(self):
+        page = (
+            'Luma Orin\nPlatform Engineer\nOrivex Labs\n2018 - 2019\n'
+            'Lead Designer\nKestrel Works\n2019 - 2020\n'
+            'Projects\nSold Nebula Loom'
+        )
+        result = run_custom(
+            [page],
+            [
+                (
+                    'Platform Engineer',
+                    'Orivex Labs',
+                    '2018 - 2019',
+                    [('Nebula Loom', 'Sold Nebula Loom')],
+                ),
+                ('Lead Designer', 'Kestrel Works', '2019 - 2020', []),
+            ],
+        )
+        self.assertEqual(owners_of(result), {'Nebula Loom': 0})
+
+    def test_non_increasing_anchors_disable_relinking(self):
+        page = (
+            'Luma Orin\nLead Designer\nKestrel Works\n2019 - 2020\n'
+            'Platform Engineer\nOrivex Labs\n2018 - 2019\nSold Nebula Loom\n'
+            'Senior Analyst\nMarlow Group\n2017 - 2018'
+        )
+        result = run_custom(
+            [page],
+            [
+                ('Platform Engineer', 'Orivex Labs', '2018 - 2019', []),
+                ('Lead Designer', 'Kestrel Works', '2019 - 2020', []),
+                (
+                    'Senior Analyst',
+                    'Marlow Group',
+                    '2017 - 2018',
+                    [('Nebula Loom', 'Sold Nebula Loom')],
+                ),
+            ],
+        )
+        self.assertEqual(owners_of(result), {'Nebula Loom': 2})
+
+    def test_repeated_title_with_different_spacing_disables_relinking(self):
+        page = (
+            'Luma Orin\nLead  Designer\nOrivex Labs\n2018 - 2019\nSold Nebula Loom\n'
+            'Analyst\nKestrel Works\n2019 - 2020\n'
+            'Lead Designer\nMarlow Group\n2020 - 2021'
+        )
+        result = run_custom(
+            [page],
+            [
+                (
+                    'Lead Designer',
+                    'Orivex Labs',
+                    '2018 - 2019',
+                    [('Nebula Loom', 'Sold Nebula Loom')],
+                ),
+                ('Analyst', 'Kestrel Works', '2019 - 2020', []),
+                ('Lead Designer', 'Marlow Group', '2020 - 2021', []),
+            ],
+        )
+        self.assertEqual(owners_of(result), {'Nebula Loom': 0})
+
+    def test_engineer_inside_engineering_disables_relinking(self):
+        page = (
+            'Luma Orin\nEngineer\nOrivex Labs\n2018 - 2019\n'
+            'Engineering Lead\nKestrel Works\n2019 - 2020\nSold Nebula Loom\n'
+            'Analyst\nMarlow Group\n2020 - 2021'
+        )
+        result = run_custom(
+            [page],
+            [
+                ('Engineer', 'Orivex Labs', '2018 - 2019', [('Nebula Loom', 'Sold Nebula Loom')]),
+                ('Engineering Lead', 'Kestrel Works', '2019 - 2020', []),
+                ('Analyst', 'Marlow Group', '2020 - 2021', []),
+            ],
+        )
+        self.assertEqual(owners_of(result), {'Nebula Loom': 0})
+
+    def test_three_positions_on_one_page_relink_to_middle_owner(self):
+        page = (
+            'Luma Orin\nPlatform Engineer\nOrivex Labs\n2018 - 2019\n'
+            'Senior Analyst\nKestrel Works\n2019 - 2020\nSold Nebula Loom\n'
+            'Lead Designer\nMarlow Group\n2020 - 2021'
+        )
+        result = run_custom(
+            [page],
+            [
+                (
+                    'Platform Engineer',
+                    'Orivex Labs',
+                    '2018 - 2019',
+                    [('Nebula Loom', 'Sold Nebula Loom')],
+                ),
+                ('Senior Analyst', 'Kestrel Works', '2019 - 2020', []),
+                ('Lead Designer', 'Marlow Group', '2020 - 2021', []),
+            ],
+        )
+        self.assertEqual(owners_of(result), {'Nebula Loom': 1})
+
+
+if __name__ == '__main__':
+    unittest.main()

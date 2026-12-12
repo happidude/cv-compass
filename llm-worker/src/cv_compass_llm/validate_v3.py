@@ -4,7 +4,7 @@ import re
 import unicodedata
 
 from .dates import find_dates
-from .evidence import locate, locate_value
+from .evidence import locate
 from .schema import (
     DOMAIN_OTHER_PREFIX,
     DOMAINS_V0,
@@ -102,42 +102,55 @@ def _fold_name(text: str) -> str:
     return ' '.join(plain.lower().split())
 
 
-def _anchors(experiences: tuple, block) -> list[tuple[tuple[int, int], int]]:
+def _canon(text: str) -> str:
+    """NFC, unified dashes, collapsed whitespace and casefold, to match how locate() matches."""
+    text = unicodedata.normalize('NFC', text)
+    text = re.sub(r'[\u2010-\u2015\u2212]', '-', text)
+    return ' '.join(text.split()).casefold()
+
+
+def _anchors(experiences: tuple, block) -> tuple[list[tuple[tuple[int, int], int]], tuple]:
     """Start of each position's block, taken only from its own title heading.
 
     Any doubt (repeated title, non-monotonic order) disables relinking for the whole CV, so
-    claimed positions are kept rather than guessed.
+    claimed positions are kept rather than guessed. Also returns the farthest point covered by
+    the last anchored position's own evidence: the last block has no next heading, so quotes
+    beyond that point (other sections) are not assumed to belong to it.
     """
-    texts = [span.text.casefold() for span in block.spans]
+    texts = [_canon(span.text) for span in block.spans]
     anchors = []
     for position, experience in enumerate(experiences):
         found = experience.evidence.get('title') or None
         if found is None:
             continue
-        needle = found.text.casefold()
-        if not needle.strip() or sum(text.count(needle) for text in texts) != 1:
-            return []
-        near = experience.evidence.get('period') or experience.evidence.get('company')
-        chosen = (locate_value(found.text, block, near) if near is not None else None) or found
-        anchors.append(((chosen.page, chosen.start), position))
+        needle = _canon(found.text)
+        if not needle or sum(text.count(needle) for text in texts) != 1:
+            return [], ()
+        anchors.append(((found.page, found.start), position))
     if any(left[0] >= right[0] for left, right in zip(anchors, anchors[1:])):
-        return []
-    return anchors
+        return [], ()
+    limit = ()
+    if anchors:
+        last = experiences[anchors[-1][1]].evidence
+        limit = max((item.page, item.end) for item in last.values())
+    return anchors, limit
 
 
-def _owner(anchors: list, evidence) -> int | None:
-    """Position whose block (up to the next position's anchor) contains the evidence."""
+def _owner(anchors: list, limit: tuple, evidence) -> int | None:
+    """Position whose block (up to the next anchor, or its own evidence if last) holds evidence."""
     where = (evidence.page, evidence.start)
     owner = None
     for start, position in anchors:
         if start <= where:
             owner = position
+    if owner is not None and owner == anchors[-1][1] and where > limit:
+        return None
     return owner
 
 
 def _products(raw: list, parents: tuple, source_indices: dict, block, issues: list[Issue]) -> tuple:
     products = []
-    anchors = _anchors(parents, block)
+    anchors, limit = _anchors(parents, block)
     starts = dict((position, start) for start, position in anchors)
     for index, item in enumerate(raw):
         items = _limited(item['products'], 30, 'products', issues)
@@ -157,7 +170,7 @@ def _products(raw: list, parents: tuple, source_indices: dict, block, issues: li
                 issues.append(Issue('PRODUCT_GENERIC', 'products'))
                 continue
             position = claimed
-            owner = _owner(anchors, source)
+            owner = _owner(anchors, limit, source)
             own = starts.get(claimed)
             if (
                 owner is not None
