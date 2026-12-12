@@ -62,6 +62,10 @@ final class LlmRemoteContractFixtures {
                                 .contains(key)) out.put(key, 1);
                 else if (value.isString() && List.of("at", "importedAt").contains(key))
                     out.put(key, AT);
+                else if (value.isString()
+                        && List.of("before", "after").contains(key)
+                        && value.asString().matches("(?s)^[\\[{].*[\\]}]$"))
+                    out.put(key, normalize(JSON.readTree(value.asString())).toString());
                 else if (key.equals("inputSha256") && value.isString())
                     out.put(key, "a".repeat(64));
                 else if (key.equals("profileRevision") && value.isString())
@@ -85,7 +89,7 @@ final class LlmRemoteContractFixtures {
                                         value.path("kind").asString("")
                                                 + value.path("data").path("localId").asString("")
                                                 + value.path("reason").asString("")));
-            // History changes inherit the database row order of experiences, which is random.
+            // History changes inherit the random database row order of experiences.
             if (!values.isEmpty()
                     && values.stream()
                             .allMatch(value -> value.has("section") && value.has("field")))

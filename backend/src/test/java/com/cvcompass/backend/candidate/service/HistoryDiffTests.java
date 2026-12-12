@@ -159,4 +159,14 @@ class HistoryDiffTests {
                         "experiences.company=v",
                         "experiences.title=w");
     }
+
+    @Test
+    void objectValuesRenderTheSameTextRegardlessOfKeyOrder() {
+        var empty = node("{\"basic\":{}}");
+        var one = node("{\"basic\":{\"x\":{\"b\":1,\"a\":[{\"d\":2,\"c\":3}]}}}");
+        var two = node("{\"basic\":{\"x\":{\"a\":[{\"c\":3,\"d\":2}],\"b\":1}}}");
+        assertThat(HistoryDiff.changes(empty, one).getFirst().after())
+                .isEqualTo(HistoryDiff.changes(empty, two).getFirst().after())
+                .isEqualTo("{\"a\":[{\"c\":3,\"d\":2}],\"b\":1}");
+    }
 }

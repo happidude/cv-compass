@@ -252,6 +252,23 @@ public final class HistoryDiff {
                 display(after));
     }
 
+    /** Recursively key-sorted copy so jsonb and in-memory objects render the same text. */
+    private static JsonNode canonical(JsonNode node) {
+        if (node.isObject()) {
+            var out = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+            node.propertyNames().stream()
+                    .sorted()
+                    .forEach(name -> out.set(name, canonical(node.get(name))));
+            return out;
+        }
+        if (node.isArray()) {
+            var out = tools.jackson.databind.node.JsonNodeFactory.instance.arrayNode();
+            node.forEach(item -> out.add(canonical(item)));
+            return out;
+        }
+        return node;
+    }
+
     private static String text(JsonNode node) {
         var shown = display(node);
         return shown == null ? "" : shown;
@@ -259,7 +276,7 @@ public final class HistoryDiff {
 
     private static String display(JsonNode node) {
         if (node == null || node.isMissingNode() || node.isNull()) return null;
-        var shown = node.isString() ? node.asString() : node.toString();
+        var shown = node.isString() ? node.asString() : canonical(node).toString();
         return shown.codePointCount(0, shown.length()) > MAX_VALUE
                 ? shown.substring(0, shown.offsetByCodePoints(0, MAX_VALUE)) + "…"
                 : shown;
