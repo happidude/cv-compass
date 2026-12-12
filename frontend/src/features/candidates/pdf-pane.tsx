@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiUrl, probePdf } from "../../shared/session";
-import { Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink, Minus, Plus } from "lucide-react";
 import { errorMessage } from "../../shared/http";
 import { Button } from "../../shared/ui";
 import { PdfCanvas } from "./pdf-canvas";
@@ -15,6 +16,7 @@ export function PdfPane({
   quote?: string;
   onPage: (page: number) => void;
 }) {
+  const [zoom, setZoom] = useState(1);
   const status = useQuery({
     queryKey: ["pdf", documentId],
     queryFn: ({ signal }) => probePdf(documentId, signal).then(() => true),
@@ -47,6 +49,41 @@ export function PdfPane({
           </div>
         )}
       </div>
+      {!status.isPending && !status.error && (
+        <div
+          className="btn-row pdf-zoom"
+          role="group"
+          aria-label="Thu phóng PDF"
+        >
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label="Thu nhỏ PDF"
+            disabled={zoom <= 0.5}
+            onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
+          >
+            <Minus size={14} aria-hidden="true" />
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-pressed={zoom === 1}
+            onClick={() => setZoom(1)}
+          >
+            Vừa chiều rộng
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label="Phóng to PDF"
+            disabled={zoom >= 3}
+            onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
+          >
+            <Plus size={14} aria-hidden="true" />
+          </Button>
+          <span className="nums muted">{Math.round(zoom * 100)}%</span>
+        </div>
+      )}
       {quote && (
         <blockquote className="quote" aria-label="Quote evidence">
           {quote}
@@ -73,6 +110,7 @@ export function PdfPane({
             key={documentId + "-" + page}
             documentId={documentId}
             page={page}
+            zoom={zoom}
             onPage={onPage}
           />
           <p className="form-note">

@@ -36,6 +36,7 @@ import { useHistory, useProfile, useProposals } from "./queries";
 import { profileRoute } from "./route";
 import { profileSchema } from "./schema";
 import { SourcePane } from "./source-pane";
+import { SplitHandle, useSourceRatio } from "./split-handle";
 import type { SearchV2Row } from "./search-v2-schema";
 
 export function CandidatePage() {
@@ -51,6 +52,14 @@ export function CandidatePage() {
   );
 }
 
+function AutoApproved() {
+  return (
+    <Badge tone="good" title="Mục nhập từ hệ thống được tự động duyệt">
+      Tự động duyệt
+    </Badge>
+  );
+}
+
 /** Review state chip; the exact text "<state> · Nguồn <origin>" is stable. */
 function ReviewState({ state, origin }: { state: string; origin: string }) {
   return (
@@ -59,6 +68,12 @@ function ReviewState({ state, origin }: { state: string; origin: string }) {
     </Badge>
   );
 }
+
+const itemKeyOf = (data: Record<string, unknown>) =>
+  (data.experienceId ?? data.itemId ?? "") as string | number;
+/** Lock key: path, item id and operation; exported shape matches isBusy prefixes. */
+const actionKey = (path: string, data: Record<string, unknown>) =>
+  `${path}|${itemKeyOf(data)}|${String(data.operation ?? data.decision ?? "")}`;
 
 function CandidateContent({ id }: { id: string }) {
   const location = useLocation();
@@ -74,7 +89,16 @@ function CandidateContent({ id }: { id: string }) {
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [historyBefore, setHistoryBefore] = useState<string>();
   const [error, setError] = useState<unknown>();
-  const [saving, setSaving] = useState(false);
+  // Locks are per item and action, so one pending request never freezes other items.
+  const [locked, setLocked] = useState<readonly string[]>([]);
+  const hasLock = (
+    keys: Iterable<string>,
+    path: string,
+    id?: string | number | null,
+  ) => [...keys].some((key) => key.startsWith(`${path}|${id ?? ""}|`));
+  const isBusy = (path: string, id?: string | number | null) =>
+    hasLock(locked, path, id);
+  const [sourcePct, setSourcePct] = useSourceRatio();
   const query = useProfile(id);
   const proposals = useProposals(id);
   const history = useHistory(id, historyBefore);
@@ -106,8 +130,10 @@ function CandidateContent({ id }: { id: string }) {
     data: Record<string, unknown>,
   ) {
     if (!query.data) return;
+    const key = actionKey(path, data);
+    if (hasLock(locked, path, itemKeyOf(data))) return;
     setError(undefined);
-    setSaving(true);
+    setLocked((keys) => [...keys, key]);
     try {
       const result = await change(
         "/candidates/" + id + path,
@@ -128,7 +154,7 @@ function CandidateContent({ id }: { id: string }) {
       setError(error);
       throw error;
     } finally {
-      setSaving(false);
+      setLocked((keys) => keys.filter((k) => k !== key));
     }
   }
   const run = (path: string, method: string, data: Record<string, unknown>) => {
@@ -156,7 +182,7 @@ function CandidateContent({ id }: { id: string }) {
   const source = {
     documents: p.documents,
     onEvidence: selectEvidence,
-    edit: makeExtendedEdit(act, run, saving),
+    edit: makeExtendedEdit(act, run, isBusy),
   };
   const sourceSpan =
     selected?.id === requestedDocument ? requestedSpan : undefined;
@@ -207,7 +233,10 @@ function CandidateContent({ id }: { id: string }) {
           </Button>
         </div>
       )}
-      <div className="candidate-split">
+      <div
+        className="candidate-split"
+        style={{ "--source-pct": `${sourcePct}%` } as React.CSSProperties}
+      >
         <div className="profile__main">
           <nav className="section-nav" aria-label="Các phần của hồ sơ">
             <a href="#basic">Thông tin cơ bản</a>
@@ -235,20 +264,25 @@ function CandidateContent({ id }: { id: string }) {
             <header className="profile-section__header">
               <div>
                 <h2 id="basic-title">Thông tin cơ bản</h2>
-                <ReviewState state={p.basicState} origin={p.basicOrigin} />
+                <div className="state-line">
+                  <ReviewState state={p.basicState} origin={p.basicOrigin} />
+                  {p.basicAutoApproved === true && <AutoApproved />}
+                </div>
               </div>
-              <div className="btn-row">
+              <div className="item-actions">
                 <Button variant="secondary" onClick={() => setBasicEdit(true)}>
                   <Pencil size={14} aria-hidden="true" />
                   Sửa thông tin cơ bản
                 </Button>
-                <Button
-                  disabled={saving}
-                  onClick={() => run("/basic", "PUT", { confirm: true })}
-                >
-                  <Check size={14} aria-hidden="true" />
-                  Xác nhận thông tin cơ bản
-                </Button>
+                {p.basicAutoApproved !== true && (
+                  <Button
+                    disabled={isBusy("/basic")}
+                    onClick={() => run("/basic", "PUT", { confirm: true })}
+                  >
+                    <Check size={14} aria-hidden="true" />
+                    Xác nhận thông tin cơ bản
+                  </Button>
+                )}
               </div>
             </header>
             <div className="profile-section__body">
@@ -316,8 +350,9 @@ function CandidateContent({ id }: { id: string }) {
                   id={`experience-${exp.id}`}
                   tabIndex={-1}
                 >
-                  <div className="xp-card__state">
+                  <div className="xp-card__state state-line">
                     <ReviewState state={exp.state} origin={exp.origin} />
+                    {exp.autoApproved === true && <AutoApproved />}
                   </div>
                   <ExperienceValues
                     data={exp.data}
@@ -329,7 +364,22 @@ function CandidateContent({ id }: { id: string }) {
                     experienceId={exp.id}
                     {...source}
                   />
-                  <div className="btn-row">
+                  <div className="item-actions">
+                    {exp.autoApproved !== true && (
+                      <Button
+                        size="sm"
+                        disabled={isBusy("/experiences", exp.id)}
+                        onClick={() =>
+                          run("/experiences", "POST", {
+                            experienceId: exp.id,
+                            operation: "CONFIRM",
+                          })
+                        }
+                      >
+                        <Check size={14} aria-hidden="true" />
+                        Xác nhận kinh nghiệm
+                      </Button>
+                    )}
                     <Button
                       variant="secondary"
                       size="sm"
@@ -339,22 +389,9 @@ function CandidateContent({ id }: { id: string }) {
                       Sửa kinh nghiệm
                     </Button>
                     <Button
-                      size="sm"
-                      disabled={saving}
-                      onClick={() =>
-                        run("/experiences", "POST", {
-                          experienceId: exp.id,
-                          operation: "CONFIRM",
-                        })
-                      }
-                    >
-                      <Check size={14} aria-hidden="true" />
-                      Xác nhận kinh nghiệm
-                    </Button>
-                    <Button
                       variant="danger"
                       size="sm"
-                      disabled={saving}
+                      disabled={isBusy("/experiences", exp.id)}
                       onClick={() => {
                         if (
                           window.confirm(
@@ -402,7 +439,7 @@ function CandidateContent({ id }: { id: string }) {
           <ProposalsSection
             profile={p}
             proposals={proposals}
-            saving={saving}
+            isBusy={isBusy}
             targets={targets}
             editing={proposalEditing}
             onTarget={(proposalId, target) =>
@@ -419,12 +456,13 @@ function CandidateContent({ id }: { id: string }) {
             onBefore={setHistoryBefore}
           />
         </div>
+        <SplitHandle pct={sourcePct} onChange={setSourcePct} />
         <SourcePane
           documents={p.documents}
           selectedId={selected?.id}
           page={page ?? sourceSpan?.page ?? 1}
           quote={quote ?? sourceSpan?.text ?? ""}
-          saving={saving}
+          saving={isBusy("/documents")}
           onSelect={(documentId) => {
             setDocument(documentId);
             setPage(1);

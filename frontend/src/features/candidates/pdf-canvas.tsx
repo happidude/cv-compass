@@ -8,10 +8,12 @@ import { Button } from "../../shared/ui";
 export function PdfCanvas({
   documentId,
   page,
+  zoom = 1,
   onPage,
 }: {
   documentId: string;
   page: number;
+  zoom?: number;
   onPage: (page: number) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -138,6 +140,7 @@ export function PdfCanvas({
       <div className="pdf-sheet">
         <canvas
           ref={canvas}
+          style={{ width: `${zoom * 100}%` }}
           aria-label={`PDF tài liệu ${documentId}, trang ${page}`}
           role="img"
           hidden={status === "error" || status === "out-of-range"}

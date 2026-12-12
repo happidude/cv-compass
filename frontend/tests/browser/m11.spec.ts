@@ -341,6 +341,8 @@ async function setup(
             version: current.version,
             actor: "synthetic-user",
             action: "EDIT_BASIC",
+            actionLabel: "Sửa thông tin cơ bản",
+            changes: [],
             before: {},
             after: current.basic,
             at: "2026-10-28T02:00:00Z",
@@ -479,7 +481,9 @@ test("edit and confirm only one section with version and visible history", async
   await expect(
     page.getByText("Đã xác nhận · Nguồn USER", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(/synthetic-user · EDIT_BASIC/)).toBeVisible();
+  const history = page.getByRole("region", { name: "Lịch sử thay đổi" });
+  await expect(history.getByText("synthetic-user")).toBeVisible();
+  await expect(history.getByText("Sửa thông tin cơ bản")).toBeVisible();
 });
 test("proposal requires explicit add or replace target and can be rejected", async ({
   page,

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
-import { Button } from "../../shared/ui";
+import { Badge, Button } from "../../shared/ui";
 export { editErrorMessage } from "./edit-error";
 import { ExtendedForm } from "./extended-form";
 import { sectionMeta, type SectionKey } from "./extended-specs";
@@ -19,7 +19,7 @@ type Run = (
 
 /** Write access of the profile blocks; every call is one versioned POST. */
 export type ExtendedEditApi = {
-  saving: boolean;
+  busy: (section: SectionKey, itemId: string) => boolean;
   save: (
     section: SectionKey,
     itemId: string | null,
@@ -32,11 +32,11 @@ export type ExtendedEditApi = {
 export function makeExtendedEdit(
   act: Act,
   run: Run,
-  saving: boolean,
+  isBusy: (path: string, id?: string | number | null) => boolean,
 ): ExtendedEditApi {
   const path = (section: SectionKey) => `/extended/${section}`;
   return {
-    saving,
+    busy: (section, itemId) => isBusy(path(section), itemId),
     save: (section, itemId, data) =>
       act(path(section), "POST", {
         operation: "SAVE",
@@ -72,11 +72,16 @@ export function ItemActions({
   const { noun, fields, validate } = sectionMeta[section];
   return (
     <>
-      <div className="btn-row">
-        {item.state === "UNVERIFIED" && (
+      <div className="item-actions">
+        {item.autoApproved === true && (
+          <Badge tone="good" title="Mục nhập từ hệ thống được tự động duyệt">
+            Tự động duyệt
+          </Badge>
+        )}
+        {item.state === "UNVERIFIED" && item.autoApproved !== true && (
           <Button
             size="sm"
-            disabled={edit.saving}
+            disabled={edit.busy(section, item.id)}
             aria-label={`Xác nhận ${noun}`}
             onClick={() => edit.confirm(section, item.id)}
           >
@@ -87,7 +92,7 @@ export function ItemActions({
         <Button
           size="sm"
           variant="secondary"
-          disabled={edit.saving}
+          disabled={edit.busy(section, item.id)}
           aria-label={`Sửa ${noun}`}
           onClick={() => setOpen(true)}
         >
@@ -97,7 +102,7 @@ export function ItemActions({
         <Button
           size="sm"
           variant="danger"
-          disabled={edit.saving}
+          disabled={edit.busy(section, item.id)}
           aria-label={`Xóa ${noun}`}
           onClick={() => {
             if (window.confirm(`Xóa ${noun}? Lịch sử và dấu xóa vẫn được giữ.`))

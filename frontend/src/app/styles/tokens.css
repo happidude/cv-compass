@@ -86,7 +86,7 @@
   --rail-w: 232px;
   --rail-w-compact: 68px;
   --topbar-h: 56px;
-  --content-max: 1480px;
+  --content-max: 1840px;
 
   /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
