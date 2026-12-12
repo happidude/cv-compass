@@ -235,6 +235,12 @@ EXTENDED_INSTRUCTIONS_V3 = (
 )
 
 TEMPLATE_INSTRUCTIONS_TF = (
+    'Product naming (tên sản phẩm): a product name is a proper name of a specific brand, '
+    'product line or project. Never use a generic phrase such as "central products", '
+    '"local product", "new products", "main products" or "sản phẩm mới" as a name; '
+    'omit the item instead. Attach each product to the position whose description block '
+    '(the text from that position heading up to the next position heading, including a '
+    'continuation on the next page) contains its quote; never to a neighbouring position.\n'
     'Template fields (trường theo mẫu CV): the rules below apply to the new objective, '
     'hometown, references, referencesOnRequest, achievements and salary keys. Every '
     'value must be a verbatim contiguous substring of its quote, with the exact spelling, '
@@ -299,7 +305,7 @@ def prompt_version(mode: str, config: LlmConfig | None = None) -> str:
     if config is not None and config.extraction == 'v3':
         version += '-x3.1'
     if config is not None and config.extraction == 'tf':
-        version += '-x4'
+        version += '-x5'
     return version
 
 

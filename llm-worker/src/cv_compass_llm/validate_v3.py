@@ -76,8 +76,59 @@ def _education_date(item: dict, key: str, block, dates: str, issues: list[Issue]
     return None, None
 
 
+# Generic phrases (compared after folding) that are never a product name.
+GENERIC_PRODUCTS = frozenset(
+    (
+        'central products',
+        'local products',
+        'local product',
+        'new products',
+        'new product',
+        'main products',
+        'main product',
+        'products',
+        'product',
+        'san pham moi',
+        'san pham chinh',
+        'san pham',
+        'cac san pham',
+    )
+)
+
+
+def _fold_name(text: str) -> str:
+    decomposed = unicodedata.normalize('NFD', text.replace('đ', 'd').replace('Đ', 'D'))
+    plain = ''.join(char for char in decomposed if not unicodedata.combining(char))
+    return ' '.join(plain.lower().split())
+
+
+def _anchors(experiences: tuple) -> list[tuple[tuple[int, int], int]]:
+    """Start of each position's block: its earliest own evidence, in document order."""
+    anchors = []
+    for position, experience in enumerate(experiences):
+        # The title heading opens the block; company/period quotes may be shared or listed earlier.
+        found = experience.evidence.get('title') or None
+        starts = [
+            (item.page, item.start) for item in ([found] if found else experience.evidence.values())
+        ]
+        if starts:
+            anchors.append((min(starts), position))
+    return sorted(anchors)
+
+
+def _owner(anchors: list, evidence) -> int | None:
+    """Position whose block (up to the next position's anchor) contains the evidence."""
+    where = (evidence.page, evidence.start)
+    owner = None
+    for start, position in anchors:
+        if start <= where:
+            owner = position
+    return owner
+
+
 def _products(raw: list, parents: tuple, source_indices: dict, block, issues: list[Issue]) -> tuple:
     products = []
+    anchors = _anchors(parents)
     for index, item in enumerate(raw):
         items = _limited(item['products'], 30, 'products', issues)
         if not items:
@@ -85,14 +136,31 @@ def _products(raw: list, parents: tuple, source_indices: dict, block, issues: li
         if index not in source_indices:
             issues.append(Issue('PRODUCT_UNLINKED', 'products'))
             continue
-        position = source_indices[index]
-        parent = parents[position]
+        claimed = source_indices[index]
         for product in items:
             if not product['name'].strip():
                 continue
             name, source = _value(product, 'name', block, 'products.name', issues)
             if source is None:
                 continue
+            if _fold_name(name) in GENERIC_PRODUCTS:
+                issues.append(Issue('PRODUCT_GENERIC', 'products'))
+                continue
+            position = claimed
+            owner = _owner(anchors, source)
+            starts = dict((index, start) for start, index in anchors)
+            own = starts.get(claimed)
+            if (
+                owner is not None
+                and own is not None
+                and own <= (source.page, source.start)
+                and starts[owner] != own
+            ):
+                # The quote lies past the claimed block's start but inside another position's
+                # block. Quotes before the claimed heading stay ambiguous and keep the claim;
+                # duplicate parents sharing one anchor keep the row the validator chose.
+                position = owner
+            parent = parents[position]
             client, client_source = _value(product, 'client', block, 'products.client', issues)
             evidence = {'name': source}
             if client_source is not None:

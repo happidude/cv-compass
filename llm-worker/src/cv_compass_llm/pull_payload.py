@@ -19,7 +19,7 @@ EXTENDED = ('products', 'skills', 'education', 'languages', 'certificates')
 PERSONAL = ('fullName', 'gender', 'dateOfBirth', 'email', 'phone', 'location', 'summary')
 V3_WORKER_ISSUES = frozenset(
     """V3_LIMIT_EXCEEDED DOMAIN_INVALID DOMAIN_NOT_IN_TABLE EDUCATION_EMPTY
-PRODUCT_UNLINKED PRODUCT_WITHOUT_EXPERIENCE""".split()
+PRODUCT_UNLINKED PRODUCT_WITHOUT_EXPERIENCE PRODUCT_GENERIC""".split()
 )
 WORKER_ISSUES = (
     frozenset(

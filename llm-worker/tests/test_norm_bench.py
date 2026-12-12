@@ -217,7 +217,7 @@ class NormalizationBenchTests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assert_no_sources(output.getvalue())
             if flags:
-                self.assertEqual(json.loads(output.getvalue())['promptVersion'], 'norm-1')
+                self.assertEqual(json.loads(output.getvalue())['promptVersion'], 'norm-2')
             else:
                 self.assertIn('name_loose_accuracy=1.0', output.getvalue())
 

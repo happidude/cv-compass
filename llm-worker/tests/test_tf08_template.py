@@ -163,7 +163,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_prompt_version_suffix(self):
         config = settings(extraction='tf', prompt_rules='v4', name_style='clean')
-        self.assertTrue(prompt_version('whole', config).endswith('-r4-x4'))
+        self.assertTrue(prompt_version('whole', config).endswith('-r4-x5'))
         self.assertNotIn('x3.1', prompt_version('whole', config))
         v3 = settings(extraction='v3', prompt_rules='v4', name_style='clean')
         self.assertTrue(prompt_version('whole', v3).endswith('-r4-x3.1'))
@@ -216,8 +216,8 @@ class PromptTests(unittest.TestCase):
 
     def test_tf_prompt_snapshot_and_content(self):
         for whole_personal, expected in (
-            (True, 'bb3c95413811e779d2b60b8b32fc551f3e44d9a35c8d20a5483c2d0cde1d6e39'),
-            (False, '6a6bca22191625fc6ec359641276f5e576b59db928edfc5c5704a470b7631c31'),
+            (True, 'de9d6126c46ae9c3b11283e235e4f696f9a632f324f08625c581544ce9a68a29'),
+            (False, 'd52b9975f595d2f682b1c8b3992134d980d5d054e5c013729d0f48391970af30'),
         ):
             prompt = self.build(whole_personal=whole_personal)
             with self.subTest(whole_personal=whole_personal):
@@ -540,7 +540,7 @@ class ProviderAndPullTests(unittest.TestCase):
                         content = payload['messages'][0]['content']
                         self.assertEqual([part['text'] for part in content], [static, data])
                         self.assertIn('cache_control', content[0])
-        self.assertTrue(prompt_version('whole', config).endswith('-x4'))
+        self.assertTrue(prompt_version('whole', config).endswith('-x5'))
 
     def test_api_factory_default_tokens_for_tf(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -602,7 +602,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIsNotNone(result.extended)
         self.assertEqual(result.template.hometown.value, 'Xã Hư Cấu, tỉnh Giả Lập')
         self.assertEqual(result.template.references[0].name, 'Trần Văn Mẫu')
-        self.assertTrue(result.prompt_version.endswith('-x4'))
+        self.assertTrue(result.prompt_version.endswith('-x5'))
         self.assertEqual(provider.calls[0][0], whole_schema_tf(False))
         self.assertNotIn('display-only', provider.prompts[0])
         self.assertIn('template', result.to_dict())

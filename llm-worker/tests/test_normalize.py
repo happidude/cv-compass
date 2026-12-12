@@ -107,7 +107,9 @@ class NormalizationValidationTests(unittest.TestCase):
             row | {'cvText': 'FORBIDDEN_CV_TEXT', 'email': 'FORBIDDEN_CONTACT'} for row in ITEMS
         ]
         prompt = build_prompt(source, TAXONOMY)
-        self.assertEqual(PROMPT_VERSION, 'norm-1')
+        self.assertEqual(PROMPT_VERSION, 'norm-2')
+        self.assertIn('Zeta Vina Electronics', prompt)
+        self.assertIn('parent = "<Group>"', prompt)
         self.assertNotIn('FORBIDDEN', prompt)
         self.assertEqual(json.loads(prompt.split('ITEMS=')[1]), ITEMS)
         self.assertEqual(json.loads(prompt.split('TAXONOMY=')[1].split('\nITEMS=')[0]), TAXONOMY)

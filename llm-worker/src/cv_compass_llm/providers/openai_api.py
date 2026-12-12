@@ -26,7 +26,7 @@ def _strict_schema(schema):
         return
     schema.pop('uniqueItems', None)
     if 'oneOf' in schema:
-        # norm-1 branches are disjoint objects with different required keys.
+        # norm-2 branches are disjoint objects with different required keys.
         schema['anyOf'] = schema.pop('oneOf')
     for key, value in schema.items():
         if key in ('properties', '$defs', 'definitions', 'patternProperties'):
