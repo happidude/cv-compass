@@ -85,8 +85,9 @@ test("add, edit, confirm and delete a USER experience with no fabricated PDF evi
   await expect(article.getByRole("button", { name: /Đối chiếu/ })).toHaveCount(
     0,
   );
+  await article.getByRole("button", { name: "Thao tác kinh nghiệm" }).click();
   await article
-    .getByRole("button", { name: "Sửa kinh nghiệm", exact: true })
+    .getByRole("menuitem", { name: "Sửa kinh nghiệm", exact: true })
     .click();
   await page
     .getByLabel("Chức danh", { exact: true })
@@ -104,8 +105,9 @@ test("add, edit, confirm and delete a USER experience with no fabricated PDF evi
     article.getByText("Đã xác nhận · Nguồn USER", { exact: true }),
   ).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
+  await article.getByRole("button", { name: "Thao tác kinh nghiệm" }).click();
   await article
-    .getByRole("button", { name: "Xóa kinh nghiệm", exact: true })
+    .getByRole("menuitem", { name: "Xóa kinh nghiệm", exact: true })
     .click();
   await expect(article).toHaveCount(0);
   expect(state.writes).toHaveLength(4);
@@ -372,7 +374,8 @@ test("profile shows the estimate and saves the HR exclusion", async ({
   ).toBeVisible();
   await expect(section.getByText(/Có kỳ chỉ ghi năm/)).toBeVisible();
 
-  const edit = section.getByRole("button", {
+  await section.getByRole("button", { name: "Thao tác kinh nghiệm" }).click();
+  const edit = section.getByRole("menuitem", {
     name: "Sửa kinh nghiệm",
     exact: true,
   });
@@ -401,6 +404,7 @@ test("profile shows the estimate and saves the HR exclusion", async ({
       data: expect.objectContaining({ countInTotal: false }),
     }),
   ]);
+  await section.getByRole("button", { name: "Thao tác kinh nghiệm" }).click();
   await edit.click();
   await expect(countInTotal).not.toBeChecked();
 });

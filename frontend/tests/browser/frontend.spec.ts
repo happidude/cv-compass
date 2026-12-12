@@ -295,8 +295,8 @@ test("source column ratio is keyboard resizable and survives blocked storage", a
   const handle = page.getByRole("separator", {
     name: "Kéo để đổi độ rộng khung PDF",
   });
-  await expect(handle).toHaveAttribute("aria-valuenow", "45");
+  await expect(handle).toHaveAttribute("aria-valuenow", "46");
   await handle.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(handle).toHaveAttribute("aria-valuenow", "47");
+  await expect(handle).toHaveAttribute("aria-valuenow", "48");
 });

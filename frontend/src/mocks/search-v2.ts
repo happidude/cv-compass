@@ -109,20 +109,6 @@ export const searchV2Page = {
       aiSuggested: false,
       viaReference: false,
     },
-    {
-      id: 125,
-      fullName: "Hồ sơ khớp một phần minh họa",
-      group: "PARTIAL",
-      matchedKinds: ["TITLE"],
-      missingKinds: ["COMPANY"],
-      score: 0.4,
-      bestExperience: null,
-      matches: [],
-      unknown: [],
-      province: null,
-      aiSuggested: false,
-      viaReference: false,
-    },
   ],
   nextCursor: "synthetic-cursor",
   hasNext: true,
@@ -153,7 +139,26 @@ export const searchV2ApiHandlers = [
             nextCursor: null,
             hasNext: false,
           }
-        : searchV2Page,
+        : {
+            ...searchV2Page,
+            content: [
+              ...searchV2Page.content,
+              {
+                id: 125,
+                fullName: "Hồ sơ khớp một phần minh họa",
+                group: "PARTIAL",
+                matchedKinds: ["TITLE"],
+                missingKinds: ["COMPANY"],
+                score: 0.4,
+                bestExperience: null,
+                matches: [],
+                unknown: [],
+                province: null,
+                aiSuggested: false,
+                viaReference: false,
+              },
+            ],
+          },
     );
   }),
   http.post("/api/candidates/search/v2/person", () =>
