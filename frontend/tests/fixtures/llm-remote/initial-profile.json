@@ -1110,9 +1110,7 @@
         "reason": "MISSING_START"
       }
     ],
-    "ongoingReferenceDates": [
-      "2026-01-01"
-    ],
+    "ongoingReferenceDates": ["2026-01-01"],
     "hasYearOnlyPeriods": false
   },
   "extended": {

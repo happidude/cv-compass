@@ -169,4 +169,29 @@ class HistoryDiffTests {
                 .isEqualTo(HistoryDiff.changes(empty, two).getFirst().after())
                 .isEqualTo("{\"a\":[{\"c\":3,\"d\":2}],\"b\":1}");
     }
+
+    @Test
+    void changesPastTheDisplayLimitStillCount() {
+        var same = "x".repeat(HistoryDiff.MAX_VALUE);
+        var before = node("{\"basic\":{\"summary\":\"" + same + "a\"}}");
+        var after = node("{\"basic\":{\"summary\":\"" + same + "b\"}}");
+        assertThat(HistoryDiff.changes(before, after)).hasSize(1);
+        assertThat(HistoryDiff.changes(before, before)).isEmpty();
+    }
+
+    @Test
+    void objectFieldWithLongPrefixChangingOnlyLastKeyIsOneChange() {
+        var evidence = "e".repeat(HistoryDiff.MAX_VALUE);
+        var before =
+                node(
+                        "{\"experiences\":[{\"id\":\"1\",\"data\":{\"company\":{\"evidence\":[\""
+                                + evidence
+                                + "\"],\"raw\":\"A\"}}}]}");
+        var after =
+                node(
+                        "{\"experiences\":[{\"id\":\"1\",\"data\":{\"company\":{\"evidence\":[\""
+                                + evidence
+                                + "\"],\"raw\":\"B\"}}}]}");
+        assertThat(HistoryDiff.changes(before, after)).hasSize(1);
+    }
 }

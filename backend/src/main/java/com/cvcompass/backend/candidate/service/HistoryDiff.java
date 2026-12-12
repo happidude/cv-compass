@@ -269,14 +269,20 @@ public final class HistoryDiff {
         return node;
     }
 
+    /** Full untruncated value, so changes past the display limit still count as changes. */
     private static String text(JsonNode node) {
-        var shown = display(node);
+        var shown = full(node);
         return shown == null ? "" : shown;
     }
 
-    private static String display(JsonNode node) {
+    private static String full(JsonNode node) {
         if (node == null || node.isMissingNode() || node.isNull()) return null;
-        var shown = node.isString() ? node.asString() : canonical(node).toString();
+        return node.isString() ? node.asString() : canonical(node).toString();
+    }
+
+    private static String display(JsonNode node) {
+        var shown = full(node);
+        if (shown == null) return null;
         return shown.codePointCount(0, shown.length()) > MAX_VALUE
                 ? shown.substring(0, shown.offsetByCodePoints(0, MAX_VALUE)) + "…"
                 : shown;
