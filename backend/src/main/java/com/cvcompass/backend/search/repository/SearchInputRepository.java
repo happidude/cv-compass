@@ -80,14 +80,20 @@ public class SearchInputRepository {
         var provinces =
                 new ArrayList<>(
                         jdbc.query(
-                                "SELECT \"NAME_FOLDED\",\"NAME\",\"STATUS\" FROM \"CATALOG\".\"PROVINCE_NAMES\" WHERE "
+                                "SELECT n.\"NAME_FOLDED\",n.\"NAME\",n.\"STATUS\","
+                                        + " CASE WHEN n.\"STATUS\"='FORMER' THEN (SELECT c.\"NAME\""
+                                        + " FROM \"CATALOG\".\"PROVINCE_NAMES\" c WHERE c.\"STATUS\"='CURRENT'"
+                                        + " AND c.\"CURRENT_CODE\"=n.\"CURRENT_CODE\""
+                                        + " ORDER BY c.\"NAME_FOLDED\" LIMIT 1) END AS \"CURRENT_NAME\""
+                                        + " FROM \"CATALOG\".\"PROVINCE_NAMES\" n WHERE "
                                         + ProvinceKeys.VISIBLE,
                                 Map.of(),
                                 (rs, row) ->
                                         new Province(
                                                 rs.getString("NAME_FOLDED"),
                                                 rs.getString("NAME"),
-                                                rs.getString("STATUS"))));
+                                                rs.getString("STATUS"),
+                                                rs.getString("CURRENT_NAME"))));
         var vietnamese = Collator.getInstance(Locale.forLanguageTag("vi"));
         provinces.sort(
                 Comparator.comparing((Province p) -> !"CURRENT".equals(p.status()))

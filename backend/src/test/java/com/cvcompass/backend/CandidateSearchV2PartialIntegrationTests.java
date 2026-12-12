@@ -284,12 +284,99 @@ class CandidateSearchV2PartialIntegrationTests extends CandidateSearchTestSuppor
                         .path("content");
         assertThat(ids(rows)).contains(linked, raw1, raw2);
         for (var row : rows) {
+            if (!List.of(linked, raw1, raw2).contains(row.path("id").asLong())) continue;
             long expected = row.path("id").asLong() == raw1 ? chip1 : chip2;
             var match = row.path("matches").get(0);
             assertThat(match.path("kind").asString()).isEqualTo("COMPANY_NAME_FAMILY");
             assertThat(match.path("value").asLong()).isEqualTo(expected);
         }
         assertThat(member1).isPositive();
+    }
+
+    @Test
+    void chipsSplitAcrossPositionsOrGroupsOnlyEverReachPartial() throws Exception {
+        long title = title(unique("SP role"));
+        long a = company(unique("SP A"), null, "USER");
+        String product = "spprod" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        long split = profile(); // title and company live in different experiences
+        experience(split, a, null);
+        experience(split, null, title);
+        long unlinked = profile(); // title with only unlinked raw company text (no catalog link)
+        experience(unlinked, null, title);
+        long freeSplit = profile(); // free text in another experience than the company
+        experience(freeSplit, a, null);
+        product(freeSplit, experience(freeSplit, null, null), product);
+        for (long id : new long[] {split, unlinked, freeSplit}) indexer.rebuild(id);
+        var position =
+                "\"titles\":{\"ids\":["
+                        + title
+                        + "],\"equivalent\":false},\"companies\":{\"ids\":["
+                        + a
+                        + "]}";
+        var rows = query(position, 30, null).path("content");
+        assertThat(groupOf(rows, split)).isEqualTo("PARTIAL");
+        assertThat(groupOf(rows, unlinked)).isEqualTo("PARTIAL");
+        var freeRows =
+                query(
+                                "\"companies\":{\"ids\":["
+                                        + a
+                                        + "]},\"freeText\":[\""
+                                        + product
+                                        + "\"]",
+                                30,
+                                null)
+                        .path("content");
+        assertThat(groupOf(freeRows, freeSplit)).isEqualTo("PARTIAL");
+    }
+
+    @Test
+    void groupsComeOutInExactEquivalentPartialUnknownOrder() throws Exception {
+        long title = mappedTitle("SALES", "DIRECTOR");
+        long equivalentTitle = mappedTitle("SALES", "DIRECTOR");
+        long a = company(unique("OR A"), null, "USER");
+        String product = "orprod" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        long exact = profile();
+        product(exact, experience(exact, a, title), product);
+        long equivalent = profile();
+        product(equivalent, experience(equivalent, a, equivalentTitle), product);
+        long partial = profile();
+        experience(partial, a, null);
+        long unknown = profile();
+        experience(unknown, a, title); // meets title+company, products unknown
+        for (long id : new long[] {exact, equivalent, partial, unknown}) indexer.rebuild(id);
+        var rows =
+                query(
+                                "\"titles\":{\"ids\":["
+                                        + title
+                                        + "]},\"companies\":{\"ids\":["
+                                        + a
+                                        + "]},\"products\":{\"text\":[\""
+                                        + product
+                                        + "\"]}",
+                                30,
+                                null)
+                        .path("content");
+        assertThat(ids(rows)).containsExactly(exact, equivalent, partial, unknown);
+        var groups = new ArrayList<String>();
+        rows.forEach(r -> groups.add(r.path("group").asString()));
+        assertThat(groups).containsExactly("EXACT", "EQUIVALENT", "PARTIAL", "UNKNOWN");
+    }
+
+    private static String groupOf(JsonNode rows, long id) {
+        for (var r : rows) if (r.path("id").asLong() == id) return r.path("group").asString();
+        return null;
+    }
+
+    private long mappedTitle(String function, String seniority) {
+        long id = title(unique("OR mapped"));
+        jdbc.update(
+                "UPDATE \"CATALOG\".\"ENTRIES\" SET"
+                        + " \"FUNCTION_CODES\"=?::text[],\"SENIORITY_CODE\"=?,\"PROPOSED_LABEL\"='Synthetic'"
+                        + " WHERE \"ID\"=?",
+                new String[] {function},
+                seniority,
+                id);
+        return id;
     }
 
     private void rawExperience(long candidate, String company) {
