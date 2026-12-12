@@ -245,6 +245,10 @@ class SearchInputV2IntegrationTests extends CandidateSearchTestSupport {
             assertThat(p.path("code").asString())
                     .isEqualTo(CatalogText.fold(p.path("name").asString()));
             (isFormer ? former : current).add(p.path("name").asString());
+            if (p.path("code").asString().equals("ha giang"))
+                assertThat(p.path("currentName").asString()).isEqualTo("Tuyên Quang");
+            if (p.path("code").asString().equals("ha noi"))
+                assertThat(p.path("currentName").isNull()).isTrue();
         }
         assertThat(current).hasSize(34).isSortedAccordingTo(collator);
         assertThat(former).hasSize(29).isSortedAccordingTo(collator).contains("Bình Dương");

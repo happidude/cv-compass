@@ -92,6 +92,30 @@ class ProfileDocumentSourceIntegrationTests {
         var node = json.valueToTree(queries.detail(candidate));
         assertThat(node.path("basicSource").asString()).isEqualTo("UPLOAD");
         assertThat(node.path("basicAutoApproved").asBoolean()).isFalse();
+        // The flag is derived, so assert it really reaches the serialized JSON.
+        var autoNode =
+                java.util.stream.StreamSupport.stream(node.path("experiences").spliterator(), false)
+                        .filter(e -> auto.toString().equals(e.path("id").asString()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(autoNode.path("autoApproved").isBoolean()).isTrue();
+        assertThat(autoNode.path("autoApproved").asBoolean()).isTrue();
+        for (var e : node.path("experiences")) assertThat(e.has("autoApproved")).isTrue();
+    }
+
+    @Test
+    void extendedItemJsonCarriesAutoApproved() {
+        long candidate = candidate("MAPPING");
+        long imported = document(candidate, true);
+        jdbc.update(
+                "INSERT INTO \"CANDIDATE\".\"LANGUAGES\" (\"CANDIDATE_ID\",\"DOCUMENT_ID\",\"STATE\",\"ORIGIN\",\"LANGUAGE_RAW\",\"LANGUAGE_FOLDED\",\"LANGUAGE_CODE\") VALUES (?,?,'UNVERIFIED','USER','Synthetic English','synthetic english','en')",
+                candidate,
+                imported);
+        var languages =
+                json.valueToTree(queries.detail(candidate)).path("extended").path("languages");
+        assertThat(languages.size()).isEqualTo(1);
+        assertThat(languages.get(0).path("autoApproved").isBoolean()).isTrue();
+        assertThat(languages.get(0).path("autoApproved").asBoolean()).isFalse();
     }
 
     @Test
