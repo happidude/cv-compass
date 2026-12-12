@@ -18,6 +18,7 @@ from urllib.request import ProxyHandler
 from cv_compass_llm.cli import create_provider, main
 from cv_compass_llm.config import (
     API_KEY_ENV,
+    BENCH_ENV_KEYS,
     PullConfigError,
     load_bench_config,
     load_config,
@@ -488,12 +489,26 @@ class ApiConfigurationTests(unittest.TestCase):
 
     def test_example_files_are_valid_bench_configs_with_environment_keys(self):
         root = Path(__file__).resolve().parents[1]
-        for provider in ('openai', 'anthropic'):
-            settings = load_bench_config(
-                root / f'.env.{provider}.example', {API_KEY_ENV[provider]: KEY}
-            )
-            self.assertEqual(settings.provider, provider)
-            self.assertEqual(settings.api_key, KEY)
+        lines = (root / '.env.example').read_text(encoding='utf-8').splitlines()
+        pairs = [line.partition('=')[::2] for line in lines if line and not line.startswith('#')]
+        keys = {key.strip() for key, _ in pairs}
+        # The placeholder key would take precedence over the environment value in bench.
+        kept = [
+            f'{key}={value}'
+            for key, value in pairs
+            if key.strip() in BENCH_ENV_KEYS and key.strip() != API_KEY_ENV['openai']
+        ]
+        self.assertEqual(
+            {key for key in keys if key not in BENCH_ENV_KEYS},
+            {'CVC_LLM_BACKEND_URL', 'CVC_NORM_BATCH'},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'bench.env'
+            path.write_text('\n'.join(kept) + '\n', encoding='utf-8')
+            settings = load_bench_config(path, {API_KEY_ENV['openai']: KEY})
+        self.assertEqual(settings.provider, 'openai')
+        self.assertEqual(settings.api_key, KEY)
+        self.assertEqual(settings.model, dict(pairs)['CVC_LLM_MODEL'])
 
     def test_api_providers_are_rejected_by_pull_normalize_check_and_bench_norm(self):
         with tempfile.TemporaryDirectory() as directory:

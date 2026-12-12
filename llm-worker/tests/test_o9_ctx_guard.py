@@ -469,15 +469,36 @@ class ConfigTests(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / '.env.example'
         text = path.read_text(encoding='utf-8')
         listed = re.findall(r'^\s*(?:#\s*)?(CVC_LLM_[A-Z_]+)=', text, re.MULTILINE)
-        self.assertEqual(set(listed), set(ENV_KEYS.values()) - {'CVC_LLM_WORKER_TOKEN'})
+        self.assertLessEqual(set(listed), set(ENV_KEYS.values()))
         self.assertEqual(len(listed), len(set(listed)))
+        removed = {
+            'CVC_LLM_FALLBACK_MODEL',
+            'CVC_LLM_FALLBACK_DROP_RATIO',
+            'CVC_LLM_BASE_URL',
+            'CVC_LLM_NUM_CTX',
+            'CVC_LLM_KEEP_ALIVE',
+            'CVC_LLM_THINK',
+            'CVC_LLM_CTX_GUARD',
+            'CVC_LLM_CTX_CHARS_PER_TOKEN',
+        }
+        self.assertFalse(removed & set(listed))
+        self.assertNotIn('ANTHROPIC_API_KEY', text)
         values = _read_env(path, True)
         self.assertNotIn('CVC_LLM_WORKER_NAME', values)
+        self.assertEqual(values['CVC_LLM_PROVIDER'], 'openai')
+        self.assertEqual(values['CVC_LLM_EXTRACTION'], 'tf')
         cfg = load_pull_config(
-            {'CVC_LLM_WORKER_TOKEN': TOKEN, 'CVC_LLM_MODEL': 'synthetic-model'},
+            {
+                'CVC_LLM_WORKER_TOKEN': TOKEN,
+                'OPENAI_API_KEY': 'synthetic-api-key',
+            },
             path,
             env_file_explicit=True,
         )
+        self.assertEqual(cfg.llm.provider, 'openai')
+        self.assertEqual(cfg.llm.extraction, 'tf')
+        self.assertEqual(cfg.llm.reasoning_effort, 'low')
+        self.assertFalse(cfg.llm.fallback_model)
         self.assertFalse(cfg.llm.ctx_guard)
         self.assertFalse(cfg.llm.ctx_fine_tiers)
 
