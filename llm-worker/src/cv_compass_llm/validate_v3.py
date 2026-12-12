@@ -4,7 +4,7 @@ import re
 import unicodedata
 
 from .dates import find_dates
-from .evidence import locate
+from .evidence import locate, locate_value
 from .schema import (
     DOMAIN_OTHER_PREFIX,
     DOMAINS_V0,
@@ -102,18 +102,27 @@ def _fold_name(text: str) -> str:
     return ' '.join(plain.lower().split())
 
 
-def _anchors(experiences: tuple) -> list[tuple[tuple[int, int], int]]:
-    """Start of each position's block: its earliest own evidence, in document order."""
+def _anchors(experiences: tuple, block) -> list[tuple[tuple[int, int], int]]:
+    """Start of each position's block, taken only from its own title heading.
+
+    Any doubt (repeated title, non-monotonic order) disables relinking for the whole CV, so
+    claimed positions are kept rather than guessed.
+    """
+    texts = [span.text.casefold() for span in block.spans]
     anchors = []
     for position, experience in enumerate(experiences):
-        # The title heading opens the block; company/period quotes may be shared or listed earlier.
         found = experience.evidence.get('title') or None
-        starts = [
-            (item.page, item.start) for item in ([found] if found else experience.evidence.values())
-        ]
-        if starts:
-            anchors.append((min(starts), position))
-    return sorted(anchors)
+        if found is None:
+            continue
+        needle = found.text.casefold()
+        if not needle.strip() or sum(text.count(needle) for text in texts) != 1:
+            return []
+        near = experience.evidence.get('period') or experience.evidence.get('company')
+        chosen = (locate_value(found.text, block, near) if near is not None else None) or found
+        anchors.append(((chosen.page, chosen.start), position))
+    if any(left[0] >= right[0] for left, right in zip(anchors, anchors[1:])):
+        return []
+    return anchors
 
 
 def _owner(anchors: list, evidence) -> int | None:
@@ -128,7 +137,8 @@ def _owner(anchors: list, evidence) -> int | None:
 
 def _products(raw: list, parents: tuple, source_indices: dict, block, issues: list[Issue]) -> tuple:
     products = []
-    anchors = _anchors(parents)
+    anchors = _anchors(parents, block)
+    starts = dict((position, start) for start, position in anchors)
     for index, item in enumerate(raw):
         items = _limited(item['products'], 30, 'products', issues)
         if not items:
@@ -148,7 +158,6 @@ def _products(raw: list, parents: tuple, source_indices: dict, block, issues: li
                 continue
             position = claimed
             owner = _owner(anchors, source)
-            starts = dict((index, start) for start, index in anchors)
             own = starts.get(claimed)
             if (
                 owner is not None
