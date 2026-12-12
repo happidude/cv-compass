@@ -1,5 +1,6 @@
 package com.cvcompass.backend.ingestion.service;
 
+import com.cvcompass.backend.ingestion.api.OcrExtractionEligibility;
 import com.cvcompass.backend.ingestion.api.OcrExtractionReader;
 import com.cvcompass.backend.ingestion.enums.OcrProtocol;
 import java.util.ArrayList;
@@ -29,8 +30,10 @@ public class StoredOcrExtractionReader implements OcrExtractionReader {
         }
         return jdbc.query(
                 """
-                SELECT "ID" FROM "INGESTION"."EXTRACTIONS" WHERE "ID">? AND "ID"<=? ORDER BY "ID" LIMIT ?
-                """,
+                SELECT e."ID" FROM "INGESTION"."EXTRACTIONS" e WHERE e."ID">? AND e."ID"<=? AND\s
+                """
+                        + OcrExtractionEligibility.mappable("e")
+                        + " ORDER BY e.\"ID\" LIMIT ?",
                 (rs, n) -> rs.getLong(1),
                 afterId,
                 upperId,

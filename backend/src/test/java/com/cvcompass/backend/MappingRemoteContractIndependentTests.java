@@ -151,6 +151,7 @@ class MappingRemoteContractIndependentTests {
                 mapping.register(
                         MappingRemoteFixtures.definition().revision(),
                         MappingRemoteFixtures.definition());
+        mapping.activate(config);
         jdbc.update(
                 "INSERT INTO \"MAPPING\".\"JOBS\" (\"EXTRACTION_ID\",\"CONFIG_ID\",\"ENGINE_VERSION\",\"MAX_ATTEMPTS\") VALUES (?,?,'llm-extraction/1.0',5)",
                 extraction,

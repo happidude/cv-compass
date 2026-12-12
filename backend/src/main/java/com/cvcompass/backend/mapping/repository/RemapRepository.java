@@ -21,7 +21,7 @@ public class RemapRepository {
             """
             SELECT r.*,
               (SELECT count(*) FROM "MAPPING"."JOBS" j WHERE j."REMAP_RUN_ID"=r."ID" AND j."STATUS"='COMPLETED') AS completed,
-              (SELECT count(*) FROM "MAPPING"."JOBS" j WHERE j."REMAP_RUN_ID"=r."ID" AND j."STATUS"='FAILED') AS failed,
+              (SELECT count(*) FROM "MAPPING"."JOBS" j WHERE j."REMAP_RUN_ID"=r."ID" AND j."STATUS"='FAILED' AND j."ERROR_CODE" IS DISTINCT FROM 'EXTRACTION_SUPERSEDED') AS failed,
               (SELECT count(*) FROM "MAPPING"."JOBS" j WHERE j."REMAP_RUN_ID"=r."ID" AND j."STATUS" IN ('PENDING','PROCESSING')) AS pending
             FROM "MAPPING"."REMAP_RUNS" r
             """;
@@ -87,9 +87,12 @@ public class RemapRepository {
                 (org.springframework.jdbc.core.ResultSetExtractor<Void>) rs -> null);
         return jdbc.queryForObject(
                 """
-                SELECT count(*) FROM "MAPPING"."JOBS"
-                WHERE "REMAP_RUN_ID" IS NOT NULL AND "STATUS" IN ('PENDING','PROCESSING')
-                """,
+                SELECT count(*) FROM "MAPPING"."JOBS" j
+                WHERE j."REMAP_RUN_ID" IS NOT NULL AND j."STATUS" IN ('PENDING','PROCESSING')
+                AND NOT (
+                """
+                        + MappingRepository.remoteOfInactiveConfig("j")
+                        + ")",
                 Long.class);
     }
 

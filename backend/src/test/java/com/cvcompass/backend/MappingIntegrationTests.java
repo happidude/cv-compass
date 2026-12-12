@@ -348,15 +348,9 @@ class MappingIntegrationTests {
                     low = rows.getLong(1);
                 }
             }
-            long high =
-                    jdbc.queryForObject(
-                            """
-                    INSERT INTO "INGESTION"."EXTRACTIONS" ("CV_DOCUMENT_ID","PROCESSING_JOB_ID","RAW_TEXT","EXTRACTION_METHOD")
-                    SELECT "CV_DOCUMENT_ID","PROCESSING_JOB_ID",'Synthetic later','TEXT_EXTRACTION'
-                    FROM "INGESTION"."EXTRACTIONS" WHERE "ID"=? RETURNING "ID"
-                    """,
-                            Long.class,
-                            source);
+            // TF-FIX F2: only the newest extraction of a document is mapped, so the higher id must
+            // belong to another document for the late-committed lower id to stay eligible.
+            long high = seed();
             assertThat(high).isGreaterThan(low);
             while (mapping.scan(1) == 1) {}
             assertThat(
@@ -787,7 +781,15 @@ class MappingIntegrationTests {
                 """,
                                 Integer.class,
                                 document))
-                .isEqualTo(2);
+                .isEqualTo(1);
+        // TF-FIX F2: only the newest extraction of a document is mapped.
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT \"EXTRACTION_ID\" FROM \"MAPPING\".\"JOBS\" WHERE \"EXTRACTION_ID\" IN (?,?)",
+                                Long.class,
+                                first,
+                                second))
+                .containsExactly(second);
         assertThat(
                         jdbc.queryForMap(
                                 "SELECT * FROM \"INGESTION\".\"IMPORT_BATCHES\" WHERE \"ID\"=?",

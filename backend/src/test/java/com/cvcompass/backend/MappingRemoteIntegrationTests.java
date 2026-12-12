@@ -165,6 +165,7 @@ class MappingRemoteIntegrationTests {
                                                 definition)
                                         .revision();
         long config = mapping.register(revision, definition);
+        mapping.activate(config);
         return jdbc.queryForObject(
                 """
                 INSERT INTO "MAPPING"."JOBS" ("EXTRACTION_ID","CONFIG_ID","ENGINE_VERSION","MAX_ATTEMPTS")
@@ -178,6 +179,10 @@ class MappingRemoteIntegrationTests {
 
     private MappingRemoteService.Reply claimEngine(String engine) {
         var body = MappingRemoteFixtures.claimBody();
+        // Remote claims only serve the active config, so point it at the config of this engine.
+        jdbc.update(
+                "UPDATE \"MAPPING\".\"SETTINGS\" SET \"ACTIVE_CONFIG_ID\"=COALESCE((SELECT \"CONFIG_ID\" FROM \"MAPPING\".\"JOBS\" WHERE \"ENGINE_VERSION\"=? ORDER BY \"ID\" DESC LIMIT 1),\"ACTIVE_CONFIG_ID\") WHERE \"ID\"=1",
+                engine);
         body.putArray("engineVersions").add(engine);
         return remote.claim("synthetic_worker", UUID.randomUUID(), HASH, body.toString());
     }

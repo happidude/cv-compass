@@ -39,6 +39,7 @@ class RemapIntegrationTests {
     @Autowired MappingRepository jobs;
     @Autowired com.cvcompass.backend.mapping.repository.MappingRemoteRepository remoteJobs;
     @Autowired RemapService remaps;
+    @Autowired com.cvcompass.backend.mapping.repository.RemapRepository remapRepository;
     @Autowired RemapProperties properties;
     private long config;
     private long previousConfig;
@@ -209,9 +210,26 @@ class RemapIntegrationTests {
     }
 
     @Test
+    void remoteJobsOfInactiveConfigDoNotUseRemapCapacityButInProcessJobsDo() {
+        var definition = com.cvcompass.backend.mapping.service.MappingRemoteFixtures.definition();
+        long remoteConfig = mapping.register(definition.revision(), definition);
+        long remote = extraction(null, "2026-11-01T00:00:00Z", false);
+        long local = extraction(null, "2026-11-01T00:00:00Z", false);
+        long run = remaps.create(scope("ALL"), "synthetic-admin").id();
+        jobs.enqueue(remote, remoteConfig, "llm-extraction/1.0", 3, 10, run);
+        jobs.enqueue(local, previousConfig, ENGINE, 3, 10, run);
+        // Active config is the in-process one: the remote job can never be claimed, the pinned
+        // local can.
+        assertThat(remapRepository.lockPendingCapacity()).isEqualTo(1);
+        mapping.activate(remoteConfig);
+        assertThat(remapRepository.lockPendingCapacity()).isEqualTo(2);
+    }
+
+    @Test
     void remoteClaimAlsoSelectsFreshJobsBeforeRemaps() {
         var definition = com.cvcompass.backend.mapping.service.MappingRemoteFixtures.definition();
         long remoteConfig = mapping.register(definition.revision(), definition);
+        mapping.activate(remoteConfig);
         long old = extraction(null, "2026-11-01T00:00:00Z");
         long fresh = extraction(null, "2026-11-02T00:00:00Z");
         jobs.enqueue(old, remoteConfig, "llm-extraction/1.0", 3, 10, null);
