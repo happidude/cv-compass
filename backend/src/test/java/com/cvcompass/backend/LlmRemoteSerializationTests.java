@@ -10,6 +10,7 @@ import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
 import com.cvcompass.backend.candidate.repository.PublicationRepository;
 import com.cvcompass.backend.candidate.service.*;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
+import com.cvcompass.backend.ingestion.candidateapi.DocumentSource;
 import com.cvcompass.backend.mapping.api.CompletedMappings;
 import com.cvcompass.backend.mapping.dto.MappingClaim;
 import com.cvcompass.backend.mapping.repository.CompletedMappingRepository;
@@ -44,6 +45,15 @@ class LlmRemoteSerializationTests {
     void setUp() {
         var json = LlmRemoteContractFixtures.JSON;
         when(documents.valid(12)).thenReturn(true);
+        // Same source the HTTP path reads for the uploaded synthetic document.
+        when(documents.sources(any()))
+                .thenAnswer(
+                        call -> {
+                            var sources = new java.util.HashMap<Long, DocumentSource>();
+                            call.<java.util.Collection<Long>>getArgument(0)
+                                    .forEach(id -> sources.put(id, DocumentSource.UPLOAD));
+                            return sources;
+                        });
         when(documents.lockAndResolve(12)).thenReturn(1L);
         when(documents.list(1))
                 .thenReturn(

@@ -38,19 +38,27 @@ final class SearchV2Evidence {
                         .addValue("productThreshold", properties.getProductSimilarity())
                         .addValue("freeThreshold", properties.getFreeTextSimilarity())
                         .addValue("aboutWeight", properties.getAboutWeight())
-                        .addValue("referenceWeight", properties.getReferenceWeight());
+                        .addValue("referenceWeight", properties.getReferenceWeight())
+                        .addValue(
+                                "familyCompanies",
+                                SearchV2Families.ids(jdbc, properties, c.companies()));
+        boolean prefixes = properties.isPartialEnabled();
         var groups = new ArrayList<String>();
         for (int n = 0; n < page.size(); n++) {
             var hit = page.get(n);
             p.addValue("candidate" + n, hit.result().id())
                     .addValue("group" + n, hit.groupId())
-                    .addValue("singleton" + n, hit.singleton());
+                    .addValue("singleton" + n, hit.singleton())
+                    // A PARTIAL hit may take its evidence from any position of the candidate.
+                    .addValue("partial" + n, hit.rank() == 3);
             groups.add(
                     "(CAST(:candidate"
                             + n
                             + " AS bigint),CAST(:group"
                             + n
                             + " AS uuid),CAST(:singleton"
+                            + n
+                            + " AS boolean),CAST(:partial"
                             + n
                             + " AS boolean))");
         }
@@ -103,12 +111,40 @@ final class SearchV2Evidence {
                     SELECT e."CANDIDATE_ID",'COMPANY','COMPANY',
                       CASE WHEN chosen.entry_id=ANY(CAST(:companies AS bigint[])) THEN 'ALIAS' ELSE 'GROUP' END,
                       CASE WHEN chosen.entry_id=ANY(CAST(:companies AS bigint[])) THEN 1 ELSE :groupScore END,
-                      CASE WHEN chosen.entry_id=ANY(CAST(:companies AS bigint[])) THEN chosen.entry_id ELSE chosen.parent_id END::text,
+                      CASE WHEN chosen.entry_id=ANY(CAST(:companies AS bigint[])) THEN chosen.entry_id ELSE COALESCE(chosen.parent_id,(CAST(:companies AS bigint[]))[1]) END::text,
                       e."ID",NULL::bigint,'COMPANY',e."DOCUMENT_ID",0,1
                     FROM rows e JOIN catalog_names chosen
                       ON chosen.kind='COMPANY' AND chosen.folded=e."COMPANY_FOLDED"
                     WHERE e."COMPANY_ID" IS NULL
+                      AND (chosen.entry_id=ANY(CAST(:companies AS bigint[]))
+                        OR chosen.parent_id=ANY(CAST(:companies AS bigint[])))
                     """);
+            if (c.companies().includeGroup()) {
+                branches.add(
+                        """
+                        SELECT e."CANDIDATE_ID",'COMPANY','COMPANY','COMPANY_NAME_FAMILY',:groupScore,chosen."ID"::text,
+                          e."ID",NULL::bigint,'COMPANY',e."DOCUMENT_ID",0,1
+                        FROM rows e JOIN "CATALOG"."ENTRIES" co ON co."ID"=e."COMPANY_ID"
+                        JOIN "CATALOG"."ENTRIES" chosen ON chosen."ID"=ANY(CAST(:companies AS bigint[]))
+                        WHERE co."ID"=ANY(CAST(:familyCompanies AS bigint[]))
+                          AND co."PARENT_ID" IS DISTINCT FROM chosen."ID"
+                          AND starts_with(co."NAME_FOLDED",chosen."NAME_FOLDED"||' ')
+                        """);
+                // Unlinked rows match by raw name; the chip is the one the member name starts with.
+                branches.add(
+                        """
+                        SELECT e."CANDIDATE_ID",'COMPANY','COMPANY','COMPANY_NAME_FAMILY',:groupScore,chip."ID"::text,
+                          e."ID",NULL::bigint,'COMPANY',e."DOCUMENT_ID",0,1
+                        FROM rows e JOIN catalog_names chosen
+                          ON chosen.kind='COMPANY' AND chosen.folded=e."COMPANY_FOLDED"
+                        JOIN "CATALOG"."ENTRIES" member ON member."ID"=chosen.entry_id
+                        JOIN "CATALOG"."ENTRIES" chip ON chip."ID"=ANY(CAST(:companies AS bigint[]))
+                        WHERE e."COMPANY_ID" IS NULL
+                          AND chosen.entry_id=ANY(CAST(:familyCompanies AS bigint[]))
+                          AND member."PARENT_ID" IS DISTINCT FROM chip."ID"
+                          AND starts_with(member."NAME_FOLDED",chip."NAME_FOLDED"||' ')
+                        """);
+            }
         }
         if (!c.products().text().isEmpty()) {
             p.addValue("productText", c.products().text().toArray(String[]::new))
@@ -142,22 +178,40 @@ final class SearchV2Evidence {
         }
         for (int n = 0; n < c.freeText().size(); n++) {
             String param = "free" + n;
-            p.addValue(param, CatalogText.fold(c.freeText().get(n)))
+            String folded = CatalogText.fold(c.freeText().get(n));
+            p.addValue(param, folded)
+                    .addValue(
+                            param + "Re",
+                            "(^|[^[:alnum:]])" + CandidateSearchV2Repository.regexLiteral(folded))
                     .addValue(param + "Raw", c.freeText().get(n));
+            boolean prefix = prefixes && folded.codePointCount(0, folded.length()) >= 3;
+            String similarity = "word_similarity(:" + param + ",source.folded)";
+            String prefixRe = ":" + param + "Re";
+            String score =
+                    prefix
+                            ? "CASE WHEN source.folded ~ "
+                                    + prefixRe
+                                    + " THEN GREATEST("
+                                    + similarity
+                                    + ",CAST(:freeThreshold AS real)) ELSE "
+                                    + similarity
+                                    + " END"
+                            : similarity;
             branches.add(
                     "SELECT e.\"CANDIDATE_ID\",'FREE_TEXT','FREE_TEXT"
                             + n
                             + "',CASE WHEN source.folded=:"
                             + param
-                            + " THEN 'EXACT' ELSE 'FUZZY' END,word_similarity(:"
-                            + param
-                            + ",source.folded)::numeric,:"
+                            + " THEN 'EXACT' ELSE 'FUZZY' END,("
+                            + score
+                            + ")::numeric,:"
                             + param
                             + "Raw,e.\"ID\",source.product_id,source.field,source.document_id,0,"
                             + (4 + n)
                             + " FROM rows e CROSS JOIN LATERAL (SELECT e.\"TITLE_FOLDED\" AS folded,NULL::bigint AS product_id,'TITLE' AS field,e.\"DOCUMENT_ID\" AS document_id UNION ALL SELECT e.\"COMPANY_FOLDED\",NULL::bigint,'COMPANY',e.\"DOCUMENT_ID\" UNION ALL SELECT pd.\"NAME_FOLDED\",pd.\"ID\",'PRODUCT_NAME',pd.\"DOCUMENT_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\") source WHERE word_similarity(:"
                             + param
-                            + ",source.folded)>=:freeThreshold");
+                            + ",source.folded)>=:freeThreshold"
+                            + (prefix ? " OR source.folded ~ " + prefixRe : ""));
         }
         for (int n = 0; n < c.freeText().size(); n++) {
             String param = "free" + n;
@@ -190,7 +244,7 @@ final class SearchV2Evidence {
         String sql =
                 "WITH "
                         + SearchV2Aliases.CTE
-                        + ", page(candidate_id,group_id,singleton) AS (VALUES "
+                        + ", page(candidate_id,group_id,singleton,partial) AS (VALUES "
                         + String.join(",", groups)
                         + "), "
                         + """
@@ -198,8 +252,8 @@ final class SearchV2Evidence {
                   SELECT e."CANDIDATE_ID",e."ID",e."TITLE_ID",e."COMPANY_ID",e."DOCUMENT_ID",ix."TITLE_FOLDED",ix."COMPANY_FOLDED"
                   FROM page JOIN "CANDIDATE"."EXPERIENCES" e ON e."CANDIDATE_ID"=page.candidate_id
                   LEFT JOIN "SEARCH"."EXPERIENCE_INDEX" ix ON ix."EXPERIENCE_ID"=e."ID"
-                  WHERE NOT e."DELETED" AND COALESCE(ix."GROUP_ID",e."ID")=page.group_id
-                    AND (ix."EXPERIENCE_ID" IS NULL)=page.singleton
+                  WHERE NOT e."DELETED" AND (page.partial OR (COALESCE(ix."GROUP_ID",e."ID")=page.group_id
+                    AND (ix."EXPERIENCE_ID" IS NULL)=page.singleton))
                 ), evidence(candidate_id,criterion,key,kind,score,value,experience_id,product_id,field,document_id,priority,ordinal) AS (
                 """
                         + String.join(" UNION ALL ", branches)

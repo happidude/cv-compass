@@ -28,6 +28,9 @@ import org.springframework.test.context.DynamicPropertySource;
             "cv.candidate.publication.enabled=false",
             "cv.search.nightly-cron=-",
             "cv.search.v2.enabled=true",
+            // Legacy assertions pin full-match groups; PARTIAL is covered by
+            // CandidateSearchV2PartialIntegrationTests.
+            "cv.search.v2.partial-enabled=false",
             "cv.search.v2.suggestions-refresh-cron=-"
         })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)

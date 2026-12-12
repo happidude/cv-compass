@@ -29,8 +29,10 @@ import tools.jackson.databind.JsonNode;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-            "cv.candidate.publication.enabled=false", "cv.search.nightly-cron=-",
-            "cv.search.v2.enabled=true", "cv.search.v2.suggestions-refresh-cron=-"
+            "cv.candidate.publication.enabled=false",
+            "cv.search.nightly-cron=-",
+            "cv.search.v2.enabled=true",
+            "cv.search.v2.suggestions-refresh-cron=-"
         })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @ExtendWith(OutputCaptureExtension.class)
@@ -243,6 +245,10 @@ class SearchInputV2IntegrationTests extends CandidateSearchTestSupport {
             assertThat(p.path("code").asString())
                     .isEqualTo(CatalogText.fold(p.path("name").asString()));
             (isFormer ? former : current).add(p.path("name").asString());
+            if (p.path("code").asString().equals("ha giang"))
+                assertThat(p.path("currentName").asString()).isEqualTo("Tuyên Quang");
+            if (p.path("code").asString().equals("ha noi"))
+                assertThat(p.path("currentName").isNull()).isTrue();
         }
         assertThat(current).hasSize(34).isSortedAccordingTo(collator);
         assertThat(former).hasSize(29).isSortedAccordingTo(collator).contains("Bình Dương");

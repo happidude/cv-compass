@@ -16,4 +16,6 @@ public record Profile(
         List<CandidateDocuments.Document> documents,
         ExperienceSummary experienceSummary,
         Extended extended,
-        Template template) {}
+        Template template,
+        String basicSource,
+        boolean basicAutoApproved) {}

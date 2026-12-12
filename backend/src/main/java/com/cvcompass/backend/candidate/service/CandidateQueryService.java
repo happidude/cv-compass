@@ -1,5 +1,6 @@
 package com.cvcompass.backend.candidate.service;
 
+import com.cvcompass.backend.candidate.dto.Experience;
 import com.cvcompass.backend.candidate.dto.ExperienceReadRow;
 import com.cvcompass.backend.candidate.dto.Extended;
 import com.cvcompass.backend.candidate.dto.ExtendedItem;
@@ -15,9 +16,13 @@ import com.cvcompass.backend.candidate.mapping.SalaryParser;
 import com.cvcompass.backend.candidate.repository.CandidateProfileRepository;
 import com.cvcompass.backend.candidate.repository.ExtendedRepository;
 import com.cvcompass.backend.ingestion.candidateapi.CandidateDocuments;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -60,6 +65,21 @@ public class CandidateQueryService {
         var linkedDocuments = documents.list(id);
         var groups = ExperienceGroups.group(experienceRows, linkedDocuments);
         var totals = experienceTotals.summarize(experienceRows, linkedDocuments);
+        var experiences = experienceRows.stream().map(ExperienceReadRow::experience).toList();
+        var extendedView =
+                new Extended(
+                        ExtendedGroups.products(extended.products(id), groups, linkedDocuments),
+                        ExtendedGroups.merge(extended.skills(id), linkedDocuments),
+                        ExtendedGroups.merge(extended.educations(id), linkedDocuments),
+                        ExtendedGroups.merge(extended.languages(id), linkedDocuments),
+                        ExtendedGroups.merge(extended.certificates(id), linkedDocuments));
+        var templateView = template(id, linkedDocuments);
+        var byDocument = documentSources(experiences, extendedView, templateView, linkedDocuments);
+        // Basic has no document column: a mapped basic is IMPORT only when every linked document
+        // is IMPORT, so a later UPLOAD (which may have supplied a value) is never hidden.
+        String basicSource = basicSource(row.basicOrigin(), linkedDocuments, byDocument);
+        boolean basicAutoApproved =
+                "IMPORT".equals(basicSource) && "UNVERIFIED".equals(row.basicState());
         return new Profile(
                 id,
                 row.version(),
@@ -67,17 +87,87 @@ public class CandidateQueryService {
                 row.basicState(),
                 row.basicOrigin(),
                 row.extensions(),
-                experienceRows.stream().map(ExperienceReadRow::experience).toList(),
+                experiences.stream()
+                        .map(e -> e.withDocumentSource(source(byDocument, e.documentId())))
+                        .toList(),
                 groups,
                 linkedDocuments,
                 totals,
                 new Extended(
-                        ExtendedGroups.products(extended.products(id), groups, linkedDocuments),
-                        ExtendedGroups.merge(extended.skills(id), linkedDocuments),
-                        ExtendedGroups.merge(extended.educations(id), linkedDocuments),
-                        ExtendedGroups.merge(extended.languages(id), linkedDocuments),
-                        ExtendedGroups.merge(extended.certificates(id), linkedDocuments)),
-                template(id, linkedDocuments));
+                        withSources(extendedView.products(), byDocument),
+                        withSources(extendedView.skills(), byDocument),
+                        withSources(extendedView.educations(), byDocument),
+                        withSources(extendedView.languages(), byDocument),
+                        withSources(extendedView.certificates(), byDocument)),
+                new Template(
+                        withSources(templateView.references(), byDocument),
+                        templateView.referencesOnRequest(),
+                        withSources(templateView.achievements(), byDocument),
+                        new TemplateSalaries(
+                                withSources(templateView.salaries().current(), byDocument),
+                                withSources(templateView.salaries().expected(), byDocument)),
+                        withSources(templateView.links(), byDocument)),
+                basicSource,
+                basicAutoApproved);
+    }
+
+    private static String basicSource(
+            String origin, List<CandidateDocuments.Document> linked, Map<Long, String> byDocument) {
+        if (!"MAPPING".equals(origin)) return null;
+        var kinds =
+                linked.stream()
+                        .map(d -> byDocument.get(d.id()))
+                        .filter(java.util.Objects::nonNull)
+                        .toList();
+        if (kinds.isEmpty()) return null;
+        return kinds.contains("UPLOAD") ? "UPLOAD" : "IMPORT";
+    }
+
+    private static String source(Map<Long, String> byDocument, Long documentId) {
+        return documentId == null ? null : byDocument.get(documentId);
+    }
+
+    private static List<ExtendedItem> withSources(
+            List<ExtendedItem> items, Map<Long, String> byDocument) {
+        return items.stream().map(i -> i.withDocumentSources(byDocument)).toList();
+    }
+
+    private static ExtendedItem withSources(ExtendedItem item, Map<Long, String> byDocument) {
+        return item == null ? null : item.withDocumentSources(byDocument);
+    }
+
+    /** One batched lookup (no N+1) of IMPORT/UPLOAD for every document the profile references. */
+    private Map<Long, String> documentSources(
+            List<Experience> experiences,
+            Extended extendedView,
+            Template templateView,
+            List<CandidateDocuments.Document> linkedDocuments) {
+        var ids = new TreeSet<Long>();
+        linkedDocuments.forEach(d -> ids.add(d.id()));
+        experiences.forEach(e -> add(ids, e.documentId()));
+        var items = new ArrayList<ExtendedItem>();
+        items.addAll(extendedView.products());
+        items.addAll(extendedView.skills());
+        items.addAll(extendedView.educations());
+        items.addAll(extendedView.languages());
+        items.addAll(extendedView.certificates());
+        items.addAll(templateView.references());
+        items.addAll(templateView.achievements());
+        items.addAll(templateView.links());
+        if (templateView.salaries().current() != null) items.add(templateView.salaries().current());
+        if (templateView.salaries().expected() != null)
+            items.add(templateView.salaries().expected());
+        for (var item : items) {
+            add(ids, item.documentId());
+            item.sources().forEach(s -> add(ids, s.documentId()));
+        }
+        var result = new HashMap<Long, String>();
+        documents.sources(ids).forEach((k, v) -> result.put(k, v.name()));
+        return result;
+    }
+
+    private static void add(Set<Long> ids, Long id) {
+        if (id != null) ids.add(id);
     }
 
     /** BASIC plus the read-only province columns; the overlay is never written back. */
@@ -133,7 +223,8 @@ public class CandidateQueryService {
                                     item.resultId(),
                                     item.evidence(),
                                     values,
-                                    item.sources());
+                                    item.sources(),
+                                    item.documentSource());
                         })
                 .orElse(null);
     }

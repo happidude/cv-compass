@@ -62,6 +62,10 @@ final class LlmRemoteContractFixtures {
                                 .contains(key)) out.put(key, 1);
                 else if (value.isString() && List.of("at", "importedAt").contains(key))
                     out.put(key, AT);
+                else if (value.isString()
+                        && List.of("before", "after").contains(key)
+                        && value.asString().matches("(?s)^[\\[{].*[\\]}]$"))
+                    out.put(key, embedded(value.asString()));
                 else if (key.equals("inputSha256") && value.isString())
                     out.put(key, "a".repeat(64));
                 else if (key.equals("profileRevision") && value.isString())
@@ -85,6 +89,22 @@ final class LlmRemoteContractFixtures {
                                         value.path("kind").asString("")
                                                 + value.path("data").path("localId").asString("")
                                                 + value.path("reason").asString("")));
+            // Temporary: experience order from the DB (ORDER BY "ID", UUID) is not stable yet, so
+            // sort
+            // changes here; remove once experiences have a stable order.
+            if (!values.isEmpty()
+                    && values.stream()
+                            .allMatch(value -> value.has("section") && value.has("field")))
+                values.sort(
+                        Comparator.comparing(
+                                value ->
+                                        value.path("section").asString("")
+                                                + "\u0000"
+                                                + value.path("field").asString("")
+                                                + "\u0000"
+                                                + value.path("after").asString("")
+                                                + "\u0000"
+                                                + value.path("before").asString("")));
             var out = JSON.createArrayNode();
             values.forEach(out::add);
             return out;
@@ -93,6 +113,15 @@ final class LlmRemoteContractFixtures {
                 && input.asString().matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
             return JSON.getNodeFactory().stringNode("00000000-0000-4000-8000-000000000001");
         return input;
+    }
+
+    /** Embedded JSON may be cut for display (trailing ellipsis) and then fails to parse. */
+    private static String embedded(String text) {
+        try {
+            return normalize(JSON.readTree(text)).toString();
+        } catch (RuntimeException e) {
+            return text.replaceAll("\"extractionId\":\\d+", "\"extractionId\":1");
+        }
     }
 
     static void assertFixture(String name, JsonNode response) throws Exception {

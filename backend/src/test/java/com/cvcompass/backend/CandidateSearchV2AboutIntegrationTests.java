@@ -27,8 +27,10 @@ import tools.jackson.databind.JsonNode;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-            "cv.candidate.publication.enabled=false", "cv.search.nightly-cron=-",
-            "cv.search.v2.enabled=true", "cv.search.v2.suggestions-refresh-cron=-"
+            "cv.candidate.publication.enabled=false",
+            "cv.search.nightly-cron=-",
+            "cv.search.v2.enabled=true",
+            "cv.search.v2.suggestions-refresh-cron=-"
         })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class CandidateSearchV2AboutIntegrationTests extends CandidateSearchTestSupport {
