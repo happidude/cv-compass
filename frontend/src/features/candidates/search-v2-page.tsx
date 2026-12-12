@@ -34,6 +34,7 @@ import {
 import { candidateKeys } from "./api";
 import { SearchV2Results } from "./search-v2-results";
 import { RequestError } from "../../shared/http";
+import { cn } from "../../shared/utils";
 
 const maxChips = 10;
 function chipKey(chip: SearchChip) {
@@ -284,7 +285,7 @@ export function SearchV2Page() {
         title="Tìm kiếm & xếp hạng"
         description="Thêm chức danh, công ty, sản phẩm hoặc lĩnh vực thành điều kiện tìm kiếm."
       />
-      <Panel>
+      <Panel padded>
         <form
           role="search"
           className="search-v2"
@@ -293,7 +294,7 @@ export function SearchV2Page() {
             void handleSubmit();
           }}
         >
-          <label className="checkbox">
+          <label className="checkbox search-v2__mode">
             <input
               type="checkbox"
               checked={state.person}
@@ -402,11 +403,6 @@ export function SearchV2Page() {
               {dirty && (
                 <Notice>Điều kiện thay đổi — bấm Tìm để áp dụng</Notice>
               )}
-              {unresolved.map((chip) => (
-                <p key={chipKey(chip)} className="muted">
-                  Chọn loại cho {"text" in chip ? chip.text : ""}
-                </p>
-              ))}
               {state.chips.some(
                 (chip) => chip.type === "TITLE" || chip.type === "COMPANY",
               ) && (
@@ -417,13 +413,24 @@ export function SearchV2Page() {
               )}
               <ul className="filter-chips" aria-label="Điều kiện đã chọn">
                 {state.chips.map((chip, index) => (
-                  <li className="filter-chip" key={chipKey(chip)}>
+                  <li
+                    className={cn(
+                      "filter-chip",
+                      (chip.type === "AMBIGUOUS" || chip.type === "SUGGEST") &&
+                        "filter-chip--pending",
+                    )}
+                    key={chipKey(chip)}
+                  >
                     <span>
                       {labels[chip.type]}:{" "}
                       {"label" in chip ? chip.label : chip.text}
                     </span>
                     {(chip.type === "AMBIGUOUS" || chip.type === "SUGGEST") && (
-                      <>
+                      <span
+                        className="filter-chip__actions"
+                        role="group"
+                        aria-label={`Chọn loại cho ${chip.text}`}
+                      >
                         {chip.type === "SUGGEST" && <span>Có phải …?</span>}
                         {(chip.type === "AMBIGUOUS"
                           ? chip.options
@@ -463,7 +470,7 @@ export function SearchV2Page() {
                         >
                           Dùng chữ tự do
                         </Button>
-                      </>
+                      </span>
                     )}
                     {chip.type === "TITLE" && (
                       <Button
@@ -528,30 +535,32 @@ export function SearchV2Page() {
       <div className="search-v2__layout">
         <div className="search-v2__aside">
           {!state.person && options.data && (
-            <SearchV2Filters
-              options={options.data}
-              value={state.filters}
-              onChange={(filters, draftingYear) => {
-                const next = { ...state, filters };
-                const changedYear =
-                  filters.from === state.filters.from
-                    ? filters.to
-                    : filters.from;
-                if (
-                  draftingYear &&
-                  (birthYearError(filters) || changedYear === "")
-                )
-                  save(next, true);
-                else apply(next);
-              }}
-              onCommit={() => {
-                if (dirty) apply(state);
-              }}
-            />
+            <Panel title="Bộ lọc" padded>
+              <SearchV2Filters
+                options={options.data}
+                value={state.filters}
+                onChange={(filters, draftingYear) => {
+                  const next = { ...state, filters };
+                  const changedYear =
+                    filters.from === state.filters.from
+                      ? filters.to
+                      : filters.from;
+                  if (
+                    draftingYear &&
+                    (birthYearError(filters) || changedYear === "")
+                  )
+                    save(next, true);
+                  else apply(next);
+                }}
+                onCommit={() => {
+                  if (dirty) apply(state);
+                }}
+              />
+            </Panel>
           )}
         </div>
         <div aria-live="polite" aria-atomic="false">
-          <Panel title="Kết quả">
+          <Panel title="Kết quả" padded>
             {!state.person && state.request && dirty && (
               <Notice>
                 <span id={previousResultsId}>

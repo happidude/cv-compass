@@ -1,9 +1,17 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 const searchPath = "/api/candidates/search";
+// Search v2 is registered in the mock worker; these two tests cover the
+// legacy page, which only renders when the v2 options endpoint answers 404.
+// The flag name is defined by legacySearchFlag in src/mocks/browser.ts.
+const legacySearch = (page: Page) =>
+  page.addInitScript(() =>
+    localStorage.setItem("cv-compass.mock.legacy-search", "1"),
+  );
 test("search page: submit-only text, instant checkboxes, combobox, chips and reload", async ({
   page,
 }) => {
+  await legacySearch(page);
   const searches: URL[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
@@ -111,6 +119,7 @@ test("search page: submit-only text, instant checkboxes, combobox, chips and rel
 test("old candidate filter links open the search page without the experience range", async ({
   page,
 }) => {
+  await legacySearch(page);
   await page.goto("/candidates?company=1080&function=IT&minYears=0&maxYears=6");
   await expect(page).toHaveURL(/\/search\?company=1080&function=IT$/);
   await expect(page.getByRole("combobox", { name: "Công ty" })).toHaveValue(

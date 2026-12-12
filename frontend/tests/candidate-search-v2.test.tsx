@@ -199,8 +199,8 @@ describe("Search v2 S5a", () => {
     );
     expect(searches).toHaveLength(0);
     expect(
-      screen.getAllByText("Chọn loại cho gần đúng").length,
-    ).toBeGreaterThan(0);
+      screen.getByRole("group", { name: "Chọn loại cho gần đúng" }),
+    ).toBeVisible();
     await user.click(
       chips().getByRole("button", { name: "Có phải Sản phẩm gần đúng?" }),
     );

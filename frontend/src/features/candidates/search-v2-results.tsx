@@ -104,6 +104,7 @@ export function SearchV2Results({
                   </p>
                   {row.province && (row.province.name ?? row.province.code) && (
                     <p>
+                      <span className="muted">Tỉnh/TP: </span>
                       {row.province.name ?? row.province.code}
                       {" · "}
                       <span className="muted">

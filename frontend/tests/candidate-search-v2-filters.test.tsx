@@ -9,6 +9,7 @@ import { SearchPage } from "../src/features/candidates/search-page";
 import {
   birthYearError,
   emptyFilters,
+  languageName,
   matchingProvinces,
 } from "../src/features/candidates/search-v2-filters";
 import { resetPostCsrf } from "../src/shared/http";
@@ -87,8 +88,8 @@ it("searches immediately with multiple filters, rejects invalid years and restor
   await user.clear(screen.getByLabelText("Tìm tỉnh/TP"));
   await user.click(screen.getByLabelText("Hà Nội"));
   await user.click(screen.getByLabelText("Nam", { exact: true }));
-  await user.click(screen.getByLabelText("en", { exact: true }));
-  await user.click(screen.getByLabelText("fr", { exact: true }));
+  await user.click(screen.getByLabelText("Tiếng Anh", { exact: true }));
+  await user.click(screen.getByLabelText("Tiếng Pháp", { exact: true }));
   await waitFor(() =>
     expect(requests.at(-1)).toMatchObject({
       filters: {
@@ -289,4 +290,22 @@ it("saves filter changes while an oversized restored free-text chip blocks searc
   expect(screen.getByRole("radio", { name: "Nam" })).toBeChecked();
   expect(router.state.location.state.searchV2.filters.gender).toBe("MALE");
   expect(searches).toBe(0);
+});
+it("shows Vietnamese language names and falls back to the code", () => {
+  expect(languageName("en")).toBe("Tiếng Anh");
+  expect(languageName("EN ")).toBe("Tiếng Anh");
+  expect(languageName("vi")).toBe("Tiếng Việt");
+  expect(languageName("xx")).toBe("xx");
+  expect(languageName("en", "en")).toBe("Tiếng Anh");
+  expect(languageName("en", "")).toBe("Tiếng Anh");
+  expect(languageName("en", "English")).toBe("English");
+  expect(languageName("xx", "Xx lang")).toBe("Xx lang");
+});
+it("groups filters under a heading with titled fieldsets", async () => {
+  setup();
+  expect(await screen.findByRole("heading", { name: "Bộ lọc" })).toBeVisible();
+  for (const name of ["Tỉnh/TP", "Năm sinh", "Ngôn ngữ"])
+    expect(await screen.findByRole("group", { name })).toBeVisible();
+  expect(screen.getByRole("radiogroup", { name: "Giới tính" })).toBeVisible();
+  expect(screen.getByLabelText("Tiếng Anh")).toBeVisible();
 });

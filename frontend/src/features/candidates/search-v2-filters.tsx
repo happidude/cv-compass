@@ -50,6 +50,25 @@ export function requestFilters(draft: FilterDraft): SearchV2Request["filters"] {
   };
 }
 export { matchingProvinces } from "./search-v2-province-select";
+const languageNames: Record<string, string> = {
+  en: "Tiếng Anh",
+  vi: "Tiếng Việt",
+  fr: "Tiếng Pháp",
+  de: "Tiếng Đức",
+  ja: "Tiếng Nhật",
+  ko: "Tiếng Hàn",
+  zh: "Tiếng Trung",
+  es: "Tiếng Tây Ban Nha",
+  ru: "Tiếng Nga",
+  it: "Tiếng Ý",
+  th: "Tiếng Thái",
+};
+/** Backend label wins; the map only names codes the backend left bare. */
+export function languageName(code: string, label = "") {
+  const text = label.trim();
+  if (text && text.toLowerCase() !== code.trim().toLowerCase()) return text;
+  return languageNames[code.trim().toLowerCase()] ?? (text || code);
+}
 function toggle(values: string[], value: string) {
   return values.includes(value)
     ? values.filter((item) => item !== value)
@@ -111,50 +130,54 @@ export function SearchV2Filters({
       </fieldset>
       <fieldset role="radiogroup" aria-labelledby={`${id}-gender`}>
         <legend id={`${id}-gender`}>Giới tính</legend>
-        {(
-          [
-            ["MALE", "Nam"],
-            ["FEMALE", "Nữ"],
-            ["", "Không lọc"],
-          ] as const
-        ).map(([code, label]) => (
-          <label className="checkbox" key={code}>
-            <input
-              type="radio"
-              name={`${id}-gender`}
-              checked={value.gender === code}
-              onChange={() =>
-                onChange({
-                  ...value,
-                  gender: code,
-                })
-              }
-            />
-            {label}
-          </label>
-        ))}
+        <div className="search-v2__choices search-v2__choices--inline">
+          {(
+            [
+              ["MALE", "Nam"],
+              ["FEMALE", "Nữ"],
+              ["", "Không lọc"],
+            ] as const
+          ).map(([code, label]) => (
+            <label className="checkbox" key={code}>
+              <input
+                type="radio"
+                name={`${id}-gender`}
+                checked={value.gender === code}
+                onChange={() =>
+                  onChange({
+                    ...value,
+                    gender: code,
+                  })
+                }
+              />
+              {label}
+            </label>
+          ))}
+        </div>
       </fieldset>
       <fieldset>
         <legend>Ngôn ngữ</legend>
-        {options.languages.map((language) => (
-          <label className="checkbox" key={language.code}>
-            <input
-              type="checkbox"
-              checked={value.languages.includes(language.code)}
-              disabled={
-                value.languages.length >= 10 &&
-                !value.languages.includes(language.code)
-              }
-              onChange={() =>
-                onChange({
-                  ...value,
-                  languages: toggle(value.languages, language.code),
-                })
-              }
-            />
-            {language.label}
-          </label>
-        ))}
+        <div className="search-v2__choices">
+          {options.languages.map((language) => (
+            <label className="checkbox" key={language.code}>
+              <input
+                type="checkbox"
+                checked={value.languages.includes(language.code)}
+                disabled={
+                  value.languages.length >= 10 &&
+                  !value.languages.includes(language.code)
+                }
+                onChange={() =>
+                  onChange({
+                    ...value,
+                    languages: toggle(value.languages, language.code),
+                  })
+                }
+              />
+              {languageName(language.code, language.label)}
+            </label>
+          ))}
+        </div>
         {!options.languages.length && (
           <p className="muted">Chưa có ngôn ngữ trong danh mục.</p>
         )}

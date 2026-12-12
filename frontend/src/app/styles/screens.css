@@ -965,6 +965,10 @@
   display: grid;
   gap: var(--sp-4);
 }
+.search-v2__mode {
+  justify-self: start;
+  min-height: 32px;
+}
 .search-v2__input {
   display: flex;
   align-items: end;
@@ -977,7 +981,25 @@
 }
 .search-v2 .filter-chip {
   flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
   max-width: 100%;
+  min-height: 32px;
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+}
+.search-v2 .filter-chips {
+  gap: var(--sp-2) var(--sp-3);
+}
+/* Not resolved yet: dashed outline plus action buttons say "pick a type". */
+.search-v2 .filter-chip--pending {
+  border: 1px dashed var(--c-warn-mark);
+  background: var(--c-warn-soft);
+  color: var(--c-warn);
+}
+.filter-chip__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
 }
 .search-v2__results {
   list-style: none;
@@ -985,6 +1007,8 @@
   margin: 0;
 }
 .search-v2__results > li {
+  display: grid;
+  gap: var(--sp-2);
   padding: var(--sp-4) 0;
   border-bottom: 1px solid var(--c-line);
   overflow-wrap: anywhere;
@@ -993,21 +1017,47 @@
 .search-v2__filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: var(--sp-4);
+  gap: var(--sp-5);
 }
+/* Groups sit inside the "Bộ lọc" panel: titled by the legend, split by a rule. */
 .search-v2__filters fieldset {
+  display: grid;
+  gap: var(--sp-3);
   min-width: 0;
   margin: 0;
-  padding: var(--sp-3);
-  border: 1px solid var(--c-line);
-  border-radius: var(--radius-md);
+  padding: 0;
+  border: 0;
+}
+.search-v2__filters fieldset + fieldset {
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--c-line);
 }
 .search-v2__filters legend {
+  float: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-md);
   font-weight: 600;
+}
+.search-v2__filters legend + * {
+  clear: both;
+}
+.search-v2__choices {
+  display: grid;
+  gap: var(--sp-2);
+}
+.search-v2__choices--inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+}
+.search-v2__choices .checkbox {
+  min-height: 28px;
 }
 .search-v2__years {
   display: flex;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
 }
 .search-v2__years .field {
   min-width: 0;
@@ -1024,14 +1074,12 @@
   margin-top: var(--sp-6);
 }
 .search-v2__group h3 {
-  margin-bottom: var(--sp-3);
-}
-.search-v2__reasons {
-  padding-left: var(--sp-4);
+  margin-bottom: var(--sp-2);
 }
 
 .search-v2__layout {
   display: grid;
+  margin-top: var(--sp-6);
   grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
   gap: var(--sp-6);
   align-items: start;
@@ -1061,9 +1109,11 @@
   border-radius: 2px;
 }
 .search-v2__reasons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
   list-style: none;
-  padding-left: 0;
-}
-.search-v2__reasons > li {
-  margin: var(--sp-1) 0;
+  margin: 0;
+  padding: 0;
 }
