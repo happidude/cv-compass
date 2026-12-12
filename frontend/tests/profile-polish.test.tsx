@@ -48,10 +48,22 @@ const profile = (skills: unknown[], extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 const longText = "Synthetic mô tả dài ".repeat(15);
+type Posted = { url: string; version: number };
 function setup(
   data: unknown,
-  { hold, history = [] }: { hold?: Promise<void>; history?: unknown[] } = {},
+  {
+    hold,
+    history = [],
+    posted,
+    fail,
+  }: {
+    hold?: Promise<void>;
+    history?: unknown[];
+    posted?: Posted[];
+    fail?: boolean;
+  } = {},
 ) {
+  let version = (data as { version: number }).version;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -60,7 +72,12 @@ function setup(
         return Response.json({ token: "t", headerName: "X-CSRF-TOKEN" });
       if (init?.method && init.method !== "GET") {
         if (hold) await hold;
-        return Response.json(data);
+        const body = JSON.parse(String(init.body)) as { version: number };
+        posted?.push({ url, version: body.version });
+        if (fail)
+          return Response.json({ code: "BAD_REQUEST" }, { status: 400 });
+        version += 1;
+        return Response.json({ ...(data as object), version });
       }
       if (url.endsWith("/proposals")) return Response.json([]);
       if (url.endsWith("/history")) return Response.json(history);
@@ -154,4 +171,51 @@ it("renders history as a field table with expandable long values", async () => {
   expect(history.queryByText(/RAW_JSON_MARK/)).toBeNull();
   await userEvent.click(history.getByRole("button", { name: "Xem thêm" }));
   expect(history.getByRole("button", { name: "Thu gọn" })).toBeVisible();
+});
+
+it("queues writes so the second request carries the version of the first result", async () => {
+  const posted: Posted[] = [];
+  setup(profile([item(11), item(12)]), { posted });
+  const user = userEvent.setup();
+  const skills = within(await screen.findByRole("region", { name: "Skills" }));
+  const [first, second] = skills.getAllByRole("button", {
+    name: "Xác nhận kỹ năng",
+  });
+  await user.click(first!);
+  await user.click(second!);
+  await waitFor(() => expect(posted).toHaveLength(2));
+  expect(posted.map((w) => w.version)).toEqual([7, 8]);
+});
+
+it("re-enables the button when its request fails", async () => {
+  const posted: Posted[] = [];
+  setup(profile([item(11)]), { posted, fail: true });
+  const user = userEvent.setup();
+  const skills = within(await screen.findByRole("region", { name: "Skills" }));
+  const confirm = skills.getByRole("button", { name: "Xác nhận kỹ năng" });
+  await user.click(confirm);
+  await waitFor(() => expect(posted).toHaveLength(1));
+  await waitFor(() => expect(confirm).toBeEnabled());
+});
+
+it("shows only the auto-approved badge and no confirm for an auto-approved item", async () => {
+  setup(profile([item(11, { autoApproved: true })]));
+  const skills = within(await screen.findByRole("region", { name: "Skills" }));
+  expect(skills.getByText("Tự động duyệt")).toBeInTheDocument();
+  expect(skills.queryByText(/Chưa xác nhận/)).toBeNull();
+  expect(skills.queryByRole("button", { name: "Xác nhận kỹ năng" })).toBeNull();
+});
+
+it("closes the item menu with Escape and returns focus to its button", async () => {
+  setup(profile([item(11)]));
+  const user = userEvent.setup();
+  const skills = within(await screen.findByRole("region", { name: "Skills" }));
+  const trigger = skills.getByRole("button", { name: "Thao tác kỹ năng" });
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await user.click(trigger);
+  expect(trigger).toHaveAttribute("aria-expanded", "true");
+  expect(skills.getByRole("menuitem", { name: "Sửa kỹ năng" })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(skills.queryByRole("menu")).toBeNull();
+  expect(trigger).toHaveFocus();
 });

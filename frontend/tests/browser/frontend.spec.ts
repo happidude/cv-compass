@@ -278,7 +278,7 @@ for (const width of [1024, 1280, 1440, 1920]) {
     if (width >= 1440) {
       const split = await page.locator(".candidate-split").boundingBox();
       const source = await page.locator(".source-column").boundingBox();
-      expect(source!.width / split!.width).toBeGreaterThanOrEqual(0.43);
+      expect(source!.width / split!.width).toBeGreaterThanOrEqual(0.45);
     }
   });
 }
