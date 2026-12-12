@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../shared/ui";
 export { editErrorMessage } from "./edit-error";
+import { ActionMenu } from "./action-menu";
 import { ExtendedForm } from "./extended-form";
 import { sectionMeta, type SectionKey } from "./extended-specs";
 import type { ExtendedItem } from "./schema";
@@ -19,7 +20,7 @@ type Run = (
 
 /** Write access of the profile blocks; every call is one versioned POST. */
 export type ExtendedEditApi = {
-  saving: boolean;
+  busy: (section: SectionKey, itemId: string) => boolean;
   save: (
     section: SectionKey,
     itemId: string | null,
@@ -32,11 +33,11 @@ export type ExtendedEditApi = {
 export function makeExtendedEdit(
   act: Act,
   run: Run,
-  saving: boolean,
+  isBusy: (path: string, id?: string | number | null) => boolean,
 ): ExtendedEditApi {
   const path = (section: SectionKey) => `/extended/${section}`;
   return {
-    saving,
+    busy: (section, itemId) => isBusy(path(section), itemId),
     save: (section, itemId, data) =>
       act(path(section), "POST", {
         operation: "SAVE",
@@ -72,11 +73,11 @@ export function ItemActions({
   const { noun, fields, validate } = sectionMeta[section];
   return (
     <>
-      <div className="btn-row">
-        {item.state === "UNVERIFIED" && (
+      <div className="item-actions">
+        {item.state === "UNVERIFIED" && item.autoApproved !== true && (
           <Button
             size="sm"
-            disabled={edit.saving}
+            disabled={edit.busy(section, item.id)}
             aria-label={`Xác nhận ${noun}`}
             onClick={() => edit.confirm(section, item.id)}
           >
@@ -84,47 +85,51 @@ export function ItemActions({
             Xác nhận
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={edit.saving}
-          aria-label={`Sửa ${noun}`}
-          onClick={() => setOpen(true)}
-        >
-          <Pencil size={14} aria-hidden="true" />
-          Sửa
-        </Button>
-        <Button
-          size="sm"
-          variant="danger"
-          disabled={edit.saving}
-          aria-label={`Xóa ${noun}`}
-          onClick={() => {
-            if (window.confirm(`Xóa ${noun}? Lịch sử và dấu xóa vẫn được giữ.`))
-              edit.remove(section, item.id);
-          }}
-        >
-          <Trash2 size={14} aria-hidden="true" />
-          Xóa
-        </Button>
+        <ActionMenu
+          label={`Thao tác ${noun}`}
+          items={[
+            {
+              label: `Sửa ${noun}`,
+              icon: <Pencil size={14} aria-hidden="true" />,
+              disabled: edit.busy(section, item.id),
+              onSelect: () => setOpen(true),
+            },
+            {
+              label: `Xóa ${noun}`,
+              icon: <Trash2 size={14} aria-hidden="true" />,
+              danger: true,
+              disabled: edit.busy(section, item.id),
+              onSelect: () => {
+                if (
+                  window.confirm(
+                    `Xóa ${noun}? Lịch sử và dấu xóa vẫn được giữ.`,
+                  )
+                )
+                  edit.remove(section, item.id);
+              },
+            },
+          ]}
+        />
       </div>
       {open && (
-        <ExtendedForm
-          title={`Sửa ${noun}`}
-          fields={fields}
-          initial={item}
-          fixed={fixed}
-          validate={validate}
-          allNormalized={
-            section === "salaries" &&
-            (item.origin === "USER" || item.state === "EDITED")
-          }
-          onSave={async (data) => {
-            await edit.save(section, item.id, data);
-            setOpen(false);
-          }}
-          onCancel={() => setOpen(false)}
-        />
+        <div className="item-row__form">
+          <ExtendedForm
+            title={`Sửa ${noun}`}
+            fields={fields}
+            initial={item}
+            fixed={fixed}
+            validate={validate}
+            allNormalized={
+              section === "salaries" &&
+              (item.origin === "USER" || item.state === "EDITED")
+            }
+            onSave={async (data) => {
+              await edit.save(section, item.id, data);
+              setOpen(false);
+            }}
+            onCancel={() => setOpen(false)}
+          />
+        </div>
       )}
     </>
   );

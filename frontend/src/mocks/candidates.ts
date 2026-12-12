@@ -94,7 +94,7 @@ const extended = {
   ],
   skills: [
     item(2, { nameRaw: "Java" }, { name: span(1, "Java") }),
-    item(3, { nameRaw: "PostgreSQL" }),
+    item(3, { nameRaw: "PostgreSQL", autoApproved: true }),
   ],
   educations: [
     item(4, {
@@ -200,6 +200,7 @@ let profile = {
       id: experienceId,
       state: "UNVERIFIED",
       origin: "MAPPING",
+      autoApproved: true,
       documentId: 7,
       resultId: 10,
       data: experience,
@@ -398,9 +399,38 @@ export const candidateHandlers = [
         version: profile.version,
         actor: "synthetic-user",
         action: "PUBLISH",
+        actionLabel: "Nhập hồ sơ từ CV",
+        changes: [
+          {
+            section: "basic",
+            field: "fullName",
+            label: "Họ tên",
+            before: null,
+            after: "Synthetic Candidate",
+          },
+          {
+            section: "experience",
+            field: "description",
+            label: "Mô tả công việc",
+            before: "Synthetic mô tả ngắn",
+            after:
+              "Synthetic mô tả rất dài cho công ty Xco, sản phẩm ABC-TV: xây dựng dịch vụ đặt chỗ, tối ưu truy vấn, hướng dẫn thành viên mới, phối hợp với nhóm vận hành để theo dõi sự cố và cải thiện độ ổn định của hệ thống.",
+          },
+        ],
         before: {},
         after: { basicState: "UNVERIFIED" },
         at: timestamp,
+      },
+      {
+        id: 2,
+        version: 2,
+        actor: "synthetic-user",
+        action: "EDIT",
+        actionLabel: "Sửa thông tin cơ bản",
+        changes: [],
+        before: {},
+        after: {},
+        at: "2026-12-11T03:00:00Z",
       },
     ]),
   ),

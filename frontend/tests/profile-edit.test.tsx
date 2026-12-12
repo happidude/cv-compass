@@ -124,18 +124,28 @@ function setup({
 }
 const region = (name: string) => screen.findByRole("region", { name });
 
+async function pick(
+  user: ReturnType<typeof userEvent.setup>,
+  scope: { getByRole: typeof screen.getByRole },
+  menu: string,
+  item: string,
+) {
+  await user.click(scope.getByRole("button", { name: menu }));
+  await user.click(scope.getByRole("menuitem", { name: item }));
+}
+
 it("sends CONFIRM, SAVE and DELETE for a skill with itemId and version", async () => {
   const writes = setup();
   const user = userEvent.setup();
   vi.spyOn(window, "confirm").mockReturnValue(true);
   const skills = within(await region("Skills"));
   await user.click(skills.getByRole("button", { name: "Xác nhận kỹ năng" }));
-  await user.click(skills.getByRole("button", { name: "Sửa kỹ năng" }));
+  await pick(user, skills, "Thao tác kỹ năng", "Sửa kỹ năng");
   const name = skills.getByLabelText("Tên kỹ năng");
   await user.clear(name);
   await user.type(name, "Edited Skill");
   await user.click(skills.getByRole("button", { name: "Lưu" }));
-  await user.click(skills.getByRole("button", { name: "Xóa kỹ năng" }));
+  await pick(user, skills, "Thao tác kỹ năng", "Xóa kỹ năng");
   await waitFor(() => expect(writes).toHaveLength(3));
   expect(writes.map((w) => [w.url.split("/api")[1], w.body])).toEqual([
     [
@@ -186,7 +196,7 @@ it("sends only the touched salary normalization (negotiable) with raw and kind",
   const writes = setup();
   const user = userEvent.setup();
   const salary = within(await region("Lương"));
-  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  await pick(user, salary, "Thao tác lương", "Sửa lương");
   await user.click(salary.getByLabelText("Thương lượng"));
   await user.click(salary.getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(writes).toHaveLength(1));
@@ -445,7 +455,7 @@ it.each(cases)(
     }
     await user.click(screen.getByRole("button", { name: "Lưu" }));
     await user.click(screen.getByRole("button", { name: `Xác nhận ${noun}` }));
-    await user.click(screen.getByRole("button", { name: `Xóa ${noun}` }));
+    await pick(user, screen, `Thao tác ${noun}`, `Xóa ${noun}`);
     await waitFor(() => expect(writes).toHaveLength(3));
     expect(writes.map((w) => [w.url.split("/api")[1], w.body])).toEqual([
       [
@@ -482,7 +492,7 @@ it("clearing a touched salary amount sends an explicit null", async () => {
   const writes = setup();
   const user = userEvent.setup();
   const salary = within(await region("Lương"));
-  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  await pick(user, salary, "Thao tác lương", "Sửa lương");
   await user.clear(salary.getByLabelText("Tối thiểu"));
   await user.click(salary.getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(writes).toHaveLength(1));
@@ -511,7 +521,7 @@ it("sends all six normalized keys for a hand-edited salary when raw is unchanged
   const writes = editedSalary();
   const user = userEvent.setup();
   const salary = within(await region("Lương"));
-  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  await pick(user, salary, "Thao tác lương", "Sửa lương");
   await user.selectOptions(salary.getByLabelText("Chu kỳ"), "MONTH");
   await user.click(salary.getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(writes).toHaveLength(1));
@@ -530,7 +540,7 @@ it("sends only kind, raw and touched keys when a hand-edited salary changes raw"
   const writes = editedSalary();
   const user = userEvent.setup();
   const salary = within(await region("Lương"));
-  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  await pick(user, salary, "Thao tác lương", "Sửa lương");
   const raw = salary.getByLabelText("Nguyên văn");
   await user.clear(raw);
   await user.type(raw, "31 triệu");
@@ -547,14 +557,14 @@ it("a mapping salary with only raw edited sends no normalized key, and currency 
   const writes = setup();
   const user = userEvent.setup();
   const salary = within(await region("Lương"));
-  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  await pick(user, salary, "Thao tác lương", "Sửa lương");
   const raw = salary.getByLabelText("Nguyên văn");
   await user.clear(raw);
   await user.type(raw, "32 triệu");
   await user.click(salary.getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0].body.data).toEqual({ kind: "CURRENT", raw: "32 triệu" });
-  await user.click(salary.getByRole("button", { name: "Sửa lương" }));
+  await pick(user, salary, "Thao tác lương", "Sửa lương");
   const currency = salary.getByLabelText("Tiền tệ");
   await user.clear(currency);
   await user.type(currency, "vnd");
@@ -570,7 +580,11 @@ it("disables edit buttons while a write is in flight", async () => {
   const skills = within(await region("Skills"));
   await user.click(skills.getByRole("button", { name: "Xác nhận kỹ năng" }));
   await waitFor(() => expect(writes).toHaveLength(1));
-  expect(skills.getByRole("button", { name: "Sửa kỹ năng" })).toBeDisabled();
+  await user.click(skills.getByRole("button", { name: "Thao tác kỹ năng" }));
+  expect(skills.getByRole("menuitem", { name: "Sửa kỹ năng" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
   release();
 });
 it("an untouched personal proposal flag is not sent on EDIT", async () => {
@@ -611,7 +625,7 @@ it("hides confirm on a confirmed item and does not delete when the prompt is can
   vi.spyOn(window, "confirm").mockReturnValue(false);
   const skills = within(await region("Skills"));
   expect(skills.queryByRole("button", { name: "Xác nhận kỹ năng" })).toBeNull();
-  await user.click(skills.getByRole("button", { name: "Xóa kỹ năng" }));
+  await pick(user, skills, "Thao tác kỹ năng", "Xóa kỹ năng");
   expect(writes).toHaveLength(0);
 });
 it("blocks an education with neither school nor degree before sending", async () => {

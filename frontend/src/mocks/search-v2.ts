@@ -6,6 +6,27 @@ export const searchV2Options = {
   languages: [{ code: "en", label: "en" }],
   domains: [{ code: "FMCG", label: "Hàng tiêu dùng" }],
 };
+/** Dev/browser options only: more provinces so both popover groups show. */
+const searchV2DevOptions = {
+  ...searchV2Options,
+  provinces: [
+    { code: "ha noi", name: "Hà Nội", status: "CURRENT" as const },
+    { code: "da nang", name: "Đà Nẵng", status: "CURRENT" as const },
+    { code: "lam dong", name: "Lâm Đồng", status: "CURRENT" as const },
+    {
+      code: "binh thuan",
+      name: "Bình Thuận",
+      status: "FORMER" as const,
+      currentName: "Lâm Đồng",
+    },
+    {
+      code: "dak nong",
+      name: "Đắk Nông",
+      status: "FORMER" as const,
+      currentName: "Lâm Đồng",
+    },
+  ],
+};
 export const searchV2Suggestions = [
   {
     kind: "TITLE",
@@ -94,7 +115,7 @@ export const searchV2Page = {
 };
 export const searchV2ApiHandlers = [
   http.get("/api/candidates/search/v2/options", () =>
-    HttpResponse.json(searchV2Options),
+    HttpResponse.json(searchV2DevOptions),
   ),
   http.post("/api/candidates/search/v2/suggest", () =>
     HttpResponse.json(searchV2Suggestions),
@@ -118,7 +139,26 @@ export const searchV2ApiHandlers = [
             nextCursor: null,
             hasNext: false,
           }
-        : searchV2Page,
+        : {
+            ...searchV2Page,
+            content: [
+              ...searchV2Page.content,
+              {
+                id: 125,
+                fullName: "Hồ sơ khớp một phần minh họa",
+                group: "PARTIAL",
+                matchedKinds: ["TITLE"],
+                missingKinds: ["COMPANY"],
+                score: 0.4,
+                bestExperience: null,
+                matches: [],
+                unknown: [],
+                province: null,
+                aiSuggested: false,
+                viaReference: false,
+              },
+            ],
+          },
     );
   }),
   http.post("/api/candidates/search/v2/person", () =>

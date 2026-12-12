@@ -265,3 +265,38 @@ test("overview truncates long file names inside their column", async ({
   expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(routeBox.x);
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 1440);
 });
+
+for (const width of [1024, 1280, 1440, 1920]) {
+  test(`${width}px candidate profile has no horizontal overflow`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 960 });
+    await page.goto("/candidates/1");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Đang tải dữ liệu…")).toHaveCount(0);
+    await expect(page.locator("body")).toHaveJSProperty("scrollWidth", width);
+    if (width >= 1440) {
+      const split = await page.locator(".candidate-split").boundingBox();
+      const source = await page.locator(".source-column").boundingBox();
+      expect(source!.width / split!.width).toBeGreaterThanOrEqual(0.45);
+    }
+  });
+}
+test("source column ratio is keyboard resizable and survives blocked storage", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error("blocked");
+    };
+  });
+  await page.goto("/candidates/1");
+  const handle = page.getByRole("separator", {
+    name: "Kéo để đổi độ rộng khung PDF",
+  });
+  await expect(handle).toHaveAttribute("aria-valuenow", "46");
+  await handle.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(handle).toHaveAttribute("aria-valuenow", "48");
+});

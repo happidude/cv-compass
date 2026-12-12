@@ -58,12 +58,18 @@ function Line({
   const doc = item.documentId;
   const canView = !!doc && documents.some((d) => d.id === doc);
   return (
-    <li className="field-row__body">
-      <div>{children}</div>
-      <div className="field-row__meta">
-        <Badge tone={stateTone(item.state)}>
-          {stateLabel(item.state)} · Nguồn {originLabel(item.origin)}
-        </Badge>
+    <li className="item-row">
+      <div className="item-row__main">{children}</div>
+      <div className="field-row__meta item-row__meta">
+        {item.autoApproved === true ? (
+          <Badge tone="good" title="Mục nhập từ hệ thống được tự động duyệt">
+            Tự động duyệt
+          </Badge>
+        ) : (
+          <Badge tone={stateTone(item.state)}>
+            {stateLabel(item.state)} · Nguồn {originLabel(item.origin)}
+          </Badge>
+        )}
         {canView &&
           spans(item).map((span, index) => (
             <EvidenceButton
@@ -108,7 +114,7 @@ export function List({
 }) {
   if (items.length === 0) return <Empty inline>Chưa có</Empty>;
   return (
-    <ul className="field-list">
+    <ul className="field-list item-list">
       {items.map((item) => (
         <Line
           key={item.id}

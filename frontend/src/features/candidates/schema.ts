@@ -125,6 +125,12 @@ export const extendedItemSchema = z
     id: idSchema,
     state: z.string(),
     origin: z.string(),
+    documentSource: z
+      .enum(["IMPORT", "UPLOAD"])
+      .nullable()
+      .optional()
+      .catch(null),
+    autoApproved: z.boolean().optional().catch(false),
     documentId: idSchema.nullable().optional(),
     resultId: idSchema.nullable().optional(),
     evidence: z
@@ -167,6 +173,8 @@ export const profileSchema = z.object({
   basic: basicSchema,
   basicState: z.string(),
   basicOrigin: z.string(),
+  basicSource: z.enum(["IMPORT", "UPLOAD"]).nullable().optional().catch(null),
+  basicAutoApproved: z.boolean().optional().catch(false),
   extensions: z
     .object({ personalInfo: personalInfoSchema.optional() })
     .catchall(z.unknown()),
@@ -175,6 +183,12 @@ export const profileSchema = z.object({
       id: z.uuid(),
       state: z.string(),
       origin: z.string(),
+      documentSource: z
+        .enum(["IMPORT", "UPLOAD"])
+        .nullable()
+        .optional()
+        .catch(null),
+      autoApproved: z.boolean().optional().catch(false),
       documentId: idSchema.nullable(),
       resultId: idSchema.nullable(),
       data: experienceDataSchema,
@@ -250,6 +264,18 @@ export const historySchema = z.array(
     version: countSchema,
     actor: z.string(),
     action: z.string(),
+    actionLabel: z.string().nullish(),
+    changes: z
+      .array(
+        z.object({
+          section: z.string().nullish(),
+          field: z.string().nullish(),
+          label: z.string().nullish(),
+          before: z.unknown().optional(),
+          after: z.unknown().optional(),
+        }),
+      )
+      .nullish(),
     before: z.unknown(),
     after: z.unknown(),
     at: z.string(),

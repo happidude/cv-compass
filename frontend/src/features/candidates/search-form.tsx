@@ -48,7 +48,7 @@ function isDirty(draft: TextDraft, applied: TextDraft, group: TextGroup) {
 function writeGroup(next: URLSearchParams, draft: TextDraft, group: TextGroup) {
   for (const name of textGroups[group]) {
     next.delete(name);
-    if (draft[name] !== "") next.set(name, draft[name]);
+    if (draft[name] !== "") next.set(name, draft[name].normalize("NFC"));
   }
 }
 

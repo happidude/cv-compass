@@ -158,7 +158,8 @@ it("groups loaded rows, shows reasons, missing fields and AI, loads more and car
     screen
       .getAllByRole("region")
       .map((region) => region.getAttribute("aria-label")),
-  ).toEqual(["Khớp đúng", "Tương đương", "Chưa rõ"]);
+    // "Khớp một phần" was added between Tương đương and Chưa rõ on purpose.
+  ).toEqual(["Khớp đúng", "Tương đương", "Khớp một phần", "Chưa rõ"]);
   for (const text of [
     "Công ty: qua tập đoàn mẹ",
     "Sản phẩm: gần đúng 0,86",
@@ -308,4 +309,15 @@ it("groups filters under a heading with titled fieldsets", async () => {
     expect(await screen.findByRole("group", { name })).toBeVisible();
   expect(screen.getByRole("radiogroup", { name: "Giới tính" })).toBeVisible();
   expect(screen.getByLabelText("Tiếng Anh")).toBeVisible();
+});
+it("closes the province popover when Tab moves focus out of the control", async () => {
+  const { user } = setup();
+  const toggle = await screen.findByRole("button", { name: /Chọn tỉnh\/TP/ });
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const panel = screen.getByRole("dialog", { name: "Tỉnh/TP" });
+  for (let i = 0; i < 80 && panel.contains(document.activeElement); i += 1)
+    await user.tab();
+  expect(panel.contains(document.activeElement)).toBe(false);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
 });

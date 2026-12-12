@@ -85,8 +85,9 @@ test("add, edit, confirm and delete a USER experience with no fabricated PDF evi
   await expect(article.getByRole("button", { name: /Đối chiếu/ })).toHaveCount(
     0,
   );
+  await article.getByRole("button", { name: "Thao tác kinh nghiệm" }).click();
   await article
-    .getByRole("button", { name: "Sửa kinh nghiệm", exact: true })
+    .getByRole("menuitem", { name: "Sửa kinh nghiệm", exact: true })
     .click();
   await page
     .getByLabel("Chức danh", { exact: true })
@@ -104,8 +105,9 @@ test("add, edit, confirm and delete a USER experience with no fabricated PDF evi
     article.getByText("Đã xác nhận · Nguồn USER", { exact: true }),
   ).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
+  await article.getByRole("button", { name: "Thao tác kinh nghiệm" }).click();
   await article
-    .getByRole("button", { name: "Xóa kinh nghiệm", exact: true })
+    .getByRole("menuitem", { name: "Xóa kinh nghiệm", exact: true })
     .click();
   await expect(article).toHaveCount(0);
   expect(state.writes).toHaveLength(4);
@@ -341,6 +343,8 @@ async function setup(
             version: current.version,
             actor: "synthetic-user",
             action: "EDIT_BASIC",
+            actionLabel: "Sửa thông tin cơ bản",
+            changes: [],
             before: {},
             after: current.basic,
             at: "2026-10-28T02:00:00Z",
@@ -370,7 +374,8 @@ test("profile shows the estimate and saves the HR exclusion", async ({
   ).toBeVisible();
   await expect(section.getByText(/Có kỳ chỉ ghi năm/)).toBeVisible();
 
-  const edit = section.getByRole("button", {
+  await section.getByRole("button", { name: "Thao tác kinh nghiệm" }).click();
+  const edit = section.getByRole("menuitem", {
     name: "Sửa kinh nghiệm",
     exact: true,
   });
@@ -399,6 +404,7 @@ test("profile shows the estimate and saves the HR exclusion", async ({
       data: expect.objectContaining({ countInTotal: false }),
     }),
   ]);
+  await section.getByRole("button", { name: "Thao tác kinh nghiệm" }).click();
   await edit.click();
   await expect(countInTotal).not.toBeChecked();
 });
@@ -479,7 +485,9 @@ test("edit and confirm only one section with version and visible history", async
   await expect(
     page.getByText("Đã xác nhận · Nguồn USER", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(/synthetic-user · EDIT_BASIC/)).toBeVisible();
+  const history = page.getByRole("region", { name: "Lịch sử thay đổi" });
+  await expect(history.getByText("synthetic-user")).toBeVisible();
+  await expect(history.getByText("Sửa thông tin cơ bản")).toBeVisible();
 });
 test("proposal requires explicit add or replace target and can be rejected", async ({
   page,

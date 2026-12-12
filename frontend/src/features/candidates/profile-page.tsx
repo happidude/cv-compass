@@ -14,6 +14,7 @@ import {
   PageHeader,
   RouteLine,
 } from "../../shared/ui";
+import { ActionMenu } from "./action-menu";
 import { editErrorMessage, makeExtendedEdit } from "./extended-edit";
 import { ExperienceForm } from "./experience-form";
 import { ExperienceSummaryNotice } from "./experience-summary";
@@ -36,6 +37,7 @@ import { useHistory, useProfile, useProposals } from "./queries";
 import { profileRoute } from "./route";
 import { profileSchema } from "./schema";
 import { SourcePane } from "./source-pane";
+import { SplitHandle, useSourceRatio } from "./split-handle";
 import type { SearchV2Row } from "./search-v2-schema";
 
 export function CandidatePage() {
@@ -51,6 +53,14 @@ export function CandidatePage() {
   );
 }
 
+function AutoApproved() {
+  return (
+    <Badge tone="good" title="Mục nhập từ hệ thống được tự động duyệt">
+      Tự động duyệt
+    </Badge>
+  );
+}
+
 /** Review state chip; the exact text "<state> · Nguồn <origin>" is stable. */
 function ReviewState({ state, origin }: { state: string; origin: string }) {
   return (
@@ -58,6 +68,26 @@ function ReviewState({ state, origin }: { state: string; origin: string }) {
       {stateLabel(state)} · Nguồn {origin}
     </Badge>
   );
+}
+
+const itemKeyOf = (data: Record<string, unknown>) =>
+  (data.experienceId ?? data.itemId ?? "") as string | number;
+/** Lock key: path, item id and operation; exported shape matches isBusy prefixes. */
+const actionKey = (path: string, data: Record<string, unknown>) =>
+  `${path}|${itemKeyOf(data)}|${String(data.operation ?? data.decision ?? "")}`;
+
+/** Serial write queue plus synchronous in-flight keys (kept off render state). */
+class WriteQueue {
+  readonly inFlight = new Set<string>();
+  /** Bumped on VERSION_CONFLICT; tasks queued under an older epoch are dropped. */
+  epoch = 0;
+  conflict: unknown;
+  private tail: Promise<unknown> = Promise.resolve();
+  enqueue(task: () => Promise<void>): Promise<void> {
+    const result = this.tail.then(task, task);
+    this.tail = result.catch(() => {});
+    return result;
+  }
 }
 
 function CandidateContent({ id }: { id: string }) {
@@ -74,7 +104,16 @@ function CandidateContent({ id }: { id: string }) {
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [historyBefore, setHistoryBefore] = useState<string>();
   const [error, setError] = useState<unknown>();
-  const [saving, setSaving] = useState(false);
+  // Locks are per item and action, so one pending request never freezes other items.
+  const [locked, setLocked] = useState<readonly string[]>([]);
+  const hasLock = (
+    keys: Iterable<string>,
+    path: string,
+    id?: string | number | null,
+  ) => [...keys].some((key) => key.startsWith(`${path}|${id ?? ""}|`));
+  const isBusy = (path: string, id?: string | number | null) =>
+    hasLock(locked, path, id);
+  const [sourcePct, setSourcePct, commitSourcePct] = useSourceRatio();
   const query = useProfile(id);
   const proposals = useProposals(id);
   const history = useHistory(id, historyBefore);
@@ -100,36 +139,72 @@ function CandidateContent({ id }: { id: string }) {
     target.focus();
     target?.scrollIntoView?.({ block: "center" });
   }, [requestedExperience]);
-  async function act(
+  // Writes run one at a time; each reads the newest version from the cache so a
+  // second request never carries the stale version of the first one.
+  const [writes] = useState(() => new WriteQueue());
+  const closeForm = (path: string, data: Record<string, unknown>) => {
+    if (path === "/basic") setBasicEdit(false);
+    else if (path === "/experiences") {
+      const target = data.experienceId ?? "new";
+      setEditing((open) => (open === target ? undefined : open));
+    } else if (path.startsWith("/proposals/")) {
+      const target = path.slice("/proposals/".length);
+      setProposalEditing((open) => (open === target ? undefined : open));
+    }
+  };
+  function act(
     path: string,
     method: string,
     data: Record<string, unknown>,
-  ) {
-    if (!query.data) return;
+  ): Promise<void> {
+    if (!query.data) return Promise.resolve();
+    const epoch = writes.epoch;
+    const key = actionKey(path, data);
+    const prefix = `${path}|${itemKeyOf(data)}|`;
+    if ([...writes.inFlight].some((k) => k.startsWith(prefix)))
+      return Promise.resolve();
+    writes.inFlight.add(key);
     setError(undefined);
-    setSaving(true);
-    try {
-      const result = await change(
-        "/candidates/" + id + path,
-        method,
-        { ...data, version: query.data.version },
-        profileSchema,
-      );
-      client.setQueryData(["candidate", id], result);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["proposals", id] }),
-        client.invalidateQueries({ queryKey: ["history", id] }),
-        client.invalidateQueries({ queryKey: ["candidates"] }),
-      ]);
-      setBasicEdit(false);
-      setEditing(undefined);
-      setProposalEditing(undefined);
-    } catch (error) {
-      setError(error);
-      throw error;
-    } finally {
-      setSaving(false);
-    }
+    setLocked((keys) => [...keys, key]);
+    const task = async () => {
+      try {
+        // An earlier write hit a version conflict: later queued writes would
+        // only repeat it, so drop them and keep the first message.
+        if (writes.epoch !== epoch) throw writes.conflict;
+        const version =
+          client.getQueryData<{ version: number }>(["candidate", id])
+            ?.version ?? query.data.version;
+        const result = await change(
+          "/candidates/" + id + path,
+          method,
+          { ...data, version },
+          profileSchema,
+        );
+        client.setQueryData(["candidate", id], result);
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ["proposals", id] }),
+          client.invalidateQueries({ queryKey: ["history", id] }),
+          client.invalidateQueries({ queryKey: ["candidates"] }),
+        ]);
+        closeForm(path, data);
+      } catch (error) {
+        if (writes.epoch === epoch) {
+          if (
+            error instanceof RequestError &&
+            error.code === "VERSION_CONFLICT"
+          ) {
+            writes.epoch += 1;
+            writes.conflict = error;
+          }
+          setError(error);
+        }
+        throw error;
+      } finally {
+        writes.inFlight.delete(key);
+        setLocked((keys) => keys.filter((k) => k !== key));
+      }
+    };
+    return writes.enqueue(task);
   }
   const run = (path: string, method: string, data: Record<string, unknown>) => {
     void act(path, method, data).catch(() => {});
@@ -156,7 +231,7 @@ function CandidateContent({ id }: { id: string }) {
   const source = {
     documents: p.documents,
     onEvidence: selectEvidence,
-    edit: makeExtendedEdit(act, run, saving),
+    edit: makeExtendedEdit(act, run, isBusy),
   };
   const sourceSpan =
     selected?.id === requestedDocument ? requestedSpan : undefined;
@@ -207,7 +282,10 @@ function CandidateContent({ id }: { id: string }) {
           </Button>
         </div>
       )}
-      <div className="candidate-split">
+      <div
+        className="candidate-split"
+        style={{ "--source-pct": `${sourcePct}%` } as React.CSSProperties}
+      >
         <div className="profile__main">
           <nav className="section-nav" aria-label="Các phần của hồ sơ">
             <a href="#basic">Thông tin cơ bản</a>
@@ -235,20 +313,28 @@ function CandidateContent({ id }: { id: string }) {
             <header className="profile-section__header">
               <div>
                 <h2 id="basic-title">Thông tin cơ bản</h2>
-                <ReviewState state={p.basicState} origin={p.basicOrigin} />
+                <div className="state-line">
+                  {p.basicAutoApproved === true ? (
+                    <AutoApproved />
+                  ) : (
+                    <ReviewState state={p.basicState} origin={p.basicOrigin} />
+                  )}
+                </div>
               </div>
-              <div className="btn-row">
+              <div className="item-actions">
                 <Button variant="secondary" onClick={() => setBasicEdit(true)}>
                   <Pencil size={14} aria-hidden="true" />
                   Sửa thông tin cơ bản
                 </Button>
-                <Button
-                  disabled={saving}
-                  onClick={() => run("/basic", "PUT", { confirm: true })}
-                >
-                  <Check size={14} aria-hidden="true" />
-                  Xác nhận thông tin cơ bản
-                </Button>
+                {p.basicAutoApproved !== true && (
+                  <Button
+                    disabled={isBusy("/basic")}
+                    onClick={() => run("/basic", "PUT", { confirm: true })}
+                  >
+                    <Check size={14} aria-hidden="true" />
+                    Xác nhận thông tin cơ bản
+                  </Button>
+                )}
               </div>
             </header>
             <div className="profile-section__body">
@@ -316,8 +402,12 @@ function CandidateContent({ id }: { id: string }) {
                   id={`experience-${exp.id}`}
                   tabIndex={-1}
                 >
-                  <div className="xp-card__state">
-                    <ReviewState state={exp.state} origin={exp.origin} />
+                  <div className="xp-card__state state-line">
+                    {exp.autoApproved === true ? (
+                      <AutoApproved />
+                    ) : (
+                      <ReviewState state={exp.state} origin={exp.origin} />
+                    )}
                   </div>
                   <ExperienceValues
                     data={exp.data}
@@ -329,47 +419,49 @@ function CandidateContent({ id }: { id: string }) {
                     experienceId={exp.id}
                     {...source}
                   />
-                  <div className="btn-row">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setEditing(exp.id)}
-                    >
-                      <Pencil size={14} aria-hidden="true" />
-                      Sửa kinh nghiệm
-                    </Button>
-                    <Button
-                      size="sm"
-                      disabled={saving}
-                      onClick={() =>
-                        run("/experiences", "POST", {
-                          experienceId: exp.id,
-                          operation: "CONFIRM",
-                        })
-                      }
-                    >
-                      <Check size={14} aria-hidden="true" />
-                      Xác nhận kinh nghiệm
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={saving}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "Xóa kinh nghiệm? Lịch sử và dấu xóa vẫn được giữ.",
-                          )
-                        )
+                  <div className="item-actions">
+                    {exp.autoApproved !== true && (
+                      <Button
+                        size="sm"
+                        disabled={isBusy("/experiences", exp.id)}
+                        onClick={() =>
                           run("/experiences", "POST", {
                             experienceId: exp.id,
-                            operation: "DELETE",
-                          });
-                      }}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                      Xóa kinh nghiệm
-                    </Button>
+                            operation: "CONFIRM",
+                          })
+                        }
+                      >
+                        <Check size={14} aria-hidden="true" />
+                        Xác nhận kinh nghiệm
+                      </Button>
+                    )}
+                    <ActionMenu
+                      label="Thao tác kinh nghiệm"
+                      items={[
+                        {
+                          label: "Sửa kinh nghiệm",
+                          icon: <Pencil size={14} aria-hidden="true" />,
+                          onSelect: () => setEditing(exp.id),
+                        },
+                        {
+                          label: "Xóa kinh nghiệm",
+                          icon: <Trash2 size={14} aria-hidden="true" />,
+                          danger: true,
+                          disabled: isBusy("/experiences", exp.id),
+                          onSelect: () => {
+                            if (
+                              window.confirm(
+                                "Xóa kinh nghiệm? Lịch sử và dấu xóa vẫn được giữ.",
+                              )
+                            )
+                              run("/experiences", "POST", {
+                                experienceId: exp.id,
+                                operation: "DELETE",
+                              });
+                          },
+                        },
+                      ]}
+                    />
                   </div>
                   {editing === exp.id && (
                     <ExperienceForm
@@ -402,7 +494,7 @@ function CandidateContent({ id }: { id: string }) {
           <ProposalsSection
             profile={p}
             proposals={proposals}
-            saving={saving}
+            isBusy={isBusy}
             targets={targets}
             editing={proposalEditing}
             onTarget={(proposalId, target) =>
@@ -419,12 +511,17 @@ function CandidateContent({ id }: { id: string }) {
             onBefore={setHistoryBefore}
           />
         </div>
+        <SplitHandle
+          pct={sourcePct}
+          onChange={setSourcePct}
+          onCommit={commitSourcePct}
+        />
         <SourcePane
           documents={p.documents}
           selectedId={selected?.id}
           page={page ?? sourceSpan?.page ?? 1}
           quote={quote ?? sourceSpan?.text ?? ""}
-          saving={saving}
+          saving={isBusy("/documents")}
           onSelect={(documentId) => {
             setDocument(documentId);
             setPage(1);

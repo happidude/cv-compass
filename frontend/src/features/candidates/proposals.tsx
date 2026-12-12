@@ -14,7 +14,7 @@ type Act = (
 export function ProposalsSection({
   profile,
   proposals,
-  saving,
+  isBusy,
   targets,
   editing,
   onTarget,
@@ -25,7 +25,7 @@ export function ProposalsSection({
 }: {
   profile: Profile;
   proposals: UseQueryResult<Proposal[]>;
-  saving: boolean;
+  isBusy: (path: string, id?: string | number | null) => boolean;
   targets: Record<string, string>;
   editing?: string;
   onTarget: (proposalId: string, target: string) => void;
@@ -68,7 +68,7 @@ export function ProposalsSection({
                 proposal={proposal}
                 basic={p.basic as Basic}
                 documents={p.documents}
-                saving={saving}
+                saving={isBusy("/proposals/" + proposal.id)}
                 onEvidence={onEvidence}
                 onDecision={(decision, edited) =>
                   act("/proposals/" + proposal.id, "POST", {
@@ -82,7 +82,7 @@ export function ProposalsSection({
               <ExtendedProposal
                 key={proposal.id}
                 proposal={proposal}
-                saving={saving}
+                saving={isBusy("/proposals/" + proposal.id)}
                 onDecision={(decision) =>
                   run("/proposals/" + proposal.id, "POST", {
                     decision,
@@ -130,7 +130,10 @@ export function ProposalsSection({
                 )}
                 <div className="btn-row">
                   <Button
-                    disabled={saving || !targets[proposal.id]}
+                    disabled={
+                      isBusy("/proposals/" + proposal.id) ||
+                      !targets[proposal.id]
+                    }
                     onClick={() =>
                       run("/proposals/" + proposal.id, "POST", {
                         decision: "ACCEPT",
@@ -152,7 +155,7 @@ export function ProposalsSection({
                   </Button>
                   <Button
                     variant="danger"
-                    disabled={saving}
+                    disabled={isBusy("/proposals/" + proposal.id)}
                     onClick={() =>
                       run("/proposals/" + proposal.id, "POST", {
                         decision: "REJECT",
