@@ -16,11 +16,13 @@ class SearchV2CursorTests {
     @Test
     void roundTripsEveryRankAndBindsCriteriaButAllowsAnotherPageSize() {
         var request = request(null, 2, "one");
-        for (int rank = 1; rank <= 4; rank++) {
+        for (int rank = 1; rank <= 5; rank++) {
             var cursor =
                     new SearchV2Cursor(
                             rank,
                             rank % 2 == 0,
+                            rank == 3 ? 3 : 0,
+                            rank == 3 ? 2 : 0,
                             new BigDecimal("0.700000"),
                             Long.MAX_VALUE,
                             SearchV2Cursor.fingerprint(request));
@@ -35,15 +37,17 @@ class SearchV2CursorTests {
         String hash = SearchV2Cursor.fingerprint(request);
         for (String value :
                 new String[] {
-                    "0:0:0.000000:1:",
-                    "5:0:0.000000:1:",
-                    "1:2:0.000000:1:",
-                    "1:0:1.500001:1:",
-                    "1:0:-0.000001:1:",
-                    "1:0:0.5:1:",
-                    "1:0:0.000000:0:",
-                    "1:0:0.000000:9223372036854775808:",
-                    "1:0.000000:1:"
+                    "0:0:0:0:0.000000:1:",
+                    "6:0:0:0:0.000000:1:",
+                    "1:2:0:0:0.000000:1:",
+                    "1:0:6:0:0.000000:1:",
+                    "1:0:0:6:0.000000:1:",
+                    "1:0:0:0:1.500001:1:",
+                    "1:0:0:0:-0.000001:1:",
+                    "1:0:0:0:0.5:1:",
+                    "1:0:0:0:0.000000:0:",
+                    "1:0:0:0:0.000000:9223372036854775808:",
+                    "1:0:0.000000:1:"
                 }) {
             String encoded =
                     Base64.getUrlEncoder()

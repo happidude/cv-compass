@@ -52,7 +52,30 @@ public class CandidateSearchV2Repository {
                 String.class);
     }
 
-    public record Hit(Result result, int rank, UUID groupId, boolean singleton) {}
+    /** {@code kinds}/{@code groupKinds} order PARTIAL hits (rank 3) and are 0 otherwise. */
+    public record Hit(
+            Result result, int rank, UUID groupId, boolean singleton, int kinds, int groupKinds) {
+        public Hit(Result result, int rank, UUID groupId, boolean singleton) {
+            this(result, rank, groupId, singleton, 0, 0);
+        }
+    }
+
+    private static List<String> chosenKinds(CandidateSearchV2Request request) {
+        var c = request.position();
+        var kinds = new ArrayList<String>();
+        if (!c.titles().ids().isEmpty()) kinds.add("TITLE");
+        if (!c.companies().ids().isEmpty()) kinds.add("COMPANY");
+        if (!c.products().text().isEmpty()) kinds.add("PRODUCT");
+        if (!c.products().domains().isEmpty()) kinds.add("DOMAIN");
+        if (!c.freeText().isEmpty()) kinds.add("FREE_TEXT");
+        return kinds;
+    }
+
+    /** PARTIAL only matters when a candidate can match some, but not all, chips. */
+    static boolean partialActive(CandidateSearchV2Request request, SearchV2Properties properties) {
+        return properties.isPartialEnabled()
+                && (chosenKinds(request).size() >= 2 || request.position().freeText().size() >= 2);
+    }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public List<Result> results(
@@ -72,7 +95,9 @@ public class CandidateSearchV2Repository {
                                     result.unknown(),
                                     result.province(),
                                     result.aiSuggested(),
-                                    result.viaReference());
+                                    result.viaReference(),
+                                    result.matchedKinds(),
+                                    result.missingKinds());
                         })
                 .toList();
     }
@@ -116,11 +141,26 @@ public class CandidateSearchV2Repository {
                         unknown.add("GENDER");
                     if (!filters.languages().isEmpty() && rs.getArray("LANGUAGE_CODES") == null)
                         unknown.add("LANGUAGES");
+                    var chosen = chosenKinds(request);
+                    var matched = new ArrayList<String>();
+                    var missing = new ArrayList<String>();
+                    for (var kind : chosen) {
+                        boolean hit =
+                                rank == 3
+                                        ? rs.getInt("m_" + kind.toLowerCase()) == 1
+                                        : !unknown.contains(kind);
+                        if (hit) matched.add(kind);
+                        else if (rank == 3) missing.add(kind);
+                    }
                     var result =
                             new Result(
                                     rs.getLong("CANDIDATE_ID"),
                                     rs.getString("FULL_NAME"),
-                                    rank > 2 ? "UNKNOWN" : rank == 1 ? "EXACT" : "EQUIVALENT",
+                                    rank > 3
+                                            ? "UNKNOWN"
+                                            : rank == 3
+                                                    ? "PARTIAL"
+                                                    : rank == 1 ? "EXACT" : "EQUIVALENT",
                                     rs.getBigDecimal("score"),
                                     experience == null
                                             ? null
@@ -139,12 +179,16 @@ public class CandidateSearchV2Repository {
                                     List.copyOf(unknown),
                                     province(rs, filters.provinces()),
                                     rs.getBoolean("ai_suggested"),
-                                    rs.getBoolean("via_reference"));
+                                    rs.getBoolean("via_reference"),
+                                    List.copyOf(matched),
+                                    List.copyOf(missing));
                     return new Hit(
                             result,
                             rank,
                             rs.getObject("group_id", UUID.class),
-                            rs.getBoolean("singleton"));
+                            rs.getBoolean("singleton"),
+                            rs.getInt("pk1"),
+                            rs.getInt("pk2"));
                 });
     }
 
@@ -163,17 +207,24 @@ public class CandidateSearchV2Repository {
                         .addValue("productThreshold", properties.getProductSimilarity())
                         .addValue("freeThreshold", properties.getFreeTextSimilarity())
                         .addValue("hometownBonus", properties.getHometownBonus())
+                        .addValue(
+                                "familyCompanies",
+                                SearchV2Families.ids(jdbc, properties, c.companies()))
                         .addValue("limit", limit + 1);
         SearchV2Aliases.bindNames(jdbc, p);
+        boolean partial = partialActive(request, properties);
+        boolean prefixes = properties.isPartialEnabled();
         var cursor = SearchV2Cursor.decode(request);
         String after = "";
         if (cursor != null) {
             p.addValue("cursorRank", cursor.rank())
                     .addValue("cursorVia", cursor.viaReference() ? 1 : 0)
+                    .addValue("cursorKinds", cursor.kinds())
+                    .addValue("cursorGroupKinds", cursor.groupKinds())
                     .addValue("cursorScore", cursor.score())
                     .addValue("cursorId", cursor.candidateId());
             after =
-                    " WHERE (rank,CAST(via_reference AS integer),-score,-best.\"CANDIDATE_ID\") > (:cursorRank,:cursorVia,-CAST(:cursorScore AS numeric),-CAST(:cursorId AS bigint)) ";
+                    " WHERE (rank,CAST(via_reference AS integer),-pk1,-pk2,-score,-best.\"CANDIDATE_ID\") > (:cursorRank,:cursorVia,-CAST(:cursorKinds AS integer),-CAST(:cursorGroupKinds AS integer),-CAST(:cursorScore AS numeric),-CAST(:cursorId AS bigint)) ";
         }
         String titleAlias =
                 "(e.\"TITLE_ID\" IS NULL AND ix.\"TITLE_FOLDED\"=ANY(CAST(:titleNames AS text[])))";
@@ -193,11 +244,11 @@ public class CandidateSearchV2Repository {
                 "(e.\"COMPANY_ID\"=ANY(CAST(:companies AS bigint[])) OR " + companyAlias + ")";
         String companyGroup =
                 c.companies().includeGroup()
-                        ? "(e.\"COMPANY_ID\" IN (SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"PARENT_ID\"=ANY(CAST(:companies AS bigint[]))) OR (e.\"COMPANY_ID\" IS NULL AND ix.\"COMPANY_FOLDED\"=ANY(CAST(:childNames AS text[]))))"
+                        ? "(e.\"COMPANY_ID\" IN (SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"PARENT_ID\"=ANY(CAST(:companies AS bigint[])) OR \"ID\"=ANY(CAST(:familyCompanies AS bigint[]))) OR (e.\"COMPANY_ID\" IS NULL AND ix.\"COMPANY_FOLDED\"=ANY(CAST(:childNames AS text[]))))"
                         : "false";
         String companyMatch =
                 c.companies().includeGroup()
-                        ? "e.\"COMPANY_ID\" IN (SELECT unnest(CAST(:companies AS bigint[])) UNION SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"PARENT_ID\"=ANY(CAST(:companies AS bigint[])))"
+                        ? "e.\"COMPANY_ID\" IN (SELECT unnest(CAST(:companies AS bigint[])) UNION SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"PARENT_ID\"=ANY(CAST(:companies AS bigint[])) OR \"ID\"=ANY(CAST(:familyCompanies AS bigint[])))"
                         : "e.\"COMPANY_ID\"=ANY(CAST(:companies AS bigint[]))";
         companyMatch = aliasSeed(companyMatch, "COMPANY", "companyNames");
         if (c.companies().includeGroup()) {
@@ -227,7 +278,8 @@ public class CandidateSearchV2Repository {
         var scores = new ArrayList<String>();
         var conditions = new ArrayList<String>();
         if (!c.titles().ids().isEmpty()) {
-            scores.add("1");
+            // A partial row may lack the title, so it must not score as if it matched.
+            scores.add(partial ? "CASE WHEN title_kind>0 THEN 1 ELSE 0 END" : "1");
             conditions.add("title_kind>0");
         }
         if (!c.companies().ids().isEmpty()) {
@@ -236,6 +288,7 @@ public class CandidateSearchV2Repository {
         }
         var unknown = new ArrayList<String>();
         String productSeed = null;
+        String domainSeed = null;
         if (!c.products().text().isEmpty()) {
             p.addValue(
                     "products",
@@ -263,32 +316,38 @@ public class CandidateSearchV2Repository {
             scores.add("CASE WHEN domain_match THEN 1 ELSE 0 END");
             conditions.add("(domain_match OR NOT has_products)");
             unknown.add("(NOT domain_match AND NOT has_products)");
-            if (productSeed == null) {
-                p.addValue(
-                        "industryDomains",
-                        c.products().domains().stream()
-                                .filter(SearchV2Industries.CODES::contains)
-                                .toArray(String[]::new));
-                productSeed =
-                        "(e.\"ID\" IN (SELECT \"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" WHERE NOT \"DELETED\" AND \"DOMAIN_CODE\"=ANY(CAST(:domains AS text[]))) OR e.\"COMPANY_ID\" IN (SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"KIND\"='COMPANY' AND \"INDUSTRY_CODE\"=ANY(CAST(:industryDomains AS text[]))))";
-            }
+            p.addValue(
+                    "industryDomains",
+                    c.products().domains().stream()
+                            .filter(SearchV2Industries.CODES::contains)
+                            .toArray(String[]::new));
+            domainSeed =
+                    "(e.\"ID\" IN (SELECT \"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" WHERE NOT \"DELETED\" AND \"DOMAIN_CODE\"=ANY(CAST(:domains AS text[]))) OR e.\"COMPANY_ID\" IN (SELECT \"ID\" FROM \"CATALOG\".\"ENTRIES\" WHERE \"KIND\"='COMPANY' AND \"INDUSTRY_CODE\"=ANY(CAST(:industryDomains AS text[]))))";
         }
+        if (productSeed == null) productSeed = domainSeed;
         String freeSeed = null;
         String noExperienceSeed = null;
+        var partialSeeds = new ArrayList<String>();
+        var partialNoExperience = new ArrayList<String>();
         var viaReference = new ArrayList<String>();
+        var freeDirect = new ArrayList<String>();
         p.addValue("aboutWeight", properties.getAboutWeight())
                 .addValue("referenceWeight", properties.getReferenceWeight());
         for (int n = 0; n < c.freeText().size(); n++) {
             String param = "free" + n;
-            p.addValue(param, CatalogText.fold(c.freeText().get(n)));
+            String folded = CatalogText.fold(c.freeText().get(n));
+            p.addValue(param, folded);
+            // A word-start prefix counts as a match at the threshold (e.g. "abc" in "ABC-TV").
+            p.addValue(param + "Re", "(^|[^[:alnum:]])" + regexLiteral(folded))
+                    .addValue(param + "Like", likeLiteral(folded));
             String own =
-                    "GREATEST(word_similarity(:"
-                            + param
-                            + ",ix.\"TITLE_FOLDED\"),word_similarity(:"
-                            + param
-                            + ",ix.\"COMPANY_FOLDED\"),(SELECT max(word_similarity(:"
-                            + param
-                            + ",pd.\"NAME_FOLDED\")) FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\"))";
+                    "GREATEST("
+                            + similarity(param, "ix.\"TITLE_FOLDED\"", prefixes)
+                            + ","
+                            + similarity(param, "ix.\"COMPANY_FOLDED\"", prefixes)
+                            + ",(SELECT max("
+                            + similarity(param, "pd.\"NAME_FOLDED\"", prefixes)
+                            + ") FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\"))";
             // About and reference text belong to the candidate, not to one experience group.
             String about =
                     "word_similarity(:"
@@ -302,31 +361,52 @@ public class CandidateSearchV2Repository {
                     "max(GREATEST(" + own + "," + about + "," + reference + ")) AS " + param);
             aggregates.add("max(GREATEST(" + own + "," + about + ")) AS " + param + "_direct");
             viaReference.add("COALESCE(" + param + "_direct,0)<:freeThreshold");
+            freeDirect.add("COALESCE(" + param + "_direct,0)>=:freeThreshold");
             conditions.add(param + ">=:freeThreshold");
             rowScores.add(matchingScore("COALESCE(" + own + ",0)", "freeThreshold"));
             scores.add(param);
-            if (freeSeed == null) {
+            if (freeSeed == null || partial) {
                 String aboutRef =
                         "SELECT ai.\"CANDIDATE_ID\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" ai WHERE :"
                                 + param
                                 + " <% ai.\"ABOUT_FOLDED\" UNION SELECT rf.\"CANDIDATE_ID\" FROM \"CANDIDATE\".\"REFERENCES\" rf WHERE NOT rf.\"DELETED\" AND :"
                                 + param
                                 + " <% rf.\"TITLE_FOLDED\"";
-                freeSeed =
+                String prefixSeed =
+                        prefixes
+                                ? " OR fi.\"TITLE_FOLDED\" LIKE '%'||:"
+                                        + param
+                                        + "Like||'%' OR fi.\"COMPANY_FOLDED\" LIKE '%'||:"
+                                        + param
+                                        + "Like||'%'"
+                                : "";
+                String prefixProduct =
+                        prefixes ? " OR pd.\"NAME_FOLDED\" LIKE '%'||:" + param + "Like||'%'" : "";
+                String seedExpr =
                         "e.\"ID\" IN (SELECT fi.\"EXPERIENCE_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" fi WHERE :"
                                 + param
                                 + " <% fi.\"TITLE_FOLDED\" OR :"
                                 + param
-                                + " <% fi.\"COMPANY_FOLDED\" UNION SELECT pd.\"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE NOT pd.\"DELETED\" AND :"
+                                + " <% fi.\"COMPANY_FOLDED\""
+                                + prefixSeed
+                                + " UNION SELECT pd.\"EXPERIENCE_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE NOT pd.\"DELETED\" AND (:"
                                 + param
-                                + " <% pd.\"NAME_FOLDED\" UNION SELECT x.\"ID\" FROM \"CANDIDATE\".\"EXPERIENCES\" x WHERE NOT x.\"DELETED\" AND x.\"CANDIDATE_ID\" IN ("
+                                + " <% pd.\"NAME_FOLDED\""
+                                + prefixProduct
+                                + ") UNION SELECT x.\"ID\" FROM \"CANDIDATE\".\"EXPERIENCES\" x WHERE NOT x.\"DELETED\" AND x.\"CANDIDATE_ID\" IN ("
                                 + aboutRef
                                 + "))";
                 // Candidates without any experience can match through about/reference text only.
-                noExperienceSeed =
-                        " UNION SELECT pr.\"CANDIDATE_ID\",CAST(NULL AS uuid),true FROM \"CANDIDATE\".\"PROFILES\" pr WHERE NOT EXISTS (SELECT 1 FROM \"CANDIDATE\".\"EXPERIENCES\" nx WHERE nx.\"CANDIDATE_ID\"=pr.\"CANDIDATE_ID\" AND NOT nx.\"DELETED\") AND pr.\"CANDIDATE_ID\" IN ("
+                String noExperience =
+                        "SELECT pr.\"CANDIDATE_ID\",CAST(NULL AS uuid),true FROM \"CANDIDATE\".\"PROFILES\" pr WHERE NOT EXISTS (SELECT 1 FROM \"CANDIDATE\".\"EXPERIENCES\" nx WHERE nx.\"CANDIDATE_ID\"=pr.\"CANDIDATE_ID\" AND NOT nx.\"DELETED\") AND pr.\"CANDIDATE_ID\" IN ("
                                 + aboutRef
                                 + ")";
+                if (freeSeed == null) {
+                    freeSeed = seedExpr;
+                    noExperienceSeed = noExperience;
+                }
+                partialSeeds.add(seedExpr);
+                partialNoExperience.add(noExperience);
             }
         }
         String seed =
@@ -335,6 +415,13 @@ public class CandidateSearchV2Repository {
                         : !c.companies().ids().isEmpty()
                                 ? companyMatch
                                 : freeSeed != null ? freeSeed : productSeed;
+        if (partial) {
+            // Union of every chip kind's seed: a partial hit may match any one of them.
+            if (!c.titles().ids().isEmpty()) partialSeeds.add(titleMatch);
+            if (!c.companies().ids().isEmpty()) partialSeeds.add(companyMatch);
+            if (!c.products().text().isEmpty()) partialSeeds.add(productSeed);
+            if (domainSeed != null) partialSeeds.add(domainSeed);
+        }
         String from;
         String prefix = "";
         if (seed == null) {
@@ -342,19 +429,23 @@ public class CandidateSearchV2Repository {
             from =
                     "FROM \"CANDIDATE\".\"PROFILES\" profile LEFT JOIN \"CANDIDATE\".\"EXPERIENCES\" e ON e.\"CANDIDATE_ID\"=profile.\"CANDIDATE_ID\" AND NOT e.\"DELETED\" LEFT JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" ix ON ix.\"EXPERIENCE_ID\"=e.\"ID\"";
         } else {
-            prefix =
-                    """
-                    WITH selected AS MATERIALIZED (
-                      SELECT DISTINCT e."CANDIDATE_ID",COALESCE(ix."GROUP_ID",e."ID") AS group_id,
-                        ix."EXPERIENCE_ID" IS NULL AS singleton
-                      FROM "CANDIDATE"."EXPERIENCES" e
-                      LEFT JOIN "SEARCH"."EXPERIENCE_INDEX" ix ON ix."EXPERIENCE_ID"=e."ID"
-                      LEFT JOIN "CATALOG"."ENTRIES" co ON co."ID"=e."COMPANY_ID"
-                      WHERE NOT e."DELETED" AND
-                    """
-                            + seed
-                            + (seed == freeSeed && noExperienceSeed != null ? noExperienceSeed : "")
-                            + "), ";
+            String selectHead =
+                    "SELECT DISTINCT e.\"CANDIDATE_ID\",COALESCE(ix.\"GROUP_ID\",e.\"ID\") AS group_id,ix.\"EXPERIENCE_ID\" IS NULL AS singleton FROM \"CANDIDATE\".\"EXPERIENCES\" e LEFT JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" ix ON ix.\"EXPERIENCE_ID\"=e.\"ID\" LEFT JOIN \"CATALOG\".\"ENTRIES\" co ON co.\"ID\"=e.\"COMPANY_ID\" WHERE NOT e.\"DELETED\" AND ";
+            String selected;
+            if (partial) {
+                var parts = new ArrayList<String>();
+                for (var part : partialSeeds) parts.add(selectHead + part);
+                parts.addAll(partialNoExperience);
+                selected = String.join(" UNION ", parts);
+            } else {
+                selected =
+                        selectHead
+                                + seed
+                                + (seed == freeSeed && noExperienceSeed != null
+                                        ? " UNION " + noExperienceSeed
+                                        : "");
+            }
+            prefix = "WITH selected AS MATERIALIZED (" + selected + "), ";
             from =
                     "FROM selected s JOIN \"CANDIDATE\".\"PROFILES\" profile ON profile.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" LEFT JOIN \"CANDIDATE\".\"EXPERIENCES\" e ON e.\"CANDIDATE_ID\"=s.\"CANDIDATE_ID\" AND NOT e.\"DELETED\" LEFT JOIN \"SEARCH\".\"EXPERIENCE_INDEX\" ix ON ix.\"EXPERIENCE_ID\"=e.\"ID\"";
         }
@@ -398,7 +489,7 @@ public class CandidateSearchV2Repository {
             String sql =
                     "WITH best AS MATERIALIZED (SELECT profile.\"CANDIDATE_ID\",CASE WHEN "
                             + missing
-                            + " THEN 3 ELSE 1 END AS rank,false AS via_reference,"
+                            + " THEN 4 ELSE 1 END AS rank,false AS via_reference,0 AS pk1,0 AS pk2,"
                             + hometownBonus(f.provinces().isEmpty())
                             + " AS score FROM \"CANDIDATE\".\"PROFILES\" profile LEFT JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci USING (\"CANDIDATE_ID\")"
                             + (filters.isEmpty() ? "" : " WHERE " + String.join(" AND ", filters))
@@ -436,6 +527,46 @@ public class CandidateSearchV2Repository {
                             + "+CASE WHEN hometown_match THEN round(CAST(:hometownBonus AS numeric),6) ELSE 0 END)";
         }
         unknown.add("filter_unknown");
+        String full = conditions.isEmpty() ? "true" : "(" + String.join(" AND ", conditions) + ")";
+        var kindFlags = new ArrayList<String[]>();
+        if (!c.titles().ids().isEmpty()) kindFlags.add(new String[] {"title", "title_kind>0"});
+        if (!c.companies().ids().isEmpty())
+            kindFlags.add(new String[] {"company", "company_score>0"});
+        if (!c.products().text().isEmpty())
+            kindFlags.add(
+                    new String[] {"product", "COALESCE(product_similarity,0)>=:productThreshold"});
+        if (!c.products().domains().isEmpty())
+            kindFlags.add(new String[] {"domain", "COALESCE(domain_match,false)"});
+        if (!c.freeText().isEmpty())
+            kindFlags.add(new String[] {"free_text", "(" + String.join(" OR ", freeDirect) + ")"});
+        String groupKinds =
+                kindFlags.stream()
+                        .map(k -> "k_" + k[0])
+                        .collect(java.util.stream.Collectors.joining("+"));
+        String candidateKinds =
+                kindFlags.stream()
+                        .map(k -> "m_" + k[0])
+                        .collect(java.util.stream.Collectors.joining("+"));
+        String partialCtes = "";
+        if (partial) {
+            partialCtes =
+                    "flagged AS (SELECT grouped.*,"
+                            + kindFlags.stream()
+                                    .map(k -> "CAST(" + k[1] + " AS integer) AS k_" + k[0])
+                                    .collect(java.util.stream.Collectors.joining(","))
+                            + " FROM grouped), counted AS (SELECT flagged.*,"
+                            + groupKinds
+                            + " AS group_kinds,"
+                            + kindFlags.stream()
+                                    .map(
+                                            k ->
+                                                    "max(k_"
+                                                            + k[0]
+                                                            + ") OVER (PARTITION BY \"CANDIDATE_ID\") AS m_"
+                                                            + k[0])
+                                    .collect(java.util.stream.Collectors.joining(","))
+                            + " FROM flagged), ";
+        }
         String sql =
                 prefix
                         + (prefix.isEmpty() ? "WITH " : "")
@@ -467,21 +598,45 @@ public class CandidateSearchV2Repository {
                         + from
                         + " LEFT JOIN \"CATALOG\".\"ENTRIES\" co ON co.\"ID\"=e.\"COMPANY_ID\" LEFT JOIN \"SEARCH\".\"CANDIDATE_INDEX\" ci ON ci.\"CANDIDATE_ID\"=profile.\"CANDIDATE_ID\""
                         + (filters.isEmpty() ? "" : " WHERE " + String.join(" AND ", filters))
-                        + " GROUP BY profile.\"CANDIDATE_ID\",COALESCE(ix.\"GROUP_ID\",e.\"ID\"),(ix.\"EXPERIENCE_ID\" IS NULL)), ranked AS (SELECT grouped.*,"
+                        + " GROUP BY profile.\"CANDIDATE_ID\",COALESCE(ix.\"GROUP_ID\",e.\"ID\"),(ix.\"EXPERIENCE_ID\" IS NULL)), "
+                        + partialCtes
+                        + "ranked AS (SELECT "
+                        + (partial ? "counted" : "grouped")
+                        + ".*,"
+                        + (partial ? "CASE WHEN " + full + " THEN " : "")
                         + "CASE WHEN ("
                         + String.join(" OR ", unknown)
-                        + ") THEN CASE WHEN title_kind=2 THEN 3 ELSE 4 END ELSE CASE WHEN title_kind=2 THEN 1 ELSE 2 END END AS rank,"
+                        + ") THEN CASE WHEN title_kind=2 THEN 4 ELSE 5 END ELSE CASE WHEN title_kind=2 THEN 1 ELSE 2 END END"
+                        + (partial ? " ELSE 3 END" : "")
+                        + " AS rank,"
                         + score
                         + " AS score,"
+                        + (partial ? "CASE WHEN " + full + " THEN " : "")
                         + (viaReference.isEmpty()
                                 ? "false"
                                 : "(" + String.join(" AND ", viaReference) + ")")
-                        + " AS via_reference FROM grouped"
-                        + (conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions))
+                        + (partial ? " ELSE false END" : "")
+                        + " AS via_reference,"
+                        + (partial
+                                ? "CASE WHEN "
+                                        + full
+                                        + " THEN 0 ELSE "
+                                        + candidateKinds
+                                        + " END AS pk1,CASE WHEN "
+                                        + full
+                                        + " THEN 0 ELSE group_kinds END AS pk2"
+                                : "0 AS pk1,0 AS pk2")
+                        + " FROM "
+                        + (partial ? "counted" : "grouped")
+                        + (partial
+                                ? " WHERE " + full + " OR group_kinds>0"
+                                : conditions.isEmpty()
+                                        ? ""
+                                        : " WHERE " + String.join(" AND ", conditions))
                         + """
                 ), best AS (
                   SELECT DISTINCT ON ("CANDIDATE_ID") * FROM ranked
-                  ORDER BY "CANDIDATE_ID",rank,via_reference,score DESC,group_id
+                  ORDER BY "CANDIDATE_ID",rank,via_reference,pk2 DESC,score DESC,group_id
                 )
                 SELECT best.*,
                 """
@@ -493,13 +648,44 @@ public class CandidateSearchV2Repository {
                         + responseJoins()
                         + after
                         + """
-                ORDER BY rank,via_reference,score DESC,best."CANDIDATE_ID" DESC LIMIT :limit
+                ORDER BY rank,via_reference,pk1 DESC,pk2 DESC,score DESC,best."CANDIDATE_ID" DESC LIMIT :limit
                 """;
         return new PreparedSearch(sql, p);
     }
 
     private static String responseColumns() {
         return "profile.\"FULL_NAME\",e.\"COMPANY_ID\",e.\"COMPANY_RAW\",e.\"TITLE_ID\",e.\"TITLE_RAW\",e.\"START_DATE\",e.\"END_DATE\",co.\"NAME\" AS company_name,parent.\"NAME\" AS parent_name,title.\"NAME\" AS title_name,ci.\"LOCATION_PROVINCE_KEY\",ci.\"HOMETOWN_PROVINCE_KEY\",ci.\"BIRTH_YEAR\",ci.\"GENDER\",ci.\"LANGUAGE_CODES\",location_province.\"NAME\" AS location_province_name,hometown_province.\"NAME\" AS hometown_province_name,COALESCE(e.\"NORMALIZATION_ORIGIN\"='AI' AND e.\"STATE\"='UNVERIFIED' AND (e.\"TITLE_ID\" IS NOT NULL OR e.\"COMPANY_ID\" IS NOT NULL),false) AS ai_suggested ";
+    }
+
+    // word_similarity, raised to the threshold when the text starts a word of the column.
+    private static String similarity(String param, String column, boolean prefixes) {
+        String plain = "word_similarity(:" + param + "," + column + ")";
+        return prefixes
+                ? "CASE WHEN "
+                        + column
+                        + " ~ :"
+                        + param
+                        + "Re THEN GREATEST("
+                        + plain
+                        + ",CAST(:freeThreshold AS real)) ELSE "
+                        + plain
+                        + " END"
+                : plain;
+    }
+
+    static String regexLiteral(String text) {
+        var out = new StringBuilder();
+        text.codePoints()
+                .forEach(
+                        cp -> {
+                            if (!Character.isLetterOrDigit(cp) && cp != ' ') out.append('\\');
+                            out.appendCodePoint(cp);
+                        });
+        return out.toString();
+    }
+
+    private static String likeLiteral(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private static String aliasSeed(String linked, String field, String parameter) {

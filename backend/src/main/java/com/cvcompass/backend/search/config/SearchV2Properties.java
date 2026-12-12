@@ -74,6 +74,26 @@ public class SearchV2Properties {
     @DecimalMax("0.5")
     private BigDecimal hometownBonus = new BigDecimal("0.05");
 
+    // Candidates matching only some chip kinds form the PARTIAL group; false restores the old SQL.
+    private boolean partialEnabled = true;
+
+    // Generic words that must never pull every company starting with them into a name family.
+    private java.util.List<String> companyFamilyStopwords =
+            java.util.List.of(
+                    "cong ty",
+                    "tap doan",
+                    "viet",
+                    "vietnam",
+                    "viet nam",
+                    "group",
+                    "company",
+                    "corporation",
+                    "corp",
+                    "jsc",
+                    "co",
+                    "ltd",
+                    "tnhh");
+
     @AssertTrue(message = "defaultLimit must not exceed maxLimit")
     public boolean isLimitRangeValid() {
         return defaultLimit <= maxLimit;

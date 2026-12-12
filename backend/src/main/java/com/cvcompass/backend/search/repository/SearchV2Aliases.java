@@ -21,7 +21,8 @@ final class SearchV2Aliases {
               ) n
               WHERE (e."KIND"='TITLE' AND e."ID"=ANY(CAST(:titles AS bigint[])))
                  OR (e."KIND"='COMPANY' AND (e."ID"=ANY(CAST(:companies AS bigint[]))
-                   OR (:includeGroup AND e."PARENT_ID"=ANY(CAST(:companies AS bigint[])))))
+                   OR (:includeGroup AND (e."PARENT_ID"=ANY(CAST(:companies AS bigint[]))
+                     OR e."ID"=ANY(CAST(:familyCompanies AS bigint[]))))))
             )
             """;
 
