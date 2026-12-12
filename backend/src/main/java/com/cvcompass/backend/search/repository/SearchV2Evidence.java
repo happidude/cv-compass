@@ -116,6 +116,8 @@ final class SearchV2Evidence {
                     FROM rows e JOIN catalog_names chosen
                       ON chosen.kind='COMPANY' AND chosen.folded=e."COMPANY_FOLDED"
                     WHERE e."COMPANY_ID" IS NULL
+                      AND (chosen.entry_id=ANY(CAST(:companies AS bigint[]))
+                        OR chosen.parent_id=ANY(CAST(:companies AS bigint[])))
                     """);
             if (c.companies().includeGroup()) {
                 branches.add(
@@ -127,6 +129,20 @@ final class SearchV2Evidence {
                         WHERE co."ID"=ANY(CAST(:familyCompanies AS bigint[]))
                           AND co."PARENT_ID" IS DISTINCT FROM chosen."ID"
                           AND starts_with(co."NAME_FOLDED",chosen."NAME_FOLDED"||' ')
+                        """);
+                // Unlinked rows match by raw name; the chip is the one the member name starts with.
+                branches.add(
+                        """
+                        SELECT e."CANDIDATE_ID",'COMPANY','COMPANY','COMPANY_NAME_FAMILY',:groupScore,chip."ID"::text,
+                          e."ID",NULL::bigint,'COMPANY',e."DOCUMENT_ID",0,1
+                        FROM rows e JOIN catalog_names chosen
+                          ON chosen.kind='COMPANY' AND chosen.folded=e."COMPANY_FOLDED"
+                        JOIN "CATALOG"."ENTRIES" member ON member."ID"=chosen.entry_id
+                        JOIN "CATALOG"."ENTRIES" chip ON chip."ID"=ANY(CAST(:companies AS bigint[]))
+                        WHERE e."COMPANY_ID" IS NULL
+                          AND chosen.entry_id=ANY(CAST(:familyCompanies AS bigint[]))
+                          AND member."PARENT_ID" IS DISTINCT FROM chip."ID"
+                          AND starts_with(member."NAME_FOLDED",chip."NAME_FOLDED"||' ')
                         """);
             }
         }
@@ -168,12 +184,13 @@ final class SearchV2Evidence {
                             param + "Re",
                             "(^|[^[:alnum:]])" + CandidateSearchV2Repository.regexLiteral(folded))
                     .addValue(param + "Raw", c.freeText().get(n));
+            boolean prefix = prefixes && folded.codePointCount(0, folded.length()) >= 3;
             String similarity = "word_similarity(:" + param + ",source.folded)";
-            String prefix = ":" + param + "Re";
+            String prefixRe = ":" + param + "Re";
             String score =
-                    prefixes
+                    prefix
                             ? "CASE WHEN source.folded ~ "
-                                    + prefix
+                                    + prefixRe
                                     + " THEN GREATEST("
                                     + similarity
                                     + ",CAST(:freeThreshold AS real)) ELSE "
@@ -194,7 +211,7 @@ final class SearchV2Evidence {
                             + " FROM rows e CROSS JOIN LATERAL (SELECT e.\"TITLE_FOLDED\" AS folded,NULL::bigint AS product_id,'TITLE' AS field,e.\"DOCUMENT_ID\" AS document_id UNION ALL SELECT e.\"COMPANY_FOLDED\",NULL::bigint,'COMPANY',e.\"DOCUMENT_ID\" UNION ALL SELECT pd.\"NAME_FOLDED\",pd.\"ID\",'PRODUCT_NAME',pd.\"DOCUMENT_ID\" FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\") source WHERE word_similarity(:"
                             + param
                             + ",source.folded)>=:freeThreshold"
-                            + (prefixes ? " OR source.folded ~ " + prefix : ""));
+                            + (prefix ? " OR source.folded ~ " + prefixRe : ""));
         }
         for (int n = 0; n < c.freeText().size(); n++) {
             String param = "free" + n;

@@ -336,17 +336,19 @@ public class CandidateSearchV2Repository {
         for (int n = 0; n < c.freeText().size(); n++) {
             String param = "free" + n;
             String folded = CatalogText.fold(c.freeText().get(n));
+            // Shorter text cannot use the trigram index for a word-start rule and is too vague.
+            boolean prefix = prefixes && folded.codePointCount(0, folded.length()) >= 3;
             p.addValue(param, folded);
             // A word-start prefix counts as a match at the threshold (e.g. "abc" in "ABC-TV").
             p.addValue(param + "Re", "(^|[^[:alnum:]])" + regexLiteral(folded))
                     .addValue(param + "Like", likeLiteral(folded));
             String own =
                     "GREATEST("
-                            + similarity(param, "ix.\"TITLE_FOLDED\"", prefixes)
+                            + similarity(param, "ix.\"TITLE_FOLDED\"", prefix)
                             + ","
-                            + similarity(param, "ix.\"COMPANY_FOLDED\"", prefixes)
+                            + similarity(param, "ix.\"COMPANY_FOLDED\"", prefix)
                             + ",(SELECT max("
-                            + similarity(param, "pd.\"NAME_FOLDED\"", prefixes)
+                            + similarity(param, "pd.\"NAME_FOLDED\"", prefix)
                             + ") FROM \"CANDIDATE\".\"EXPERIENCE_PRODUCTS\" pd WHERE pd.\"EXPERIENCE_ID\"=e.\"ID\" AND NOT pd.\"DELETED\"))";
             // About and reference text belong to the candidate, not to one experience group.
             String about =
@@ -364,7 +366,13 @@ public class CandidateSearchV2Repository {
             freeDirect.add("COALESCE(" + param + "_direct,0)>=:freeThreshold");
             conditions.add(param + ">=:freeThreshold");
             rowScores.add(matchingScore("COALESCE(" + own + ",0)", "freeThreshold"));
-            scores.add(param);
+            // A below-threshold similarity (kept by a PARTIAL row) adds no score.
+            scores.add(
+                    "CASE WHEN COALESCE("
+                            + param
+                            + ",0)>=:freeThreshold THEN "
+                            + param
+                            + " ELSE 0 END");
             if (freeSeed == null || partial) {
                 String aboutRef =
                         "SELECT ai.\"CANDIDATE_ID\" FROM \"SEARCH\".\"CANDIDATE_INDEX\" ai WHERE :"
@@ -373,7 +381,7 @@ public class CandidateSearchV2Repository {
                                 + param
                                 + " <% rf.\"TITLE_FOLDED\"";
                 String prefixSeed =
-                        prefixes
+                        prefix
                                 ? " OR fi.\"TITLE_FOLDED\" LIKE '%'||:"
                                         + param
                                         + "Like||'%' OR fi.\"COMPANY_FOLDED\" LIKE '%'||:"
@@ -381,7 +389,7 @@ public class CandidateSearchV2Repository {
                                         + "Like||'%'"
                                 : "";
                 String prefixProduct =
-                        prefixes ? " OR pd.\"NAME_FOLDED\" LIKE '%'||:" + param + "Like||'%'" : "";
+                        prefix ? " OR pd.\"NAME_FOLDED\" LIKE '%'||:" + param + "Like||'%'" : "";
                 String seedExpr =
                         "e.\"ID\" IN (SELECT fi.\"EXPERIENCE_ID\" FROM \"SEARCH\".\"EXPERIENCE_INDEX\" fi WHERE :"
                                 + param
@@ -565,6 +573,9 @@ public class CandidateSearchV2Repository {
                                                             + ") OVER (PARTITION BY \"CANDIDATE_ID\") AS m_"
                                                             + k[0])
                                     .collect(java.util.stream.Collectors.joining(","))
+                            + ",bool_or(COALESCE("
+                            + full
+                            + ",false)) OVER (PARTITION BY \"CANDIDATE_ID\") AS any_full"
                             + " FROM flagged), ";
         }
         String sql =
@@ -629,7 +640,7 @@ public class CandidateSearchV2Repository {
                         + " FROM "
                         + (partial ? "counted" : "grouped")
                         + (partial
-                                ? " WHERE " + full + " OR group_kinds>0"
+                                ? " WHERE " + full + " OR (NOT any_full AND group_kinds>0)"
                                 : conditions.isEmpty()
                                         ? ""
                                         : " WHERE " + String.join(" AND ", conditions))

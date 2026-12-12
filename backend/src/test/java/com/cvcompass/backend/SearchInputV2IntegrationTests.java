@@ -32,7 +32,6 @@ import tools.jackson.databind.JsonNode;
             "cv.candidate.publication.enabled=false",
             "cv.search.nightly-cron=-",
             "cv.search.v2.enabled=true",
-            "cv.search.v2.partial-enabled=false",
             "cv.search.v2.suggestions-refresh-cron=-"
         })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)

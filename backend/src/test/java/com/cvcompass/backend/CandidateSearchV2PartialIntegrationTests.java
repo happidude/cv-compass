@@ -30,6 +30,8 @@ import tools.jackson.databind.JsonNode;
 class CandidateSearchV2PartialIntegrationTests extends CandidateSearchTestSupport {
     private static final IsolatedPostgresSchema DATABASE = new IsolatedPostgresSchema();
     @Autowired SearchIndexer indexer;
+    @Autowired com.cvcompass.backend.search.repository.CandidateSearchV2Repository searchRepository;
+    @Autowired com.cvcompass.backend.search.config.SearchV2Properties searchProperties;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) throws Exception {
@@ -147,6 +149,161 @@ class CandidateSearchV2PartialIntegrationTests extends CandidateSearchTestSuppor
                 .doesNotContain(familyCandidate);
     }
 
+    @Test
+    void fullGroupWithUnknownFilterIsNotDowngradedByAPartialGroup() throws Exception {
+        long title = title(unique("H1 role"));
+        long a = company(unique("H1 A"), null, "USER");
+        String product = "h1prod" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        long candidate = profile();
+        experience(candidate, a, title); // meets every condition (no products => unknown)
+        experience(candidate, a, null); // only a partial match
+        indexer.rebuild(candidate);
+        var rows =
+                query(
+                                "\"titles\":{\"ids\":["
+                                        + title
+                                        + "],\"equivalent\":false},\"companies\":{\"ids\":["
+                                        + a
+                                        + "]},\"products\":{\"text\":[\""
+                                        + product
+                                        + "\"]}",
+                                "\"provinces\":[\"binh duong\"]",
+                                30,
+                                null)
+                        .path("content");
+        assertThat(ids(rows)).containsExactly(candidate);
+        assertThat(rows.get(0).path("group").asString()).isEqualTo("UNKNOWN");
+    }
+
+    @Test
+    void partialRowWithoutFreeTextScoreStillGetsACursor() throws Exception {
+        long a = company(unique("M1 A"), null, "USER");
+        long first = profile();
+        experience(first, a, null);
+        long second = profile();
+        experience(second, a, null);
+        indexer.rebuild(first);
+        indexer.rebuild(second);
+        String position = "\"companies\":{\"ids\":[" + a + "]},\"freeText\":[\"qqzzvvxx\"]";
+        var page = query(position, 1, null);
+        assertThat(page.path("content").size()).isEqualTo(1);
+        assertThat(page.path("content").get(0).path("group").asString()).isEqualTo("PARTIAL");
+        assertThat(page.path("hasNext").asBoolean()).isTrue();
+        var next = query(position, 1, page.path("nextCursor").asString());
+        assertThat(next.path("content").size()).isEqualTo(1);
+        assertThat(ids(page.path("content")))
+                .doesNotContainAnyElementsOf(ids(next.path("content")));
+    }
+
+    @Test
+    void shortOrSymbolOnlyFreeTextSkipsTheWordStartRule() throws Exception {
+        long candidate = profile();
+        product(candidate, experience(candidate, null, null), "ABC-TV");
+        indexer.rebuild(candidate);
+        for (String text : new String[] {"ab", "%", "_", "\\", "(", "."}) {
+            String position = "\"freeText\":[" + json.writeValueAsString(text) + "]";
+            var rows = query(position, 30, null).path("content");
+            if (!text.equals("ab")) assertThat(ids(rows)).doesNotContain(candidate);
+            var request =
+                    com.cvcompass.backend.search.dto.CandidateSearchV2Request.from(
+                            json.readTree("{\"position\":{" + position + "},\"limit\":30}"));
+            assertThat(
+                            searchRepository
+                                    .prepare(request, searchProperties, 30)
+                                    .sql()
+                                    .contains("free0Like"))
+                    .isFalse();
+        }
+        var request =
+                com.cvcompass.backend.search.dto.CandidateSearchV2Request.from(
+                        json.readTree("{\"position\":{\"freeText\":[\"abc\"]},\"limit\":30}"));
+        assertThat(searchRepository.prepare(request, searchProperties, 30).sql())
+                .contains("free0Like");
+    }
+
+    @Test
+    void partialPagesWalkTiesOnKindCountsScoreAndId() throws Exception {
+        long title = title(unique("PG role"));
+        long a = company(unique("PG A"), null, "USER");
+        long child = company(unique("PG child"), a, "USER");
+        String product = "pgprod" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        var all = new ArrayList<Long>();
+        long full = profile(); // title+company in one group: pk1=2, pk2=2
+        experience(full, a, title);
+        long split = profile(); // same pk1, fewer kinds in the best group: pk2=1
+        experience(split, a, null);
+        experience(split, null, title);
+        long direct1 = profile(); // pk1=1,pk2=1, same score: ordered by id
+        experience(direct1, a, null);
+        long direct2 = profile();
+        experience(direct2, a, null);
+        long viaChild = profile(); // pk1=1,pk2=1, lower score
+        experience(viaChild, child, null);
+        all.addAll(List.of(full, split, direct1, direct2, viaChild));
+        for (long id : all) indexer.rebuild(id);
+        String position =
+                "\"titles\":{\"ids\":["
+                        + title
+                        + "],\"equivalent\":false},\"companies\":{\"ids\":["
+                        + a
+                        + "]},\"products\":{\"text\":[\""
+                        + product
+                        + "\"]}";
+        var expected = ids(query(position, 30, null).path("content"));
+        assertThat(expected).containsExactlyInAnyOrderElementsOf(all);
+        for (int limit = 1; limit <= 2; limit++) {
+            var walked = new ArrayList<Long>();
+            String cursor = null;
+            for (int n = 0; n < 10; n++) {
+                var page = query(position, limit, cursor);
+                walked.addAll(ids(page.path("content")));
+                if (!page.path("hasNext").asBoolean()) break;
+                cursor = page.path("nextCursor").asString();
+            }
+            assertThat(walked).containsExactlyElementsOf(expected);
+        }
+    }
+
+    @Test
+    void familyEvidenceNamesTheChipEachMemberStartsWith() throws Exception {
+        String base1 = unique("Fam");
+        String base2 = unique("Fym");
+        long chip1 = company(base1, null, "USER");
+        long chip2 = company(base2, null, "USER");
+        long member1 = company(base1 + " Vina", null, "USER");
+        long member2 = company(base2 + " Corp", null, "USER");
+        long linked = profile();
+        experience(linked, member2, null);
+        long raw1 = profile();
+        rawExperience(raw1, base1 + " Vina");
+        long raw2 = profile();
+        rawExperience(raw2, base2 + " Corp");
+        for (long id : new long[] {linked, raw1, raw2}) indexer.rebuild(id);
+        var rows =
+                query("\"companies\":{\"ids\":[" + chip1 + "," + chip2 + "]}", 30, null)
+                        .path("content");
+        assertThat(ids(rows)).contains(linked, raw1, raw2);
+        for (var row : rows) {
+            long expected = row.path("id").asLong() == raw1 ? chip1 : chip2;
+            var match = row.path("matches").get(0);
+            assertThat(match.path("kind").asString()).isEqualTo("COMPANY_NAME_FAMILY");
+            assertThat(match.path("value").asLong()).isEqualTo(expected);
+        }
+        assertThat(member1).isPositive();
+    }
+
+    private void rawExperience(long candidate, String company) {
+        jdbc.update(
+                """
+                INSERT INTO "CANDIDATE"."EXPERIENCES"
+                  ("ID","CANDIDATE_ID","COMPANY_ID","TITLE_ID","TITLE_RAW","COMPANY_RAW","DATA","STATE","ORIGIN")
+                VALUES (?,?,NULL,NULL,'Synthetic role',?,'{}','CONFIRMED','USER')
+                """,
+                UUID.randomUUID(),
+                candidate,
+                company);
+    }
+
     private static List<String> texts(JsonNode array) {
         var out = new ArrayList<String>();
         array.forEach(n -> out.add(n.asString()));
@@ -194,6 +351,11 @@ class CandidateSearchV2PartialIntegrationTests extends CandidateSearchTestSuppor
     }
 
     private JsonNode query(String position, int limit, String cursor) throws Exception {
+        return query(position, null, limit, cursor);
+    }
+
+    private JsonNode query(String position, String filters, int limit, String cursor)
+            throws Exception {
         HttpResponse<String> response =
                 client.send(
                         session.request(
@@ -206,7 +368,11 @@ class CandidateSearchV2PartialIntegrationTests extends CandidateSearchTestSuppor
                                         HttpRequest.BodyPublishers.ofString(
                                                 "{\"position\":{"
                                                         + position
-                                                        + "},\"limit\":"
+                                                        + "},"
+                                                        + (filters == null
+                                                                ? ""
+                                                                : "\"filters\":{" + filters + "},")
+                                                        + "\"limit\":"
                                                         + limit
                                                         + ",\"cursor\":"
                                                         + (cursor == null
