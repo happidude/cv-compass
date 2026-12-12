@@ -76,7 +76,7 @@ lại (thừa: extraction mới đã có job engine 3.0 do scan tạo). Chỉ c�
 5. **Bật config v6** (`cv.mapping.definition-file`/`revision`, khởi động lại backend). Bước 4 và 5 đổi thứ tự được: khi
    llm-worker dừng, job trên tài liệu đang OCR hoặc trên extraction đã cũ không được claim, và job của config cũ
    (v5) không được claim vì config không còn active (giữ `PENDING`).
-6. **Chờ OCR xong rồi chạy llm-worker TF** (`CVC_LLM_EXTRACTION=v3`). Với mỗi tài liệu: OCR 2.1 xong ⇒ scan tạo đúng
+6. **Chờ OCR xong rồi chạy llm-worker TF** (`CVC_LLM_EXTRACTION=tf`). Với mỗi tài liệu: OCR 2.1 xong ⇒ scan tạo đúng
    1 job v6 trên extraction mới. Job v6 lỡ tạo trên extraction cũ bị scan đóng `FAILED` + `ERROR_CODE='EXTRACTION_SUPERSEDED'`
    (không gọi LLM, không tính là lỗi trong tiến độ remap). Tài liệu OCR lại thất bại/không admitted giữ extraction cũ
    là mới nhất ⇒ vẫn map đúng 1 lần bằng v6.

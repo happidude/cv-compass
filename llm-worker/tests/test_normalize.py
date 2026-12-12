@@ -579,7 +579,7 @@ class NormalizationConfigTests(unittest.TestCase):
         self.assertEqual(text.count('\n' + NORM_BATCH_KEY + '='), 1)
         self.assertEqual(_read_env(path, True)[NORM_BATCH_KEY], '50')
         cfg = load_norm_config(
-            {'CVC_LLM_WORKER_TOKEN': TOKEN, 'CVC_LLM_MODEL': 'synthetic-model'},
+            {'CVC_LLM_WORKER_TOKEN': TOKEN, 'OPENAI_API_KEY': 'synthetic-api-key'},
             path,
             env_file_explicit=True,
         )

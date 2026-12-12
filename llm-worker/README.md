@@ -41,8 +41,8 @@ Nếu Ruff đã được provision, dùng `ruff format --check src tests` và
 ## Provider API cho bench (L7)
 
 `CVC_LLM_PROVIDER` nhận `ollama`, `openai`, `anthropic`. Cấu hình Ollama hiện có
-giữ nguyên hành vi. `CVC_LLM_MODEL` vẫn bắt buộc; `gpt-6-luna` và
-`claude-haiku-5-5` chỉ là model ví dụ trong các file cấu hình mẫu.
+giữ nguyên hành vi. `CVC_LLM_MODEL` vẫn bắt buộc; `gpt-6-luna` là model
+OpenAI trong `.env.example`; `claude-haiku-5-5` là model Anthropic ví dụ cho bench.
 `pull`, `normalize`, `bench-norm`, `check` chỉ nhận API khi
 `CVC_LLM_ALLOW_API=true`; mặc định `false` giữ lỗi `INVALID_PROVIDER` cũ.
 Chỉ chủ dự án bật cờ này: bật là gửi nội dung CV tới OpenAI/Anthropic.
@@ -98,10 +98,10 @@ Remove-Item Env:OPENAI_API_KEY
 Remove-Item Env:ANTHROPIC_API_KEY
 ```
 
-Hoặc dùng env-file riêng đã được gitignore; không đặt key vào file example,
+Hoặc dùng env-file riêng đã được gitignore; không đặt key thật vào file example,
 command line hay commit. Với `run`, thứ tự là môi trường tiến trình > env-file;
 với `bench --config`, giá trị file ưu tiên hơn môi trường, nhưng key trống
-trong file sẽ lấy từ môi trường. Hai file example cố ý để key trống.
+trong file sẽ lấy từ môi trường. `.env.example` chỉ có placeholder cho key.
 
 | Tham số | Hành vi với provider API |
 | --- | --- |
@@ -137,14 +137,12 @@ xử lý. O8 fallback dùng cùng provider/key/effort và chỉ thay model.
 
 Ví dụ tại `llm-worker/`: dùng file env Ollama dành cho bench hiện có cho `qwen`
 (thay `C:\cv-compass-private\qwen.env` bằng vị trí file đó, chỉ có key trong
-allowlist `BENCH_ENV_KEYS`). Copy hai example cho `luna`/`haiku` nếu chưa có;
-không sửa hay ghi đè file cấu hình hiện có.
+allowlist `BENCH_ENV_KEYS`). Tự tạo env-file riêng cho `luna`/`haiku` (chỉ key trong allowlist) nếu chưa có,
+lấy `.env.example` làm gốc cho `luna` và bỏ các khóa ngoài allowlist bench (`CVC_LLM_BACKEND_URL`, `CVC_NORM_BATCH`), nếu không sẽ lỗi `BENCH_INVALID_CONFIG_KEY`; không sửa hay ghi đè file cấu hình hiện có.
 `C:\cv-compass-private` là thư mục dữ liệu riêng do chủ dự án chuẩn bị;
 thư mục output phải mới/rỗng theo quy tắc bench.
 
 ```powershell
-Copy-Item .env.openai.example .env.luna
-Copy-Item .env.anthropic.example .env.haiku
 $env:PYTHONPATH='src'
 py -3.14 -m cv_compass_llm bench `
   --input C:\cv-compass-private\ocr --gold C:\cv-compass-private\gold `
@@ -587,8 +585,8 @@ Provider API xử lý `tf` như `v3` (cache prefix, 6000 output token).
 
 ## Cấu hình `run`
 
-Sao chép `.env.example` thành `llm-worker/.env`, rồi điền tag model đã chuẩn bị
-vào `CVC_LLM_MODEL`. Ví dụ `run` ở trên dùng provider/model từ file này.
+Sao chép `.env.example` thành `llm-worker/.env` (mẫu dùng OpenAI `gpt-6-luna`, effort `low`,
+extraction `tf`), rồi điền `OPENAI_API_KEY` và kiểm `CVC_LLM_MODEL`. Ví dụ `run` ở trên dùng provider/model từ file này.
 Provider và model bắt buộc phải được đặt; không có model mặc định.
 Bộ đọc chỉ dùng thư viện chuẩn, không thay đổi `os.environ`.
 
@@ -1103,8 +1101,8 @@ Test tổng hợp A1 nằm ở `tests/test_a1_clean_names.py`, gồm khóa SHA-2
 Bật `v2` qua `--dates v2` cho `run`/`pull`, môi trường hoặc `.env`, theo thứ tự
 ưu tiên CLI > môi trường > `.env`; `bench --config` nhận cùng key qua
 `BENCH_ENV_KEYS`. Giá trị khác trả `INVALID_DATES`; `pull` thêm tên key
-`CVC_LLM_DATES`, không in giá trị đã nhập. `.env.example` có mặc định
-`CVC_LLM_DATES=v1`; có thể đặt `v2` trong cấu hình riêng khi cần thử.
+`CVC_LLM_DATES`, không in giá trị đã nhập. `.env.example` đặt
+`CVC_LLM_DATES=v2` (mặc định của code vẫn là `v1`).
 
 Chỉ ngày kinh nghiệm dùng v2; ngày sinh và nhận diện ngày của segmenter vẫn
 giữ v1. Kết quả kinh nghiệm vẫn chỉ có `YYYY` hoặc `YYYY-MM`:

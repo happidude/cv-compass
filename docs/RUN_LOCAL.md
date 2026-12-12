@@ -5,7 +5,7 @@ Trang duy nhất để bật/tắt/reset/kiểm tra hệ thống trên máy dev.
 Không dán token, mật khẩu, hash hay đường dẫn CV vào chat/commit. Chỉ dùng PDF tổng hợp khi thử.
 
 ```text
-PostgreSQL (Docker) → backend + frontend (scripts/dev-up.ps1) → OCR worker (WSL) → llm-worker pull + normalize (WSL, Python 3.14, Ollama)
+PostgreSQL (Docker) → backend + frontend (scripts/dev-up.ps1) → OCR worker (WSL) → llm-worker pull + normalize (WSL, Python 3.14, OpenAI API)
 ```
 
 Tham chiếu thêm: cờ script [LOCAL_DEV.md](LOCAL_DEV.md), cấu hình/tối ưu LLM [llm-worker/README.md](../llm-worker/README.md),
@@ -18,7 +18,7 @@ OCR chi tiết [backend/LOCAL_OCR.md](../backend/LOCAL_OCR.md), recovery spool
 | --- | --- |
 | Windows | Docker Desktop (Engine running; Settings → Resources → WSL integration bật Ubuntu-24.04), JDK 25, Node `^22.22.2 \|\| ^24.15.0` + `npm.cmd`, `curl.exe` |
 | WSL Ubuntu 24.04 | `python3.14` (Python 3.14.8; `python3` của Ubuntu là 3.12, không dùng), `git`, `liblept5`, `unzip`, Docker qua Docker Desktop |
-| WSL | Ollama chạy ở `127.0.0.1:11434`, đã `ollama pull qwen3:4b` |
+| WSL | Key OpenAI (`OPENAI_API_KEY`) trong `llm-worker/.env` hoặc môi trường; chủ dự án bật `CVC_LLM_ALLOW_API=true` |
 | WSL | Mạng **mirrored** để gọi backend Windows qua `127.0.0.1`; clone riêng `~/cv-compass` đúng nhánh, đã `git pull` |
 
 ## 2. Cấu hình lần đầu
@@ -30,21 +30,26 @@ Mỗi thành phần có **một** file mẫu được track; chép rồi điền
 | Backend | [backend/.env.properties.example](../backend/.env.properties.example) | `backend/.env.properties` |
 | Frontend | [frontend/.env.example](../frontend/.env.example) | `frontend/.env.local` |
 | llm-worker | [llm-worker/.env.example](../llm-worker/.env.example) | `~/cv-compass/llm-worker/.env` (WSL) |
-| OCR worker | không có `.env`; cấu hình qua `pull.toml` + `pipeline.toml` + biến `CV_COMPASS_OCR_TOKEN` | `~/cv-ocr-private/` (WSL), xem [Phụ lục A](#phụ-lục-a-dựng-profile-ocr-worker) |
+| OCR worker | [worker/config/pull.example.toml](../worker/config/pull.example.toml) + [pipeline.example.toml](../worker/config/pipeline.example.toml); token qua biến `CV_COMPASS_OCR_TOKEN` (không có `.env`) | `~/cv-ocr-private/pull.toml` + `pipeline.toml` (WSL), giá trị sinh theo [Phụ lục A](#phụ-lục-a-dựng-profile-ocr-worker) |
 
-Mẫu chia 4 nhóm: **A** cơ bản, **B** đang bật, **C** tắt có lý do, **D** kết nối. Điểm cần nhớ:
+Mẫu chỉ liệt kê khóa cần khác mặc định của code (backend: `application.yaml`; frontend: `src/shared/config.ts`;
+llm-worker: `config.py`), chia theo khối có comment ngắn. Cấu hình mẫu: OCR 2.1, mapping config v3 (engine 3.0),
+search v2; llm-worker dùng OpenAI GPT-6 Luna effort `low` với extraction `tf`. Điểm cần nhớ:
 
 - Đường dẫn Windows trong `.env.properties` luôn dùng `/` (`D:/...`).
 - Đăng nhập: dùng đúng khóa `cv.security.provision.*` (dạng `CV_SECURITY_PROVISION_*` trong file bị bỏ qua).
   Tạo file bcrypt hash (lệnh hỏi mật khẩu, không hiện ra):
   `docker run --rm -it -v "<D:\thư-mục-riêng\secrets>:/out" httpd:2.4 sh -c "htpasswd -nBC 12 <tên> | cut -d: -f2- > /out/admin.hash"`.
-- llm-worker trên máy chạy thật nên bật thêm `CVC_LLM_CTX_CHARS_PER_TOKEN=3.5` + `CVC_LLM_CTX_GUARD=true` và
-  `CVC_NORM_BATCH=10` (mẫu giữ giá trị an toàn vì test khóa file mẫu, xem comment trong mẫu).
+- llm-worker: điền `OPENAI_API_KEY` (hoặc đặt qua môi trường) và đặt `CVC_NORM_BATCH=10` trên máy chạy thật
+  (mẫu giữ 50 vì test khóa file mẫu). `CVC_LLM_CTX_GUARD`/`CVC_LLM_CTX_CHARS_PER_TOKEN` chỉ có tác dụng với Ollama;
+  provider API ép guard tắt nên mẫu không có hai khóa này.
+- Admin `cv.security.provision.*`: xóa 3 dòng sau lần đăng nhập đầu. Token chỉ qua môi trường (`CVC_LLM_WORKER_TOKEN`, `CV_COMPASS_OCR_TOKEN`), không ghi vào file; key token trong `llm-worker/.env` là lỗi `TOKEN_IN_ENV_FILE`.
+- Sửa `pipeline.toml` dù 1 ký tự phải tính lại fingerprint và cập nhật `pull.toml` + backend (Phụ lục A). Sửa `.env` llm-worker xong phải Ctrl+C và chạy lại.
 - `TEST_DB_*` không đặt trong `.env.properties`: test backend chỉ đọc biến môi trường thật.
 
 ## 3. Bật / tắt
 
-Thứ tự bật: **DB → backend → frontend → OCR worker → Ollama → llm-worker `pull` → llm-worker `normalize`**.
+Thứ tự bật: **DB → backend → frontend → OCR worker → llm-worker `pull` → llm-worker `normalize`**.
 Tắt ngược lại; chờ UI không còn CV `PROCESSING` trước khi Ctrl+C worker. Tắt backend trước OCR worker
 sẽ làm worker ghi `halt.json` (xem [Lỗi hay gặp](#8-lỗi-hay-gặp)).
 
@@ -74,7 +79,7 @@ export CV_COMPASS_OCR_TOKEN="$(cat ~/cv-ocr-private/worker.token)"
 ```bash
 cd ~/cv-compass/llm-worker && export PYTHONPATH=src
 read -rs CVC_LLM_WORKER_TOKEN && export CVC_LLM_WORKER_TOKEN   # dán token, Enter (không hiện)
-python3.14 -m cv_compass_llm check            # kiểm Ollama + backend + token
+python3.14 -m cv_compass_llm check            # kiểm backend + token + key OpenAI (GET /v1/models, không gửi CV)
 python3.14 -m cv_compass_llm pull             # terminal 2; thử 1 việc: pull --once
 python3.14 -m cv_compass_llm normalize        # terminal 3; thử 1 lô: normalize --once
 ```
@@ -224,7 +229,7 @@ Chi tiết tham số, gold, cột strict/loose và cách chọn `CVC_NORM_BATCH`
 
 ## Phụ lục A. Dựng profile OCR worker
 
-Làm khi dựng máy mới hoặc đổi image OCR. Kết quả: 7 thông số ghi vào `~/cv-ocr-private/values.txt` (riêng tư)
+Làm khi dựng máy mới hoặc đổi image OCR. Mẫu có sẵn: `worker/config/pull.example.toml` và `pipeline.example.toml` (docker, dùng cho pull; `worker/config.example.toml` là mẫu native/diagnostic cho build_baseline, không dùng ở đây). Kết quả: 7 thông số ghi vào `~/cv-ocr-private/values.txt` (riêng tư)
 rồi dán vào khối OCR của `backend/.env.properties`. Lệch thông số: token → `401`; profile → `403`;
 image/commit/fingerprint → `422`; engines → `422 INVALID_PROVENANCE`.
 
@@ -287,14 +292,14 @@ TOML
 `engines-json` (#7) lấy từ một lần OCR thử trên PDF **tự sinh** bằng `worker/run_worker.py --synthetic-only`
 (fixture `native`/`scan`/`combine` trong `worker/tests/fixtures`), rồi trích `result.json["engines"]` thành JSON 1 dòng
 vào `~/cv-ocr-private/engines.json`. Kỳ vọng bắt đầu `{"python":"3.14.8",...` và `models` có đúng 3 model.
-Request thử phải dùng `schema_version` `cv-compass.ocr/2.0`. Cuối cùng in khối dán vào backend (không chứa token):
+Request thử phải dùng `schema_version` trùng `result-version` của profile (`cv-compass.ocr/2.1`). Cuối cùng in khối dán vào backend (không chứa token):
 
 ```bash
 cat <<OUT
 CV_OCR_LOCAL_PROFILE_REVISION=$PROFILE
 cv.ocr.integration.workers.local_worker.credential-sha256[0]=$CRED_SHA
 cv.ocr.integration.workers.local_worker.profiles[0]=$PROFILE
-cv.ocr.integration.profiles.$PROFILE.result-version=cv-compass.ocr/2.0
+cv.ocr.integration.profiles.$PROFILE.result-version=cv-compass.ocr/2.1
 cv.ocr.integration.profiles.$PROFILE.worker-commit=$WORKER_COMMIT
 cv.ocr.integration.profiles.$PROFILE.image-id=$IMAGE_ID
 cv.ocr.integration.profiles.$PROFILE.config-fingerprint=$FINGERPRINT

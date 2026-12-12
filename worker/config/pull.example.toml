@@ -1,0 +1,16 @@
+# Mẫu ~/cv-ocr-private/pull.toml (WSL; điền <...>; token chỉ qua môi trường CV_COMPASS_OCR_TOKEN). Giá trị profile sinh theo docs/RUN_LOCAL.md Phụ lục A.
+
+# Chế độ: local = synthetic_only=false + local_only=true; origin loopback, không / cuối.
+enabled = true
+synthetic_only = false
+local_only = true
+origin = "http://127.0.0.1:8080"
+credential_env = "CV_COMPASS_OCR_TOKEN"
+
+# Đường dẫn tuyệt đối và profile: profile_revision trùng CV_OCR_LOCAL_PROFILE_REVISION của backend.
+spool_root = "<$HOME/cv-ocr-private/spool>"
+pipeline_config = "<$HOME/cv-ocr-private/pipeline.toml>"
+profile_revision = "<profile>"
+worker_commit = "<40 hex>"
+image_id = "<sha256:64 hex>"
+config_fingerprint = "<64 hex>"

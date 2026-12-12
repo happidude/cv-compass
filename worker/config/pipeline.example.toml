@@ -1,0 +1,8 @@
+# Mẫu ~/cv-ocr-private/pipeline.toml (WSL, adapter docker; điền <...>). Khóa vắng mặt dùng mặc định; thêm ocr_preprocess = "gray" để OCR ảnh xám. Xem docs/RUN_LOCAL.md Phụ lục A.
+
+# Pipeline: sửa file này phải tính lại config_fingerprint trong pull.toml và backend; docker_image trùng image_id.
+mode = "diagnostic"
+adapter = "docker"
+docker_image = "<sha256:64 hex>"
+tesseract = "<$BUILD/verification/tesseract>"
+models = "<$BUILD/verification/models>"
