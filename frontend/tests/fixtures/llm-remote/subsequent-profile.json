@@ -2,8 +2,8 @@
   "id": 1,
   "version": 2,
   "basic": {
-    "fullName": "Synthetic Reviewer",
-    "dateOfBirth": "1990-05"
+    "dateOfBirth": "1990-05",
+    "fullName": "Synthetic Reviewer"
   },
   "basicState": "UNVERIFIED",
   "basicOrigin": "MAPPING",
@@ -13,50 +13,6 @@
     "personalInfo": {
       "schemaVersion": 1,
       "fields": {
-        "fullName": {
-          "enabled": true,
-          "raw": "Synthetic Reviewer",
-          "normalized": "Synthetic Reviewer",
-          "state": "PROPOSED",
-          "alternatives": [],
-          "evidence": [
-            {
-              "extractionId": 1,
-              "page": 1,
-              "start": 73,
-              "end": 91,
-              "text": "Synthetic Reviewer"
-            }
-          ],
-          "issues": [],
-          "documentId": 1,
-          "resultId": 1,
-          "configRevision": "synthetic-llm-contract-v1"
-        },
-        "phone": {
-          "enabled": true,
-          "raw": null,
-          "normalized": null,
-          "state": "NOT_FOUND",
-          "alternatives": [],
-          "evidence": [],
-          "issues": [],
-          "documentId": 1,
-          "resultId": 1,
-          "configRevision": "synthetic-llm-contract-v1"
-        },
-        "summary": {
-          "enabled": true,
-          "raw": null,
-          "normalized": null,
-          "state": "NOT_FOUND",
-          "alternatives": [],
-          "evidence": [],
-          "issues": [],
-          "documentId": 1,
-          "resultId": 1,
-          "configRevision": "synthetic-llm-contract-v1"
-        },
         "gender": {
           "enabled": true,
           "raw": "OTHER",
@@ -137,6 +93,50 @@
               "evidence": []
             }
           ],
+          "documentId": 1,
+          "resultId": 1,
+          "configRevision": "synthetic-llm-contract-v1"
+        },
+        "fullName": {
+          "enabled": true,
+          "raw": "Synthetic Reviewer",
+          "normalized": "Synthetic Reviewer",
+          "state": "PROPOSED",
+          "alternatives": [],
+          "evidence": [
+            {
+              "extractionId": 1,
+              "page": 1,
+              "start": 73,
+              "end": 91,
+              "text": "Synthetic Reviewer"
+            }
+          ],
+          "issues": [],
+          "documentId": 1,
+          "resultId": 1,
+          "configRevision": "synthetic-llm-contract-v1"
+        },
+        "phone": {
+          "enabled": true,
+          "raw": null,
+          "normalized": null,
+          "state": "NOT_FOUND",
+          "alternatives": [],
+          "evidence": [],
+          "issues": [],
+          "documentId": 1,
+          "resultId": 1,
+          "configRevision": "synthetic-llm-contract-v1"
+        },
+        "summary": {
+          "enabled": true,
+          "raw": null,
+          "normalized": null,
+          "state": "NOT_FOUND",
+          "alternatives": [],
+          "evidence": [],
+          "issues": [],
           "documentId": 1,
           "resultId": 1,
           "configRevision": "synthetic-llm-contract-v1"
@@ -732,7 +732,7 @@
         ],
         "issues": []
       },
-      "documentSource": null,
+      "documentSource": "UPLOAD",
       "autoApproved": false
     },
     {
@@ -826,7 +826,7 @@
         ],
         "issues": []
       },
-      "documentSource": null,
+      "documentSource": "UPLOAD",
       "autoApproved": false
     },
     {
@@ -920,7 +920,7 @@
         ],
         "issues": []
       },
-      "documentSource": null,
+      "documentSource": "UPLOAD",
       "autoApproved": false
     },
     {
@@ -979,7 +979,7 @@
         ],
         "issues": []
       },
-      "documentSource": null,
+      "documentSource": "UPLOAD",
       "autoApproved": false
     },
     {
@@ -1022,7 +1022,7 @@
         "evidence": [],
         "issues": []
       },
-      "documentSource": null,
+      "documentSource": "UPLOAD",
       "autoApproved": false
     }
   ],
@@ -1132,6 +1132,6 @@
     },
     "links": []
   },
-  "basicSource": null,
+  "basicSource": "UPLOAD",
   "basicAutoApproved": false
 }
