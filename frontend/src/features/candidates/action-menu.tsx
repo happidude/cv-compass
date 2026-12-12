@@ -35,16 +35,15 @@ export function ActionMenu({
     if (restore) trigger.current?.focus();
   };
   const key = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!open) return;
     if (event.key === "Escape") {
       event.stopPropagation();
       close(true);
       return;
     }
-    if (!open) return;
     const nodes = [
-      ...(root.current?.querySelectorAll<HTMLElement>(
-        '[role="menuitem"]:not(:disabled)',
-      ) ?? []),
+      ...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ??
+        []),
     ];
     const at = nodes.indexOf(document.activeElement as HTMLElement);
     const target =
@@ -60,7 +59,7 @@ export function ActionMenu({
     if (target) {
       event.preventDefault();
       target.focus();
-    } else if (event.key === "Tab") setOpen(false);
+    } else if (event.key === "Tab") close(true);
   };
   return (
     <div className="action-menu" ref={root} onKeyDown={key}>
@@ -86,10 +85,19 @@ export function ActionMenu({
                 "action-menu__item" +
                 (item.danger ? " action-menu__item--danger" : "")
               }
-              disabled={item.disabled}
+              tabIndex={-1}
+              aria-disabled={item.disabled || undefined}
               onClick={() => {
+                if (item.disabled) return;
                 close(false);
                 item.onSelect();
+                // The item unmounts with the menu; if nothing took focus (for
+                // example a cancelled confirm), keep keyboard users on the trigger.
+                setTimeout(() => {
+                  const active = window.document.activeElement;
+                  if (!active || active === window.document.body)
+                    trigger.current?.focus();
+                }, 0);
               }}
             >
               {item.icon}

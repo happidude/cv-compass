@@ -56,11 +56,13 @@ function setup(
     history = [],
     posted,
     fail,
+    conflict,
   }: {
     hold?: Promise<void>;
     history?: unknown[];
     posted?: Posted[];
     fail?: boolean;
+    conflict?: boolean;
   } = {},
 ) {
   let version = (data as { version: number }).version;
@@ -74,6 +76,16 @@ function setup(
         if (hold) await hold;
         const body = JSON.parse(String(init.body)) as { version: number };
         posted?.push({ url, version: body.version });
+        if (conflict)
+          return Response.json(
+            {
+              code: "VERSION_CONFLICT",
+              message: "synthetic",
+              correlationId: null,
+              details: [],
+            },
+            { status: 409 },
+          );
         if (fail)
           return Response.json({ code: "BAD_REQUEST" }, { status: 400 });
         version += 1;
@@ -218,4 +230,59 @@ it("closes the item menu with Escape and returns focus to its button", async () 
   await user.keyboard("{Escape}");
   expect(skills.queryByRole("menu")).toBeNull();
   expect(trigger).toHaveFocus();
+});
+
+it("renders each short item as one row with its own name and actions", async () => {
+  setup(profile([item(11), item(12)]));
+  const skills = within(await screen.findByRole("region", { name: "Skills" }));
+  const rows = skills.getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  [11, 12].forEach((id, index) => {
+    const row = within(rows[index]!);
+    expect(row.getByText(`Synthetic Skill ${id}`)).toBeVisible();
+    expect(row.getByRole("button", { name: "Xác nhận kỹ năng" })).toBeVisible();
+    expect(row.getByRole("button", { name: "Thao tác kỹ năng" })).toBeVisible();
+  });
+});
+
+it("keeps form B open when the write of item A finishes", async () => {
+  setup(profile([item(11), item(12)]));
+  const user = userEvent.setup();
+  const skills = within(await screen.findByRole("region", { name: "Skills" }));
+  const rows = skills.getAllByRole("listitem");
+  await user.click(
+    within(rows[1]!).getByRole("button", { name: "Thao tác kỹ năng" }),
+  );
+  await user.click(screen.getByRole("menuitem", { name: "Sửa kỹ năng" }));
+  expect(within(rows[1]!).getByText("Sửa kỹ năng")).toBeVisible();
+  const first = within(rows[0]!).getByRole("button", {
+    name: "Xác nhận kỹ năng",
+  });
+  const posts = () =>
+    vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST")
+      .length;
+  await user.click(first);
+  await waitFor(() => expect(posts()).toBe(1));
+  await waitFor(() => expect(first).toBeEnabled());
+  expect(within(rows[1]!).getByText("Sửa kỹ năng")).toBeVisible();
+});
+
+it("drops queued writes after a version conflict and keeps its message", async () => {
+  const posted: Posted[] = [];
+  let release = () => {};
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  setup(profile([item(11), item(12)]), { posted, conflict: true, hold });
+  const user = userEvent.setup();
+  const skills = within(await screen.findByRole("region", { name: "Skills" }));
+  const [first, second] = skills.getAllByRole("button", {
+    name: "Xác nhận kỹ năng",
+  });
+  await user.click(first!);
+  await user.click(second!);
+  release();
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Xung đột phiên bản");
+  await waitFor(() => expect(second).toBeEnabled());
+  expect(posted).toHaveLength(1);
+  expect(screen.getByRole("alert")).toHaveTextContent("Xung đột phiên bản");
 });

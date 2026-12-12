@@ -581,7 +581,10 @@ it("disables edit buttons while a write is in flight", async () => {
   await user.click(skills.getByRole("button", { name: "Xác nhận kỹ năng" }));
   await waitFor(() => expect(writes).toHaveLength(1));
   await user.click(skills.getByRole("button", { name: "Thao tác kỹ năng" }));
-  expect(skills.getByRole("menuitem", { name: "Sửa kỹ năng" })).toBeDisabled();
+  expect(skills.getByRole("menuitem", { name: "Sửa kỹ năng" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
   release();
 });
 it("an untouched personal proposal flag is not sent on EDIT", async () => {

@@ -529,6 +529,42 @@
 .item-actions .btn {
   white-space: nowrap;
 }
+/* One compact row per short item: name, status, evidence and actions together. */
+.item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.item-row:first-child {
+  padding-top: 0;
+}
+.item-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.item-row__main {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.item-row__meta {
+  flex: 0 1 auto;
+}
+.item-row > .item-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+.item-row__form {
+  flex: 1 0 100%;
+}
 .xp-card > .item-actions {
   padding-top: var(--sp-3);
   border-top: 1px solid var(--c-line);
@@ -1299,14 +1335,14 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.action-menu__item:hover:not(:disabled),
+.action-menu__item:hover:not([aria-disabled="true"]),
 .action-menu__item:focus-visible {
   background: var(--c-line);
 }
 .action-menu__item--danger {
   color: var(--c-bad, #b42318);
 }
-.action-menu__item:disabled {
+.action-menu__item[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
 }

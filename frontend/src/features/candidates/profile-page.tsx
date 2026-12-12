@@ -79,6 +79,9 @@ const actionKey = (path: string, data: Record<string, unknown>) =>
 /** Serial write queue plus synchronous in-flight keys (kept off render state). */
 class WriteQueue {
   readonly inFlight = new Set<string>();
+  /** Bumped on VERSION_CONFLICT; tasks queued under an older epoch are dropped. */
+  epoch = 0;
+  conflict: unknown;
   private tail: Promise<unknown> = Promise.resolve();
   enqueue(task: () => Promise<void>): Promise<void> {
     const result = this.tail.then(task, task);
@@ -155,6 +158,7 @@ function CandidateContent({ id }: { id: string }) {
     data: Record<string, unknown>,
   ): Promise<void> {
     if (!query.data) return Promise.resolve();
+    const epoch = writes.epoch;
     const key = actionKey(path, data);
     const prefix = `${path}|${itemKeyOf(data)}|`;
     if ([...writes.inFlight].some((k) => k.startsWith(prefix)))
@@ -164,6 +168,9 @@ function CandidateContent({ id }: { id: string }) {
     setLocked((keys) => [...keys, key]);
     const task = async () => {
       try {
+        // An earlier write hit a version conflict: later queued writes would
+        // only repeat it, so drop them and keep the first message.
+        if (writes.epoch !== epoch) throw writes.conflict;
         const version =
           client.getQueryData<{ version: number }>(["candidate", id])
             ?.version ?? query.data.version;
@@ -181,7 +188,16 @@ function CandidateContent({ id }: { id: string }) {
         ]);
         closeForm(path, data);
       } catch (error) {
-        setError(error);
+        if (writes.epoch === epoch) {
+          if (
+            error instanceof RequestError &&
+            error.code === "VERSION_CONFLICT"
+          ) {
+            writes.epoch += 1;
+            writes.conflict = error;
+          }
+          setError(error);
+        }
         throw error;
       } finally {
         writes.inFlight.delete(key);

@@ -310,3 +310,14 @@ it("groups filters under a heading with titled fieldsets", async () => {
   expect(screen.getByRole("radiogroup", { name: "Giới tính" })).toBeVisible();
   expect(screen.getByLabelText("Tiếng Anh")).toBeVisible();
 });
+it("closes the province popover when Tab moves focus out of the control", async () => {
+  const { user } = setup();
+  const toggle = await screen.findByRole("button", { name: /Chọn tỉnh\/TP/ });
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const panel = screen.getByRole("dialog", { name: "Tỉnh/TP" });
+  for (let i = 0; i < 80 && panel.contains(document.activeElement); i += 1)
+    await user.tab();
+  expect(panel.contains(document.activeElement)).toBe(false);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+});

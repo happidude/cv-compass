@@ -112,22 +112,24 @@ export function ItemActions({
         />
       </div>
       {open && (
-        <ExtendedForm
-          title={`Sửa ${noun}`}
-          fields={fields}
-          initial={item}
-          fixed={fixed}
-          validate={validate}
-          allNormalized={
-            section === "salaries" &&
-            (item.origin === "USER" || item.state === "EDITED")
-          }
-          onSave={async (data) => {
-            await edit.save(section, item.id, data);
-            setOpen(false);
-          }}
-          onCancel={() => setOpen(false)}
-        />
+        <div className="item-row__form">
+          <ExtendedForm
+            title={`Sửa ${noun}`}
+            fields={fields}
+            initial={item}
+            fixed={fixed}
+            validate={validate}
+            allNormalized={
+              section === "salaries" &&
+              (item.origin === "USER" || item.state === "EDITED")
+            }
+            onSave={async (data) => {
+              await edit.save(section, item.id, data);
+              setOpen(false);
+            }}
+            onCancel={() => setOpen(false)}
+          />
+        </div>
       )}
     </>
   );

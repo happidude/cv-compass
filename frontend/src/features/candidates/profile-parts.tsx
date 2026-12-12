@@ -58,9 +58,9 @@ function Line({
   const doc = item.documentId;
   const canView = !!doc && documents.some((d) => d.id === doc);
   return (
-    <li className="field-row__body">
-      <div>{children}</div>
-      <div className="field-row__meta">
+    <li className="item-row">
+      <div className="item-row__main">{children}</div>
+      <div className="field-row__meta item-row__meta">
         {item.autoApproved === true ? (
           <Badge tone="good" title="Mục nhập từ hệ thống được tự động duyệt">
             Tự động duyệt
@@ -114,7 +114,7 @@ export function List({
 }) {
   if (items.length === 0) return <Empty inline>Chưa có</Empty>;
   return (
-    <ul className="field-list">
+    <ul className="field-list item-list">
       {items.map((item) => (
         <Line
           key={item.id}

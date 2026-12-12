@@ -47,20 +47,22 @@ export function SplitHandle({
 }) {
   const dragging = useRef(false);
   const [active, setActive] = useState(false);
+  // One drag commits once, whichever of up, cancel or lost capture ends it.
+  const finish = useCallback(() => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    setActive(false);
+    onCommit?.();
+  }, [onCommit]);
   useEffect(() => {
     if (!active) return;
-    const stop = () => {
-      dragging.current = false;
-      setActive(false);
-      onCommit?.();
-    };
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
     return () => {
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
     };
-  }, [active, onCommit]);
+  }, [active, finish]);
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
     const box = event.currentTarget.parentElement?.getBoundingClientRect();
@@ -94,14 +96,8 @@ export function SplitHandle({
         event.currentTarget.setPointerCapture?.(event.pointerId);
       }}
       onPointerMove={move}
-      onPointerCancel={() => {
-        dragging.current = false;
-        setActive(false);
-      }}
-      onLostPointerCapture={() => {
-        dragging.current = false;
-        setActive(false);
-      }}
+      onPointerCancel={finish}
+      onLostPointerCapture={finish}
       onKeyDown={key}
     />
   );
