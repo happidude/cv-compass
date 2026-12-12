@@ -95,6 +95,7 @@ export function SearchV2Filters({
         onToggle={(code) =>
           onChange({ ...value, provinces: toggle(value.provinces, code) })
         }
+        onClear={() => onChange({ ...value, provinces: [] })}
       />
       <fieldset aria-describedby={error ? `${id}-error` : undefined}>
         <legend>Năm sinh</legend>

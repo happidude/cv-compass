@@ -1,4 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -140,13 +147,22 @@ export function SearchV2Page() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const state: SearchState = location.state?.searchV2 ?? initial;
+  const routed: SearchState = location.state?.searchV2 ?? initial;
+  // The typed text lives here, not in router state: a router round trip per
+  // keystroke hands React a stale value between keys and corrupts IME input.
+  const [text, setText] = useState(routed.text);
+  const syncedText = useRef(routed.text);
+  const state = useMemo<SearchState>(
+    () => ({ ...routed, text }),
+    [routed, text],
+  );
   const options = useSearchV2Options();
   const latest = useRef(state);
   useLayoutEffect(() => {
     latest.current = state;
   }, [state]);
   const [debounced, setDebounced] = useState("");
+  const composing = useRef(false);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -163,7 +179,7 @@ export function SearchV2Page() {
   );
   const person = usePersonV2(state.person ? state.personText : "");
   const choices =
-    debounced === state.text && open ? (suggestions.data ?? []) : [];
+    debounced === text.normalize("NFC") && open ? (suggestions.data ?? []) : [];
   const expanded = choices.length > 0 && !state.person;
   const selected =
     expanded && active >= 0 && active < choices.length ? active : -1;
@@ -175,15 +191,38 @@ export function SearchV2Page() {
     JSON.stringify(requestFor(state)) !== JSON.stringify(state.request);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(state.text), 200);
+    // History navigation restores a draft the user did not type here.
+    if (routed.text !== syncedText.current) {
+      syncedText.current = routed.text;
+      setText(routed.text);
+    }
+  }, [routed.text]);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(text.normalize("NFC")), 200);
     return () => clearTimeout(timer);
-  }, [state.text]);
+  }, [text]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (composing.current || syncedText.current === text) return;
+      save({ ...latest.current, text }, true);
+    }, 500);
+    return () => clearTimeout(timer);
+    // save only reads navigate; text is the single trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
   useEffect(() => {
     if (location.search)
       navigate("/search", { replace: true, state: { searchV2: state } });
   }, [location.search, navigate, state]);
 
   function save(next: SearchState, replace = false) {
+    // A new history entry keeps the unsynced draft on the entry being left.
+    if (!replace && syncedText.current !== text)
+      void navigate("/search", {
+        state: { searchV2: { ...latest.current, text } },
+        replace: true,
+      });
+    syncedText.current = next.text;
     void navigate("/search", {
       state: { searchV2: { ...next, chips: uniqueChips(next.chips) } },
       replace,
@@ -234,6 +273,7 @@ export function SearchV2Page() {
     );
     if (additions.length > remaining)
       setMessage("Đã đạt tối đa 10 chip. Xóa chip để thêm điều kiện.");
+    setText("");
     save({
       ...current,
       text: "",
@@ -247,11 +287,12 @@ export function SearchV2Page() {
     setOpen(false);
     setActive(-1);
     setMessage("");
+    const query = state.text.normalize("NFC").trim();
     if (state.person) {
-      if (state.text.trim()) save({ ...state, personText: state.text.trim() });
+      if (query) save({ ...state, personText: query });
       return;
     }
-    if (!state.text.trim()) {
+    if (!query) {
       apply(state);
       return;
     }
@@ -261,7 +302,7 @@ export function SearchV2Page() {
     }
     const snapshot = state;
     try {
-      const parsed = await parser.mutateAsync(state.text.trim());
+      const parsed = await parser.mutateAsync(query);
       // A late parse must never replace a newer draft or restored history entry.
       if (latest.current !== snapshot) return;
       add(parsed.chips);
@@ -299,6 +340,7 @@ export function SearchV2Page() {
               type="checkbox"
               checked={state.person}
               onChange={(event) => {
+                setText("");
                 save({ ...state, person: event.target.checked, text: "" });
                 setOpen(false);
                 setActive(-1);
@@ -327,15 +369,29 @@ export function SearchV2Page() {
                   maxLength={state.person ? 100 : 300}
                   value={state.text}
                   onChange={(event) => {
-                    save({ ...state, text: event.target.value }, true);
+                    setText(event.target.value);
                     setActive(-1);
                     setOpen(true);
+                  }}
+                  onCompositionStart={() => {
+                    composing.current = true;
+                  }}
+                  onCompositionEnd={() => {
+                    composing.current = false;
                   }}
                   onBlur={() => {
                     setOpen(false);
                     setActive(-1);
                   }}
                   onKeyDown={(event) => {
+                    // Enter/arrows during IME composition belong to the IME.
+                    if (
+                      event.nativeEvent.isComposing ||
+                      event.keyCode === 229
+                    ) {
+                      if (event.key === "Enter") event.preventDefault();
+                      return;
+                    }
                     if (event.key === "Escape") {
                       setOpen(false);
                       setActive(-1);
@@ -343,7 +399,7 @@ export function SearchV2Page() {
                     if (
                       (event.key === "ArrowDown" || event.key === "ArrowUp") &&
                       suggestions.data?.length &&
-                      debounced === state.text &&
+                      debounced === text.normalize("NFC") &&
                       !state.person
                     ) {
                       event.preventDefault();

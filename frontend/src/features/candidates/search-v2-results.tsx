@@ -14,6 +14,7 @@ const kinds = {
   EXACT: "khớp đúng",
   ALIAS: "qua bí danh",
   EQUIVALENT: "tương đương",
+  COMPANY_NAME_FAMILY: "Cùng họ công ty (theo tên)",
   DIRECT: "trực tiếp",
   GROUP: "qua tập đoàn mẹ",
   FUZZY: "gần đúng",
@@ -39,6 +40,7 @@ const missing = {
   LANGUAGES: "ngôn ngữ",
 };
 export function matchReason(match: Match) {
+  if (match.kind === "COMPANY_NAME_FAMILY") return kinds[match.kind];
   return `${criteria[match.criterion]}: ${kinds[match.kind]}${match.kind === "FUZZY" ? ` ${match.score.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}` : ""}`;
 }
 function date(value: string | null) {
@@ -59,6 +61,7 @@ export function SearchV2Results({
         [
           ["EXACT", "Khớp đúng"],
           ["EQUIVALENT", "Tương đương"],
+          ["PARTIAL", "Khớp một phần"],
           ["UNKNOWN", "Chưa rõ"],
         ] as const
       ).map(([group, title]) => {
@@ -131,6 +134,19 @@ export function SearchV2Results({
                       <Snippet text={String(match.value)} keywords={keywords} />
                     </p>
                   ))}
+                  {(!!row.matchedKinds.length || !!row.missingKinds.length) && (
+                    <p className="search-v2__partial">
+                      Khớp:{" "}
+                      {row.matchedKinds
+                        .map((kind) => criteria[kind])
+                        .join(", ") || "—"}
+                      {" · "}
+                      Thiếu:{" "}
+                      {row.missingKinds
+                        .map((kind) => criteria[kind])
+                        .join(", ") || "—"}
+                    </p>
+                  )}
                   <ul className="search-v2__reasons">
                     {row.matches
                       .filter((m) => !isAbout(m))

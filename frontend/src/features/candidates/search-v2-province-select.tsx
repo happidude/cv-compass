@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Empty } from "../../shared/ui";
 import type { SearchV2Options } from "./search-v2-schema";
 
@@ -25,31 +25,64 @@ export function matchingProvinces(options: SearchV2Options, text: string) {
   );
 }
 const groups = [
-  ["CURRENT", "Tỉnh hiện hành"],
-  ["FORMER", "Tỉnh cũ (trước sáp nhập)"],
+  ["CURRENT", "Tỉnh/thành hiện hành"],
+  ["FORMER", "Tỉnh cũ trước sáp nhập"],
 ] as const;
 
 export function ProvinceSelect({
   options,
   value,
   onToggle,
+  onClear,
 }: {
   options: SearchV2Options;
   value: string[];
   onToggle: (code: string) => void;
+  onClear?: () => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const rootRef = useRef<HTMLFieldSetElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const close = () => {
     setOpen(false);
     toggleRef.current?.focus();
   };
+  useEffect(() => {
+    if (!open) return;
+    searchRef.current?.focus();
+    // Click outside closes without stealing focus from the clicked control.
+    const onDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
   const found = matchingProvinces(options, text);
   const selected = options.provinces.filter((p) => value.includes(p.code));
+  function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      close();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const stops = Array.from(
+      panelRef.current?.querySelectorAll<HTMLElement>(
+        "input[type=search], input[type=checkbox]",
+      ) ?? [],
+    );
+    const at = stops.indexOf(event.target as HTMLElement);
+    if (at < 0) return;
+    event.preventDefault();
+    const next = event.key === "ArrowDown" ? at + 1 : at - 1;
+    stops[Math.max(0, Math.min(stops.length - 1, next))]?.focus();
+  }
   return (
-    <fieldset className="search-v2__provinces">
+    <fieldset className="search-v2__provinces" ref={rootRef}>
       <legend>Tỉnh/TP</legend>
       <Button
         type="button"
@@ -65,58 +98,90 @@ export function ProvinceSelect({
       >
         Chọn tỉnh/TP ({value.length})
       </Button>
-      {
-        <div
-          id={`${id}-panel`}
-          hidden={!open}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") close();
-          }}
-        >
-          <label className="field">
-            Tìm tỉnh/TP
-            <input
-              className="input"
-              type="search"
-              value={text}
-              placeholder="Tên hoặc tên viết tắt, không cần dấu"
-              onChange={(event) => setText(event.target.value)}
-            />
-          </label>
-          <div className="search-v2__province-options">
-            {groups.map(([status, title]) => {
-              const items = found.filter((p: Province) => p.status === status);
-              return (
-                items.length > 0 && (
-                  <div
-                    role="group"
-                    aria-label={title}
-                    key={status}
-                    className="search-v2__province-group"
-                  >
-                    <h4>{title}</h4>
-                    {items.map((province) => (
-                      <label className="checkbox" key={province.code}>
-                        <input
-                          type="checkbox"
-                          checked={value.includes(province.code)}
-                          onChange={() => onToggle(province.code)}
-                        />
-                        {province.name}
-                      </label>
-                    ))}
-                  </div>
-                )
-              );
-            })}
-            {!found.length && <Empty inline>Không có tỉnh/TP phù hợp.</Empty>}
-          </div>
+      <div
+        id={`${id}-panel`}
+        ref={panelRef}
+        className="province-popover"
+        hidden={!open}
+        onKeyDown={moveFocus}
+      >
+        <label className="field">
+          Tìm tỉnh/TP
+          <input
+            ref={searchRef}
+            className="input"
+            type="search"
+            value={text}
+            placeholder="Tên hoặc tên viết tắt, không cần dấu"
+            onChange={(event) => setText(event.target.value)}
+          />
+        </label>
+        <div className="province-popover__bar">
+          <span className="muted nums">Đã chọn {value.length}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!value.length}
+            onClick={() => onClear?.()}
+          >
+            Bỏ chọn
+          </Button>
         </div>
-      }
+        <div className="search-v2__province-options">
+          {groups.map(([status, title]) => {
+            const items = found.filter((p: Province) => p.status === status);
+            const label = `${title} (${items.length})`;
+            return (
+              items.length > 0 && (
+                <div
+                  role="group"
+                  aria-label={label}
+                  key={status}
+                  className="search-v2__province-group"
+                >
+                  <h4>{label}</h4>
+                  {items.map((province) => (
+                    <label className="province-option" key={province.code}>
+                      <input
+                        type="checkbox"
+                        checked={value.includes(province.code)}
+                        onChange={() => onToggle(province.code)}
+                      />
+                      <span>
+                        {province.name}
+                        {province.currentName && (
+                          <small className="muted">
+                            nay thuộc {province.currentName}
+                          </small>
+                        )}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )
+            );
+          })}
+          {!found.length && <Empty inline>Không có tỉnh/TP phù hợp.</Empty>}
+        </div>
+      </div>
       {!!selected.length && (
-        <p className="muted">
-          Đã chọn: {selected.map((p) => p.name).join(", ")}
-        </p>
+        <ul className="filter-chips" aria-label="Tỉnh/TP đã chọn">
+          {selected.map((province) => (
+            <li className="filter-chip" key={province.code}>
+              <span>{province.name}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={`Bỏ chọn ${province.name}`}
+                onClick={() => onToggle(province.code)}
+              >
+                ×
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
     </fieldset>
   );

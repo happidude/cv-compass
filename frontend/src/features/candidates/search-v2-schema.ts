@@ -79,6 +79,8 @@ export const v2OptionsSchema = z.object({
       code: z.string(),
       name: z.string(),
       status: z.enum(["CURRENT", "FORMER"]),
+      // Current province a former one now belongs to, when the server knows it.
+      currentName: z.string().nullish(),
     }),
   ),
   provinceAliases: z.array(z.object({ alias: z.string(), code: z.string() })),
@@ -97,12 +99,22 @@ const bestExperienceSchema = z.object({
   startDate: z.iso.date().nullable(),
   endDate: z.iso.date().nullable(),
 });
+const matchKindSchema = z.enum([
+  "TITLE",
+  "COMPANY",
+  "PRODUCT",
+  "DOMAIN",
+  "FREE_TEXT",
+]);
 export const v2SearchSchema = z.object({
   content: z.array(
     z.object({
       id: idSchema,
       fullName: z.string().nullable(),
-      group: z.enum(["EXACT", "EQUIVALENT", "UNKNOWN"]),
+      group: z.enum(["EXACT", "EQUIVALENT", "PARTIAL", "UNKNOWN"]),
+      // Older servers omit the partial-match breakdown.
+      matchedKinds: z.array(matchKindSchema).default([]),
+      missingKinds: z.array(matchKindSchema).default([]),
       score: z.number(),
       bestExperience: bestExperienceSchema.nullable(),
       matches: z.array(
@@ -118,6 +130,7 @@ export const v2SearchSchema = z.object({
             "EXACT",
             "ALIAS",
             "EQUIVALENT",
+            "COMPANY_NAME_FAMILY",
             "DIRECT",
             "GROUP",
             "FUZZY",

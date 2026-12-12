@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -146,14 +152,18 @@ it("groups provinces, finds BRVT by alias and sends the code", async () => {
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   await user.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("group", { name: "Tỉnh hiện hành" })).toBeVisible();
   expect(
-    screen.getByRole("group", { name: "Tỉnh cũ (trước sáp nhập)" }),
+    screen.getByRole("group", { name: /^Tỉnh\/thành hiện hành \(\d+\)$/ }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("group", { name: /^Tỉnh cũ trước sáp nhập \(\d+\)$/ }),
   ).toBeVisible();
   await user.type(screen.getByLabelText("Tìm tỉnh/TP"), "BRVT");
-  expect(screen.queryByRole("group", { name: "Tỉnh hiện hành" })).toBeNull();
+  expect(
+    screen.queryByRole("group", { name: /^Tỉnh\/thành hiện hành/ }),
+  ).toBeNull();
   const former = screen.getByRole("group", {
-    name: "Tỉnh cũ (trước sáp nhập)",
+    name: /^Tỉnh cũ trước sáp nhập \(\d+\)$/,
   });
   await user.click(within(former).getByLabelText("Bà Rịa - Vũng Tàu"));
   await waitFor(() =>
@@ -237,7 +247,7 @@ it("keeps a selected province after the search hides it", async () => {
   await user.click(await screen.findByRole("button", { name: /Chọn tỉnh/ }));
   await user.click(screen.getByLabelText("Hà Nội"));
   await user.type(screen.getByLabelText("Tìm tỉnh/TP"), "BRVT");
-  expect(screen.getByText(/Đã chọn: Hà Nội/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Bỏ chọn Hà Nội" })).toBeVisible();
   await user.click(screen.getByLabelText("Bà Rịa - Vũng Tàu"));
   await waitFor(() =>
     expect(requests.at(-1)).toMatchObject({
@@ -304,4 +314,103 @@ it("ignores lone combining marks and emoji when highlighting", () => {
   expect(highlightParts("a\u0301", ["\u0301\u0301"])).toEqual([
     { text: "á", hit: false },
   ]);
+});
+it("shows the partial group after equivalent with matched and missing kinds", () => {
+  renderRows([
+    { ...base, id: 1, fullName: "Synthetic Một", group: "EQUIVALENT" },
+    {
+      ...base,
+      id: 2,
+      fullName: "Synthetic Hai",
+      group: "PARTIAL",
+      matchedKinds: ["TITLE", "PRODUCT"],
+      missingKinds: ["COMPANY"],
+      matches: [
+        {
+          criterion: "COMPANY",
+          kind: "COMPANY_NAME_FAMILY",
+          score: 1,
+          value: 22,
+          evidence: { ...evidence, field: "COMPANY" },
+        },
+      ],
+    },
+  ]);
+  const titles = screen.getAllByRole("heading", { level: 3 });
+  expect(titles.map((h) => h.textContent?.replace(/\s*\(.*$/, ""))).toEqual([
+    "Khớp đúng",
+    "Tương đương",
+    "Khớp một phần",
+    "Chưa rõ",
+  ]);
+  const partial = screen.getByRole("region", { name: "Khớp một phần" });
+  expect(
+    within(partial).getByText("Khớp: Chức danh, Sản phẩm · Thiếu: Công ty"),
+  ).toBeVisible();
+  expect(within(partial).getByText("Cùng họ công ty (theo tên)")).toBeVisible();
+});
+it("keeps older servers working without the partial breakdown", () => {
+  const [row] = page([{ ...base, id: 3 }]);
+  expect(row.matchedKinds).toEqual([]);
+  expect(row.missingKinds).toEqual([]);
+});
+it("does not create a chip when Enter confirms an IME composition", async () => {
+  let parsed = 0;
+  server.use(
+    http.post("/api/candidates/search/v2/parse", () => {
+      parsed += 1;
+      return HttpResponse.json({ chips: [], truncated: false });
+    }),
+  );
+  const user = mountPage();
+  const input = await screen.findByRole("combobox", {
+    name: "Điều kiện tìm kiếm",
+  });
+  await user.type(input, "tieng");
+  fireEvent.keyDown(input, { key: "Enter", keyCode: 229, isComposing: true });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(parsed).toBe(0);
+  expect(input).toHaveValue("tieng");
+});
+it("sends NFC text and keeps typed text locally between keys", async () => {
+  const bodies: string[] = [];
+  server.use(
+    http.post("/api/candidates/search/v2/suggest", async ({ request }) => {
+      bodies.push(JSON.stringify(await request.json()));
+      return HttpResponse.json([]);
+    }),
+  );
+  const user = mountPage();
+  const input = await screen.findByRole("combobox", {
+    name: "Điều kiện tìm kiếm",
+  });
+  const nfd = "ke\u0301 toa\u0301n";
+  fireEvent.change(input, { target: { value: nfd } });
+  expect(input).toHaveValue(nfd);
+  await waitFor(() => expect(bodies.length).toBeGreaterThan(0));
+  expect(nfd.normalize("NFC")).toBe("ké toán");
+  expect(bodies.at(-1)).toContain("ké toán");
+  expect(bodies.at(-1)).not.toContain("\u0301");
+  await user.clear(input);
+  await user.type(input, "ke toan");
+  await waitFor(() => expect(bodies.at(-1)).toContain("ke toan"));
+});
+it("clears provinces, closes on outside click and moves with arrow keys", async () => {
+  server.use(
+    http.get("/api/candidates/search/v2/options", () =>
+      HttpResponse.json(filterOptions),
+    ),
+  );
+  const user = mountPage();
+  const toggle = await screen.findByRole("button", { name: /Chọn tỉnh/ });
+  await user.click(toggle);
+  expect(screen.getByLabelText("Tìm tỉnh/TP")).toHaveFocus();
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getByLabelText("Hà Nội")).toHaveFocus();
+  await user.keyboard(" ");
+  expect(screen.getByText("Đã chọn 1")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Bỏ chọn" }));
+  expect(screen.getByText("Đã chọn 0")).toBeVisible();
+  await user.click(document.body);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
 });

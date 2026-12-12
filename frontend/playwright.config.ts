@@ -10,7 +10,7 @@ export default defineConfig({
   projects: [
     {
       name: "synthetic-msw",
-      testMatch: "frontend.spec.ts",
+      testMatch: ["frontend.spec.ts", "search-typing.spec.ts"],
       use: { baseURL: mockOrigin },
     },
     {

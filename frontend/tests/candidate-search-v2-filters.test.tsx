@@ -158,7 +158,8 @@ it("groups loaded rows, shows reasons, missing fields and AI, loads more and car
     screen
       .getAllByRole("region")
       .map((region) => region.getAttribute("aria-label")),
-  ).toEqual(["Khớp đúng", "Tương đương", "Chưa rõ"]);
+    // "Khớp một phần" was added between Tương đương and Chưa rõ on purpose.
+  ).toEqual(["Khớp đúng", "Tương đương", "Khớp một phần", "Chưa rõ"]);
   for (const text of [
     "Công ty: qua tập đoàn mẹ",
     "Sản phẩm: gần đúng 0,86",
